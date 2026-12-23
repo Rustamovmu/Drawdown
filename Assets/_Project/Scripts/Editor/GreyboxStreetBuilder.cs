@@ -49,7 +49,8 @@ namespace Drawdown.EditorTools
             BuildOldPell(Group("Old Pell"));
             BuildBounds(Group("Bounds"));
             BuildLighting(Group("Lighting"));
-            BuildPlayer();
+            RecorderSetup.AddBosun(Group("Bosun's corner"), GroundY(16f) + 0.32f);
+            RecorderSetup.AddRecorder(BuildPlayer());
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -214,7 +215,7 @@ namespace Drawdown.EditorTools
 
         public static Color FogColour => new Color(0.62f, 0.59f, 0.57f);
 
-        static void BuildPlayer()
+        static GameObject BuildPlayer()
         {
             var player = new GameObject("Player (Wren)") { tag = "Player" };
             player.transform.position = new Vector3(0f, GroundY(3f) + 0.2f, 3f);
@@ -249,6 +250,7 @@ namespace Drawdown.EditorTools
 
             var input = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputPath);
             player.AddComponent<PlayerInputReader>().Configure(input, orbit);
+            return player;
         }
 
         public static void ConfigureCamera(Camera camera)

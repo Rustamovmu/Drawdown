@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace Drawdown
 {
-    /// <summary>The only class that reads input devices. Drives the motor and the orbit camera.</summary>
+    /// <summary>The only class that reads input devices. Drives the motor, the orbit camera and the recorder.</summary>
     [RequireComponent(typeof(PlayerMotor))]
     public class PlayerInputReader : MonoBehaviour
     {
@@ -14,8 +14,10 @@ namespace Drawdown
         [SerializeField] float stickDegreesPerSecond = 160f;
 
         PlayerMotor motor;
+        RecorderCarrier carrier;
         InputActionMap map;
         InputAction move, look, run, crouch;
+        InputAction record, play, putDown, nextTape, previousTape;
         bool crouching;
 
         public void Configure(InputActionAsset inputActions, CinemachineOrbitalFollow orbitCamera)
@@ -27,11 +29,17 @@ namespace Drawdown
         void Awake()
         {
             motor = GetComponent<PlayerMotor>();
+            carrier = GetComponent<RecorderCarrier>();
             map = actions.FindActionMap("Player", throwIfNotFound: true);
             move = map.FindAction("Move", throwIfNotFound: true);
             look = map.FindAction("Look", throwIfNotFound: true);
             run = map.FindAction("Sprint", throwIfNotFound: true);
             crouch = map.FindAction("Crouch", throwIfNotFound: true);
+            record = map.FindAction("Record", throwIfNotFound: true);
+            play = map.FindAction("Play", throwIfNotFound: true);
+            putDown = map.FindAction("PutDown", throwIfNotFound: true);
+            nextTape = map.FindAction("Next", throwIfNotFound: true);
+            previousTape = map.FindAction("Previous", throwIfNotFound: true);
         }
 
         void OnEnable()
@@ -51,6 +59,20 @@ namespace Drawdown
             if (crouch.WasPressedThisFrame()) crouching = !crouching;
             Turn();
             motor.Tick(move.ReadValue<Vector2>(), run.IsPressed(), crouching, orbit.HorizontalAxis.Value, Time.deltaTime);
+            if (carrier != null) UseRecorder(carrier.Recorder);
+        }
+
+        void UseRecorder(TapeRecorder recorder)
+        {
+            bool reachable = carrier.WithinReach;
+            if (record.WasReleasedThisFrame() || !reachable) recorder.StopRecording();
+            if (!reachable) return;
+
+            if (record.WasPressedThisFrame()) recorder.StartRecording();
+            if (play.WasPressedThisFrame()) recorder.TogglePlay();
+            if (nextTape.WasPressedThisFrame()) recorder.ChangeTape(1);
+            if (previousTape.WasPressedThisFrame()) recorder.ChangeTape(-1);
+            if (putDown.WasPressedThisFrame()) carrier.PutDownOrPickUp();
         }
 
         void Turn()

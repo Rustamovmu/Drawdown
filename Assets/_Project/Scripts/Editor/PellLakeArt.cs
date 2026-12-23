@@ -26,6 +26,36 @@ namespace Drawdown.EditorTools
             return instance;
         }
 
+        /// <summary>A model with bones. The moves come along as clips; nothing on it blocks the player.</summary>
+        public static GameObject PlaceAnimated(string model, Transform parent, params string[] looping)
+        {
+            string path = Root + "/Models/" + model + ".fbx";
+            var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+            // The usual brush marks would crawl over a moving animal, so its paint is plain.
+            var fur = LoadOrCreate("Fur", Shader.Find("Drawdown/Painted"));
+            fur.SetColor("_Tint", new Color(1.12f, 1.12f, 1.12f));
+            fur.SetFloat("_Brush", 0f);
+            EditorUtility.SetDirty(fur);
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Painted"), fur);
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Glass"), Lit("Glass", new Color(0.05f, 0.07f, 0.08f), 0.9f));
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.importAnimation = true;
+            var clips = importer.defaultClipAnimations;
+            foreach (var clip in clips)
+            {
+                clip.name = clip.name.Substring(clip.name.LastIndexOf('|') + 1);
+                clip.loopTime = looping.Contains(clip.name);
+            }
+            importer.clipAnimations = clips;
+            importer.SaveAndReimport();
+
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path), parent);
+            return instance;
+        }
+
+        public static AnimationClip Clip(string model, string name) =>
+            AssetDatabase.LoadAllAssetsAtPath(Root + "/Models/" + model + ".fbx").OfType<AnimationClip>().First(c => c.name == name);
+
         static void PrepareImport(string path)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);

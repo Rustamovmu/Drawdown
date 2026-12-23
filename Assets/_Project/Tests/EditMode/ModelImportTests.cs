@@ -25,5 +25,18 @@ namespace Drawdown.Tests
                 select entry.message;
             Assert.IsEmpty(problems.Distinct().ToArray());
         }
+
+        [Test]
+        public void NoModelSaysWhoseComputerItWasMadeOn()
+        {
+            string[] models = System.IO.Directory.GetFiles("Assets/_Project/Art", "*.fbx", System.IO.SearchOption.AllDirectories);
+            Assert.IsNotEmpty(models);
+            foreach (string model in models)
+            {
+                string text = System.Text.Encoding.ASCII.GetString(System.IO.File.ReadAllBytes(model));
+                foreach (string folder in new[] { "/Users/", "/home/", "/private/", "C:\\Users" })
+                    Assert.IsFalse(text.Contains(folder), model + " contains " + folder + ". Run ArtSource/Blender/clean.py on it.");
+            }
+        }
     }
 }

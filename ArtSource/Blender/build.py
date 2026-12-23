@@ -10,11 +10,14 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from clean import forget_where  # noqa: E402
 from kit import *  # noqa: E402,F403
+import dog  # noqa: E402
 import houses  # noqa: E402
 import landmarks  # noqa: E402
 import old_pell  # noqa: E402
 import parts  # noqa: E402
+import recorder  # noqa: E402
 
 
 def wren_house():
@@ -275,7 +278,8 @@ def streetlamp():
     return m.finish(sag=0, lean=(0.06, -0.05)), 13.0, 4.2
 
 
-MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS}
+MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS,
+          **dog.MODELS, **recorder.MODELS}
 
 
 def preview(path, distance, height):
@@ -323,11 +327,25 @@ def main():
     bpy.ops.object.select_all(action="DESELECT")
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
+    rig = ob.find_armature()
     fbx = os.path.join(project, "Assets", "_Project", "Art", "PellLake", "Models", ob.name + ".fbx")
-    bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, object_types={"MESH"}, colors_type="SRGB",
-                             apply_scale_options="FBX_SCALE_UNITS", bake_space_transform=True, mesh_smooth_type="FACE")
+    options = dict(filepath=fbx, use_selection=True, colors_type="SRGB", apply_scale_options="FBX_SCALE_UNITS", mesh_smooth_type="FACE")
+    if rig:  # anything that moves keeps its bones and its moves
+        rig.select_set(True)
+        bpy.ops.export_scene.fbx(object_types={"ARMATURE", "MESH"}, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=True,
+                                 bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.2, **options)
+        for move, frame in (("Bark", 3), ("Listen", 10)):
+            rig.animation_data.action = bpy.data.actions[move]
+            bpy.context.scene.frame_set(frame)
+            preview(os.path.join(previews, "%s_%s.png" % (ob.name, move)), distance, height)
+        rig.animation_data.action = bpy.data.actions["Idle"]
+        bpy.context.scene.frame_set(0)
+    else:
+        bpy.ops.export_scene.fbx(object_types={"MESH"}, bake_space_transform=True, **options)
     preview(os.path.join(previews, ob.name + ".png"), distance, height)
     size = [round(d, 2) for d in ob.dimensions]
+    forget_where(blend)
+    forget_where(fbx)
     print("[Drawdown] %s: %d triangles, size %s m, fbx %d KB" % (ob.name, tris, size, os.path.getsize(fbx) // 1024))
 
 
