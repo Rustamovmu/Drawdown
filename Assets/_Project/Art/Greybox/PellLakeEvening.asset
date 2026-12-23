@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-4042651135439759373
+--- !u!114 &-6019248957058456188
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -50,7 +50,7 @@ MonoBehaviour:
   dirtIntensity:
     m_OverrideState: 1
     m_Value: 0
---- !u!114 &-1048992362091574158
+--- !u!114 &-5443896715750472339
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -91,10 +91,10 @@ MonoBehaviour:
   m_Name: PellLakeEvening
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 1958884089521046471}
-  - {fileID: -4042651135439759373}
-  - {fileID: -1048992362091574158}
---- !u!114 &1958884089521046471
+  - {fileID: 1372461982444365869}
+  - {fileID: -6019248957058456188}
+  - {fileID: -5443896715750472339}
+--- !u!114 &1372461982444365869
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

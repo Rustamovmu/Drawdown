@@ -26,8 +26,19 @@
 ## Who lives where
 
 - **Wren's house:** the dam keeper's. A salvaged lake-depth gauge stands by the porch and shows how far the water has dropped.
+- **Ada's house:** Ada left Old Pell last and carried away what she could: a chapel window, odd house windows, and enough front doors to build a fence.
+- **The Farrows' house:** a diver's place. Wetsuits drip off the back stairs, a brass helmet minds the door, and there is a lookout on the roof.
+- **Town archive:** Gus's family keeps the town's papers, and the papers are winning. The porch is full to the glass.
+- **Empty house:** bought by the Tri-Valley Water Authority, boarded up and left to fall down.
+- **Radio station:** the old ferry ticket office. The ticket windows are nailed shut, and the waiting room is Odell's studio.
 - **Bait shop:** business was good when there was a lake. Buoys hang on the wall and the sign is homemade.
+- **Jetty:** built for deep water. As the lake went down, somebody kept tying on another ladder. Pale rings on the posts mark each month.
+- **Rowboat:** the *Patience*, tied up properly by somebody who expected the lake to be there in the morning.
 - **Streetlamps:** steel lamps bolted onto old timber power poles, because the town never paid for proper ones.
+
+## Old Pell
+
+Only the tops of things clear the mud, everything has lost most of its colour, and one lamp is on in every building. The main street's lamps lead from the shore to the chapel, where the clock stopped at eight minutes to midnight and the bell is stuck in mid-swing.
 
 ## How it is made
 

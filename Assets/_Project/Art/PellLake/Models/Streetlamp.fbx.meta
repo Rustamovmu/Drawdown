@@ -17,6 +17,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: OldGlow
+    second: {fileID: 2100000, guid: 1944757293cde41829fab87793f07974, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Painted
     second: {fileID: 2100000, guid: d29ab841d6fb44210bb7b794aae7feda, type: 2}
   materials:

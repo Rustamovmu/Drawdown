@@ -11,6 +11,10 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *  # noqa: E402,F403
+import houses  # noqa: E402
+import landmarks  # noqa: E402
+import old_pell  # noqa: E402
+import parts  # noqa: E402
 
 
 def wren_house():
@@ -127,6 +131,7 @@ def wren_house():
         bx = -x + 4.25 + i * 0.16
         m.tube([(bx, -y - 0.2, B), (bx + i * 0.03, -y - 0.2, B + 0.34)], [0.055, 0.07], m.jit(RED), 7)
         m.box((bx, -y - 0.27, B + 0.035), (0.1, 0.2, 0.07), m.jit(RED))
+    parts.plot(m, -4.6, 4.6, -7.0, 5.0, -1.6, -4.6)
     return m.finish(sag=0.10, lean=(0.03, 0)), 13.5, 2.1
 
 
@@ -270,7 +275,7 @@ def streetlamp():
     return m.finish(sag=0, lean=(0.06, -0.05)), 13.0, 4.2
 
 
-MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp}
+MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS}
 
 
 def preview(path, distance, height):

@@ -102,9 +102,11 @@ namespace Drawdown
 
         Surface SurfaceUnderfoot()
         {
-            // Starts inside our own capsule, which raycasts ignore, and reaches just below the feet.
-            Vector3 origin = transform.position + Vector3.up * 0.2f;
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 0.2f + SurfaceProbeDistance,
+            // As wide as a foot, so a gap between boards does not count as the ground.
+            // Starts inside our own capsule, which the cast ignores, and reaches just below the feet.
+            float radius = settings.radius * 0.6f;
+            Vector3 origin = transform.position + Vector3.up * (radius + 0.1f);
+            if (Physics.SphereCast(origin, radius, Vector3.down, out RaycastHit hit, 0.1f + SurfaceProbeDistance,
                     obstacleMask, QueryTriggerInteraction.Ignore)
                 && hit.collider.TryGetComponent(out SurfaceTag tag))
             {

@@ -10,7 +10,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace Drawdown.EditorTools
 {
-    /// <summary>Generates the Pell Lake street from plain shapes. Re-run it after changing the layout.</summary>
+    /// <summary>Lays out Pell Lake: plain shapes for the ground, Blender models for everything built. Re-run it after a change.</summary>
     public static class GreyboxStreetBuilder
     {
         public const string ScenePath = "Assets/_Project/Scenes/PellLake_Street.unity";
@@ -24,12 +24,15 @@ namespace Drawdown.EditorTools
         const float BankDrop = 4f;
 
         static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
-        static Mesh gable;
+
+        // Amber means people, green means Old Pell. Nothing else gives off light.
+        static readonly Color Amber = new Color(1f, 0.62f, 0.28f);
+        static readonly Color Green = new Color(0.45f, 1f, 0.72f);
 
         public static float GroundY(float z) => -z * Mathf.Tan(SlopeDegrees * Mathf.Deg2Rad);
-        static float LakebedY => GroundY(StreetLength) - BankDrop;
+        public static float LakebedY => GroundY(StreetLength) - BankDrop;
 
-        [MenuItem("Drawdown/Build Grey-box Street")]
+        [MenuItem("Drawdown/Rebuild Pell Lake Street")]
         public static void Build()
         {
             Directory.CreateDirectory(ArtFolder);
@@ -38,7 +41,6 @@ namespace Drawdown.EditorTools
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Materials.Clear();
-            gable = SaveGableMesh();
 
             BuildGround(Group("Ground"));
             BuildBuildings(Group("Buildings"));
@@ -65,48 +67,31 @@ namespace Drawdown.EditorTools
 
         static void BuildBuildings(Transform parent)
         {
-            House(parent, "House 1", -13f, 10f, 8f, 3.2f);
-            House(parent, "House 2", 13f, 16f, 9f, 5.6f);
-            House(parent, "House 3", -13.5f, 29f, 9f, 5.6f);
-            House(parent, "House 4", 13f, 36f, 8f, 3.2f);
-            float yard = Yard(parent, "Wren's yard", -12.6f, 49f, 12f, 9.2f);
-            PellLakeArt.Place("WrenHouse", parent, new Vector3(-13.6f, yard, 49f), 90f).name = "Wren's house";
-            Box("Front step", parent, new Vector3(-6.35f, yard - 0.3f, 47.4f), new Vector3(0.7f, 0.34f, 1.7f), Mat("Pavement", 0.42f, 0.41f, 0.39f));
+            // Plots are measured on the Blender model: x along its front, y negative towards the street.
+            Home(parent, "AdaHouse", "Ada's house", -13f, 10f, Rect.MinMaxRect(-4.65f, -6.2f, 4.65f, 4f));
+            Home(parent, "FarrowHouse", "The Farrows' house", 13f, 16f, Rect.MinMaxRect(-4.2f, -6.2f, 4.9f, 3.9f));
+            Home(parent, "TamuraHouse", "Town archive", -14f, 29f, Rect.MinMaxRect(-4.3f, -7.4f, 4.3f, 4f));
+            Home(parent, "EmptyHouse", "Empty house", 13f, 36f, Rect.MinMaxRect(-4.9f, -6.2f, 4.45f, 3.8f));
+            Home(parent, "WrenHouse", "Wren's house", -13.6f, 49f, Rect.MinMaxRect(-4.6f, -7f, 4.6f, 5f), Surface.Wood);
 
-            // Radio station: long and low, with a mast you can see from anywhere on the street.
-            float y = GroundY(58f);
-            var walls = Mat("Station", 0.50f, 0.44f, 0.33f);
-            Box("Radio station", parent, new Vector3(14f, y + 1.2f, 58f), new Vector3(10f, 5.4f, 13f), walls);
-            Box("Station door", parent, new Vector3(8.95f, y + 1.05f, 56f), new Vector3(0.15f, 2.1f, 1.1f), Mat("Door", 0.24f, 0.13f, 0.09f));
-            Box("Station mast", parent, new Vector3(16f, y + 14f, 61f), new Vector3(0.35f, 22f, 0.35f), Mat("Metal", 0.30f, 0.30f, 0.32f));
-            for (int i = 0; i < 4; i++)
-                Box("Mast arm", parent, new Vector3(16f, y + 9f + i * 4f, 61f), new Vector3(2.4f - i * 0.5f, 0.12f, 0.12f), Mat("Metal", 0.30f, 0.30f, 0.32f));
-            Glow("Mast beacon", parent, new Vector3(16f, y + 25.2f, 61f), 0.4f, new Color(1f, 0.25f, 0.15f), 6f, 12f);
+            float yard = Home(parent, "RadioStation", "Radio station", 13.2f, 58f, Rect.MinMaxRect(-6.6f, -6.4f, 6.6f, 4.3f), Surface.Road, Surface.Gravel, 0.48f);
+            PointLight(parent, "Studio light", new Vector3(8.4f, yard + 2.2f, 57.6f), Amber, 5f, 7f);
+            PellLakeArt.Place("RadioMast", parent, new Vector3(22.5f, GroundY(60f), 60f), -90f).name = "Radio mast";
 
-            PellLakeArt.Place("BaitShop", parent, new Vector3(-12f, GroundY(78f), 78f), 90f).name = "Bait shop";
+            PellLakeArt.Place("BaitShop", parent, new Vector3(-12f, GroundY(78f), 78f), 90f, Surface.Wood).name = "Bait shop";
         }
 
-        static void House(Transform parent, string name, float x, float z, float width, float wallHeight)
+        /// <summary>A building facing the road on its own levelled plot. Returns the height of the plot.</summary>
+        static float Home(Transform parent, string model, string name, float x, float z, Rect plot,
+            Surface floor = Surface.Road, Surface ground = Surface.Grass, float raise = 0.32f)
         {
-            const float depth = 8f;
-            const float foundation = 1.5f;
-            float y = GroundY(z);
-            var house = Group(name, parent);
-            Box("Walls", house, new Vector3(x, y + (wallHeight - foundation) * 0.5f, z),
-                new Vector3(width, wallHeight + foundation, depth), Mat("Walls", 0.55f, 0.53f, 0.49f));
-
-            var roof = new GameObject("Roof", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-            roof.transform.SetParent(house);
-            roof.transform.position = new Vector3(x, y + wallHeight, z);
-            roof.transform.localScale = new Vector3(width + 0.8f, 2.4f, depth + 0.8f);
-            roof.GetComponent<MeshFilter>().sharedMesh = gable;
-            roof.GetComponent<MeshCollider>().sharedMesh = gable;
-            roof.GetComponent<MeshRenderer>().sharedMaterial = Mat("Roof", 0.34f, 0.17f, 0.11f);
-
-            float face = x - Mathf.Sign(x) * (width * 0.5f + 0.05f);
-            Box("Door", house, new Vector3(face, y + 1.05f, z), new Vector3(0.15f, 2.1f, 1f), Mat("Door", 0.24f, 0.13f, 0.09f));
-            foreach (float offset in new[] { -2.4f, 2.4f })
-                Box("Window", house, new Vector3(face, y + 1.7f, z + offset), new Vector3(0.15f, 1.1f, 1.2f), Mat("Window", 0.95f, 0.66f, 0.30f, 0.9f));
+            float side = -Mathf.Sign(x);
+            float top = GroundY(z) + raise;
+            var centre = new Vector3(x - side * plot.center.y, top - 0.6f, z + side * plot.center.x);
+            var material = ground == Surface.Gravel ? Mat("Gravel", 0.35f, 0.32f, 0.28f) : Mat("Grass", 0.36f, 0.33f, 0.19f);
+            Box(name + " plot", parent, centre, new Vector3(plot.height - 0.16f, 1.2f, plot.width - 0.16f), material, ground);
+            PellLakeArt.Place(model, parent, new Vector3(x, top, z), 90f * side, floor).name = name;
+            return top;
         }
 
         static void BuildStreetlamps(Transform parent)
@@ -114,7 +99,6 @@ namespace Drawdown.EditorTools
             // Where the insulators and bulb sit on the Blender model.
             var insulators = new[] { -0.86f, -0.45f, 0.45f, 0.86f };
             var bulb = new Vector3(-0.05f, 4.5f, 1.82f);
-            var amber = new Color(1f, 0.62f, 0.28f);
             var anchors = new List<Vector3[]>();
 
             for (int i = 0; i < 6; i++)
@@ -124,13 +108,7 @@ namespace Drawdown.EditorTools
                 pole.name = "Streetlamp " + (i + 1);
                 var turn = Quaternion.Euler(0f, 90f, 0f);
 
-                var lamp = new GameObject("Lamp light").AddComponent<Light>();
-                lamp.transform.SetParent(parent);
-                lamp.transform.position = pole.transform.position + turn * bulb;
-                lamp.type = LightType.Point;
-                lamp.color = amber;
-                lamp.intensity = 22f;
-                lamp.range = 13f;
+                PointLight(parent, "Lamp light", pole.transform.position + turn * bulb, Amber, 22f, 13f);
 
                 var tops = new Vector3[insulators.Length];
                 for (int k = 0; k < tops.Length; k++)
@@ -139,14 +117,6 @@ namespace Drawdown.EditorTools
                 anchors.Add(tops);
             }
             PellLakeArt.StringWires(parent, anchors);
-        }
-
-        /// <summary>A levelled plot, so a building can stand straight on the slope.</summary>
-        static float Yard(Transform parent, string name, float x, float z, float width, float depth)
-        {
-            float top = GroundY(z) + 0.32f;
-            Box(name, parent, new Vector3(x, top - 0.6f, z), new Vector3(width, 1.2f, depth), Mat("Grass", 0.36f, 0.33f, 0.19f), Surface.Grass);
-            return top;
         }
 
         static void BuildShore(Transform parent)
@@ -160,47 +130,40 @@ namespace Drawdown.EditorTools
             Box("Lakebed", parent, new Vector3(0f, LakebedY - 0.5f, 234f), new Vector3(260f, 1f, 264f), mud, Surface.Mud);
 
             // The jetty still sits at the old waterline, so it now ends in mid-air.
-            var wood = Mat("Wood", 0.32f, 0.24f, 0.17f);
-            float deck = GroundY(86f) + 0.1f;
-            Box("Jetty", parent, new Vector3(9f, deck, 99f), new Vector3(2.6f, 0.2f, 28f), wood, Surface.Wood);
-            for (float z = 92f; z <= 112f; z += 5f)
-                foreach (float x in new[] { 7.9f, 10.1f })
-                    Box("Jetty post", parent, new Vector3(x, (deck + LakebedY) * 0.5f, z), new Vector3(0.22f, deck - LakebedY + 0.6f, 0.22f), wood);
-
-            var boat = Box("Stranded rowboat", parent, new Vector3(4f, LakebedY + 0.35f, 113f), new Vector3(1.3f, 0.6f, 3.4f), Mat("Boat", 0.45f, 0.20f, 0.14f));
-            boat.transform.rotation = Quaternion.Euler(4f, 35f, 14f);
+            PellLakeArt.Place("Jetty", parent, new Vector3(9f, LakebedY, 85f), 0f, Surface.Wood);
+            PellLakeArt.Place("Rowboat", parent, new Vector3(4.2f, LakebedY, 112.5f), 40f, Surface.Wood).name = "Stranded rowboat";
         }
 
         static void BuildOldPell(Transform parent)
         {
-            // Only roofs and the bell tower clear the mud. Each still has a light on.
-            var stone = Mat("Drowned", 0.17f, 0.20f, 0.19f);
-            var green = new Color(0.45f, 1f, 0.72f);
-            var spots = new[]
+            Ruin(parent, "OldPellHouseA", -26f, 168f, 65f);
+            Ruin(parent, "OldPellHouseB", -8f, 182f, 170f);
+            Ruin(parent, "OldPellMercantile", 14f, 170f, 195f);
+            Ruin(parent, "OldPellHouseC", 31f, 188f, 115f);
+            Ruin(parent, "OldPellBarn", -31f, 202f, 60f);
+            Ruin(parent, "OldPellCottage", 6f, 206f, 150f);
+            PointLight(parent, "Loft light", new Vector3(-31f, LakebedY + 1.9f, 202f) + Quaternion.Euler(0f, 60f, 0f) * new Vector3(6.6f, 0f, 0f), Green, 9f, 8f);
+            Ruin(parent, "OldPellChapel", -14f, 196f, 180f);
+            PointLight(parent, "Clock light", new Vector3(-14f, LakebedY + 8.4f, 192.4f), Green, 9f, 8f);
+            PointLight(parent, "Nave light", new Vector3(-14f, LakebedY + 1f, 203.4f), Green, 10f, 9f);
+
+            // Lamps along what used to be the main street, leading from the shore to the chapel door.
+            var lamps = new[]
             {
-                new Vector3(-26f, 0f, 168f), new Vector3(-8f, 0f, 182f), new Vector3(14f, 0f, 170f),
-                new Vector3(31f, 0f, 188f), new Vector3(-36f, 0f, 200f), new Vector3(5f, 0f, 208f)
+                new Vector3(4f, 0f, 142f), new Vector3(-3f, -0.5f, 153f), new Vector3(5f, -0.15f, 165f),
+                new Vector3(-1f, -0.7f, 177f), new Vector3(0f, -0.3f, 190f), new Vector3(-9f, -0.55f, 191f)
             };
-            for (int i = 0; i < spots.Length; i++)
+            for (int i = 0; i < lamps.Length; i++)
             {
-                var roof = new GameObject("Drowned roof", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider));
-                roof.transform.SetParent(parent);
-                roof.transform.position = new Vector3(spots[i].x, LakebedY - 0.2f, spots[i].z);
-                roof.transform.rotation = Quaternion.Euler(0f, i * 37f, i % 2 == 0 ? 4f : -3f);
-                roof.transform.localScale = new Vector3(9f, 4.2f, 10f);
-                roof.GetComponent<MeshFilter>().sharedMesh = gable;
-                roof.GetComponent<MeshCollider>().sharedMesh = gable;
-                roof.GetComponent<MeshRenderer>().sharedMaterial = stone;
-                Glow("Drowned lamp", parent, new Vector3(spots[i].x + 6f, LakebedY + 2.6f, spots[i].z - 5f), 0.45f, green, 30f, 18f);
+                float yaw = i * 137f;
+                var foot = lamps[i] + Vector3.up * LakebedY;
+                PellLakeArt.Place("OldPellLamp", parent, foot, yaw).name = "Old Pell lamp " + (i + 1);
+                PointLight(parent, "Old Pell light", foot + Quaternion.Euler(0f, yaw, 0f) * new Vector3(-0.29f, 3.18f, 0.16f), Green, 30f, 18f);
             }
-            Box("Bell tower", parent, new Vector3(-14f, LakebedY + 7f, 196f), new Vector3(4.5f, 16f, 4.5f), stone);
-            var spire = new GameObject("Bell tower roof", typeof(MeshFilter), typeof(MeshRenderer));
-            spire.transform.SetParent(parent);
-            spire.transform.position = new Vector3(-14f, LakebedY + 15f, 196f);
-            spire.transform.localScale = new Vector3(5.2f, 5f, 5.2f);
-            spire.GetComponent<MeshFilter>().sharedMesh = gable;
-            spire.GetComponent<MeshRenderer>().sharedMaterial = stone;
         }
+
+        static void Ruin(Transform parent, string model, float x, float z, float yaw) =>
+            PellLakeArt.Place(model, parent, new Vector3(x, LakebedY, z), yaw);
 
         static void BuildBounds(Transform parent)
         {
@@ -342,11 +305,11 @@ namespace Drawdown.EditorTools
             return shape;
         }
 
-        static void Glow(string name, Transform parent, Vector3 position, float size, Color colour, float intensity, float range)
+        static void PointLight(Transform parent, string name, Vector3 position, Color colour, float intensity, float range)
         {
-            var bulb = Shape(PrimitiveType.Sphere, name, parent, Vector3.zero, Vector3.one * size, Mat(name + " glow", colour.r, colour.g, colour.b, 1.1f));
-            bulb.transform.position = position;
-            var light = bulb.AddComponent<Light>();
+            var light = new GameObject(name).AddComponent<Light>();
+            light.transform.SetParent(parent);
+            light.transform.position = position;
             light.type = LightType.Point;
             light.color = colour;
             light.intensity = intensity;
@@ -361,7 +324,7 @@ namespace Drawdown.EditorTools
             wall.AddComponent<BoxCollider>().size = size;
         }
 
-        static Material Mat(string name, float r, float g, float b, float emission = 0f)
+        static Material Mat(string name, float r, float g, float b)
         {
             if (Materials.TryGetValue(name, out var cached)) return cached;
             string path = ArtFolder + "/" + name + ".mat";
@@ -371,47 +334,11 @@ namespace Drawdown.EditorTools
                 material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
                 AssetDatabase.CreateAsset(material, path);
             }
-            var colour = new Color(r, g, b);
-            // Glowing things get a black base, or their own light washes the colour out.
-            material.SetColor("_BaseColor", emission > 0f ? Color.black : colour);
+            material.SetColor("_BaseColor", new Color(r, g, b));
             material.SetFloat("_Smoothness", 0.12f);
-            if (emission > 0f)
-            {
-                material.EnableKeyword("_EMISSION");
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-                material.SetColor("_EmissionColor", colour * emission);
-            }
             EditorUtility.SetDirty(material);
             Materials[name] = material;
             return material;
-        }
-
-        /// <summary>A unit gable roof: base centred on the origin, ridge along z, one unit high.</summary>
-        static Mesh SaveGableMesh()
-        {
-            const string path = ArtFolder + "/GableRoof.asset";
-            Vector3 a = new Vector3(-0.5f, 0f, -0.5f), b = new Vector3(0.5f, 0f, -0.5f), c = new Vector3(0f, 1f, -0.5f);
-            Vector3 d = new Vector3(-0.5f, 0f, 0.5f), e = new Vector3(0.5f, 0f, 0.5f), f = new Vector3(0f, 1f, 0.5f);
-            var vertices = new[]
-            {
-                a, c, b,  d, e, f,                  // front and back
-                a, d, f,  a, f, c,                  // left slope
-                b, c, f,  b, f, e,                  // right slope
-                a, b, e,  a, e, d                   // underside
-            };
-            var triangles = new int[vertices.Length];
-            for (int i = 0; i < triangles.Length; i++) triangles[i] = i;
-
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            bool isNew = mesh == null;
-            if (isNew) mesh = new Mesh { name = "GableRoof" };
-            mesh.Clear();
-            mesh.vertices = vertices;
-            mesh.triangles = triangles;
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            if (isNew) AssetDatabase.CreateAsset(mesh, path);
-            return mesh;
         }
     }
 }

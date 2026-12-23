@@ -110,6 +110,22 @@ namespace Drawdown.Tests
             Assert.Greater(motor.NoiseRadius, road);
         }
 
+        [Test]
+        public void GapBetweenBoardsStillSoundsLikeWood()
+        {
+            Teleport(new Vector3(0f, 0.1f, 0f));
+            Simulate(0.5f, Vector2.up);
+            float road = motor.NoiseRadius;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var board = Box("Board", new Vector3(side * 5.1f, 2f, 0f), new Vector3(10f, 0.1f, 60f));
+                board.AddComponent<SurfaceTag>().surface = Surface.Wood;
+            }
+            Teleport(new Vector3(0f, 2.1f, 0f));
+            Simulate(0.5f, Vector2.up);
+            Assert.AreEqual(road * 1.25f, motor.NoiseRadius, 0.1f);
+        }
+
         GameObject Box(string name, Vector3 centre, Vector3 size)
         {
             var box = GameObject.CreatePrimitive(PrimitiveType.Cube);

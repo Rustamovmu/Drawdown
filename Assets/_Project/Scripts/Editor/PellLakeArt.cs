@@ -10,8 +10,9 @@ namespace Drawdown.EditorTools
     {
         const string Root = "Assets/_Project/Art/PellLake";
         static readonly Color Amber = new Color(1f, 0.38f, 0.10f);
+        static readonly Color OldPellGreen = new Color(0.17f, 1f, 0.48f);
 
-        public static GameObject Place(string model, Transform parent, Vector3 position, float yaw)
+        public static GameObject Place(string model, Transform parent, Vector3 position, float yaw, Surface surface = Surface.Road)
         {
             string path = Root + "/Models/" + model + ".fbx";
             PrepareImport(path);
@@ -19,6 +20,9 @@ namespace Drawdown.EditorTools
             if (asset == null) throw new System.IO.FileNotFoundException("Export it from Blender first", path);
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
             instance.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f) * asset.transform.rotation);
+            if (surface != Surface.Road)
+                foreach (var collider in instance.GetComponentsInChildren<Collider>())
+                    collider.gameObject.AddComponent<SurfaceTag>().surface = surface;
             return instance;
         }
 
@@ -28,7 +32,8 @@ namespace Drawdown.EditorTools
             if (importer == null) return;
             var wanted = new Dictionary<string, Material>
             {
-                { "Painted", Painted() }, { "Glow", Lit("Glow", Color.black, 0.1f, Amber * 1.15f) }, { "Glass", Lit("Glass", new Color(0.05f, 0.07f, 0.08f), 0.9f) }
+                { "Painted", Painted() }, { "Glow", Lit("Glow", Color.black, 0.1f, Amber * 1.15f) },
+                { "OldGlow", Lit("OldGlow", Color.black, 0.1f, OldPellGreen) }, { "Glass", Lit("Glass", new Color(0.05f, 0.07f, 0.08f), 0.9f) }
             };
             var current = importer.GetExternalObjectMap();
             bool upToDate = importer.addCollider && wanted.All(w =>

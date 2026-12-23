@@ -24,7 +24,26 @@ namespace Drawdown.EditorTools
             Shot(folder, "4_wren_house", new Vector3(-0.5f, h + 1.8f, 41.5f), new Vector3(-12f, h + 1.7f, 49.5f));
             Shot(folder, "5_bait_shop", new Vector3(-1.5f, b + 1.8f, 71f), new Vector3(-11.5f, b + 1.6f, 78.5f));
             Shot(folder, "3_shore", new Vector3(5.5f, -3.4f, 84f), new Vector3(2f, -7f, 150f));
+            Street(folder, "6_ada", new Vector2(-1f, 3.5f), new Vector2(-11f, 10.5f), 1.7f);
+            Street(folder, "7_farrow", new Vector2(1f, 7f), new Vector2(12.5f, 16.5f), 3.3f);
+            Street(folder, "8_archive", new Vector2(1f, 21f), new Vector2(-12.5f, 30f), 2.3f);
+            Street(folder, "9_empty", new Vector2(0f, 27.5f), new Vector2(12.5f, 36f), 1.6f);
+            Street(folder, "10_radio", new Vector2(-2f, 47f), new Vector2(12f, 58.5f), 2.9f);
+            float lake = GreyboxStreetBuilder.LakebedY;
+            Shot(folder, "11_jetty", new Vector3(-3f, lake + 1.8f, 119f), new Vector3(8.5f, lake + 2.9f, 105f));
+            Shot(folder, "12_old_pell", new Vector3(1f, lake + 1.8f, 133f), new Vector3(-4f, lake + 4.5f, 185f));
+            Shot(folder, "13_mercantile", new Vector3(5f, lake + 1.8f, 155f), new Vector3(14f, lake + 2.2f, 170f));
+            Shot(folder, "14_chapel", new Vector3(-21f, lake + 1.8f, 174f), new Vector3(-13f, lake + 8.2f, 196f));
+            Shot(folder, "15_barn", new Vector3(-20f, lake + 1.8f, 187f), new Vector3(-31f, lake + 1.8f, 202f));
+            Shot(folder, "16_cottage", new Vector3(-4.5f, lake + 1.8f, 197f), new Vector3(5f, lake + 1.4f, 205.5f));
+            Shot(folder, "17_houses", new Vector3(18f, lake + 1.8f, 176f), new Vector3(31f, lake + 2.6f, 188f));
+            Shot(folder, "18_deck", new Vector3(9.3f, lake + 6f, 97f), new Vector3(8.9f, lake + 4.6f, 113f));
         }
+
+        /// <summary>A view from eye height on the road, given as x and z.</summary>
+        static void Street(string folder, string name, Vector2 from, Vector2 to, float targetHeight) =>
+            Shot(folder, name, new Vector3(from.x, GreyboxStreetBuilder.GroundY(from.y) + 1.8f, from.y),
+                new Vector3(to.x, GreyboxStreetBuilder.GroundY(to.y) + targetHeight, to.y));
 
         static void Shot(string folder, string name, Vector3 position, Vector3 lookAt)
         {
@@ -32,7 +51,7 @@ namespace Drawdown.EditorTools
             GreyboxStreetBuilder.ConfigureCamera(camera);
             camera.transform.position = position;
             camera.transform.LookAt(lookAt);
-            var target = new RenderTexture(1600, 900, 24);
+            var target = new RenderTexture(1600, 900, 24) { antiAliasing = 4 };
             camera.targetTexture = target;
             for (int i = 0; i < WarmUpFrames; i++) camera.Render();
 

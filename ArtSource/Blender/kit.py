@@ -21,7 +21,8 @@ OXIDE, TAR, RUST = rgb("7A3B2A"), rgb("3A3634"), rgb("9A5630")
 WET, DRY, STONE, MUD = rgb("5A4636"), rgb("8C7558"), rgb("77736A"), rgb("4A3D32")
 RED, ENAMEL, STEEL, BLACK = rgb("B5402E"), rgb("E4DECF"), rgb("5E6262"), rgb("1E1C1B")
 BRICK, CURTAIN = rgb("85503C"), rgb("A8743C")
-PAINTED, GLOW, GLASS = 0, 1, 2
+SILT, WEED, LAKEBED = rgb("6E6A58"), rgb("3E4A34"), rgb("40362B")
+PAINTED, GLOW, GLASS, OLDGLOW = 0, 1, 2, 3
 
 
 class Frame:
@@ -94,12 +95,14 @@ class Model:
             self.poly(rings[-1][::-1], colour, mat)
 
     # ---- walls ----
-    def clapboard(self, F, length, height, colour, holes=(), gable=0.0, row=0.15):
+    def clapboard(self, F, length, height, colour, holes=(), gable=0.0, row=0.15, profile=None):
         z, rng = 0.0, self.rng
         while z < height + gable - 0.03:
             top = min(z + row, height + gable)
 
             def inset(h):
+                if profile:
+                    return profile(h)
                 return 0 if h <= height or not gable else length / 2 * (h - height) / gable
             spans = [(inset(z), length - inset(z))]
             mid = (z + top) / 2
@@ -136,11 +139,11 @@ class Model:
                 self.fbox(F, b - 0.03, b + 0.02, lo - drop * 0.5, hi, 0.02, 0.055, self.jit(colour, 0.1))
             a = b
 
-    def window(self, F, a, z, w, h, trim, lit=True, bars=(1, 1), curtain=0.3, ajar=0.0):
+    def window(self, F, a, z, w, h, trim, lit=True, bars=(1, 1), curtain=0.3, ajar=0.0, glow=GLOW):
         """Centred at (a, z). Curtains hang unevenly because someone pulled them."""
         l, r, b, t = a - w / 2, a + w / 2, z - h / 2, z + h / 2
-        self.fbox(F, l, r, b, t, -0.02, 0.004, rgb("FFB45C") if lit else BLACK, GLOW if lit else GLASS)
-        for side in (-1, 1):
+        self.fbox(F, l, r, b, t, -0.02, 0.004, rgb("FFB45C") if lit else BLACK, glow if lit else GLASS)
+        for side in (-1, 1) if curtain else ():
             cover = w * curtain * self.rng.uniform(0.6, 1.25)
             e0, e1 = (l, l + cover) if side < 0 else (r - cover, r)
             pinch = cover * 0.35
@@ -197,7 +200,7 @@ class Model:
                 up = [low[0] + n * lift, low[1] + n * lift, low[2] + n * 0.006, low[3] + n * 0.006]
                 self.hexa([p - n * 0.01 for p in low] + up, self.jit(colour, 0.17))
 
-    def gable_roof(self, length, width, z, rise, colour, trim, eave=0.4, verge=0.3, y=0.0, sides=(-1, 1)):
+    def gable_roof(self, length, width, z, rise, colour, trim, eave=0.4, verge=0.3, y=0.0, sides=(-1, 1), missing=0.012):
         """Ridge along X, centred on the origin."""
         k = rise / (width / 2)
         x = length / 2 + verge
@@ -207,7 +210,7 @@ class Model:
             top = [(-x, y, z + rise), (x, y, z + rise)]
             if s > 0:
                 low, top = low[::-1], top[::-1]
-            self.slope(low[0], low[1], top[0], top[1], colour)
+            self.slope(low[0], low[1], top[0], top[1], colour, missing=missing)
             self.box((0, ey - s * 0.02, ez - 0.07), (2 * x, 0.035, 0.15), self.jit(trim, 0.05))
             for gx in (-x, x):
                 a, b = Vector((gx, ey, ez - 0.05)), Vector((gx, y, z + rise - 0.05))
@@ -285,10 +288,10 @@ class Model:
                     self.box((p + w / 2, (y0 + y1 + e0 + e1) / 2, z + dz), (w - 0.012, y1 - y0 + e1 - e0, thick), self.jit(colour, 0.16), rot=(0, tilt, 0))
             p += w
 
-    def text(self, F, words, a, z, size, d, colour, wobble=0.0):
+    def text(self, F, words, a, z, size, d, colour, wobble=0.0, thick=0.006):
         curve = bpy.data.curves.new("sign", "FONT")
         curve.body, curve.size, curve.align_x, curve.align_y = words, size, "CENTER", "CENTER"
-        curve.extrude = 0.006
+        curve.extrude = thick
         ob = bpy.data.objects.new("sign", curve)
         bpy.context.scene.collection.objects.link(ob)
         mesh = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
@@ -301,7 +304,8 @@ class Model:
         bpy.data.objects.remove(ob)
 
     # ---- finish ----
-    def finish(self, sag=0.05, lean=(0.0, 0.0), rays=12, reach=1.6, ground=True):
+    def finish(self, sag=0.05, lean=(0.0, 0.0), rays=12, reach=1.6, ground=True,
+               dirt_height=0.42, dirt_colour=MUD, dirt_most=0.72):
         """Bend it slightly, then paint soft shadow, dirt and damp into the vertices."""
         xs, zs = [p.x for p in self.v], [p.z for p in self.v]
         x0, x1, zt = min(xs), max(xs), max(max(zs), 0.1)
@@ -341,16 +345,16 @@ class Model:
                         hit += 1 - dist / reach
                 light = 1 - 0.78 * hit / rays
                 blotch = 0.5 + 0.5 * noise.noise(p * 1.7)
-                dirt = min(0.72, math.exp(-max(p.z, 0) / 0.42) * (0.35 + 0.5 * blotch)) if ground else 0
+                dirt = min(dirt_most, math.exp(-max(p.z, 0) / dirt_height) * (0.35 + 0.5 * blotch)) if ground else 0
                 damp = max(0, noise.noise(Vector((p.x * 2.3, p.y * 2.3, p.z * 0.35))) - 0.12) * 0.55
                 out = []
                 for ch in range(3):
-                    v = base[ch] * (1 - dirt) + MUD[ch] * dirt
+                    v = base[ch] * (1 - dirt) + dirt_colour[ch] * dirt
                     v = v * (1 - damp) + v * 0.45 * damp
                     out.append(max(0, v * (0.9 + 0.2 * blotch) * light))
                 layer.data[k].color = (*out, 1.0)
                 k += 1
-        for name in ("Painted", "Glow", "Glass"):
+        for name in ("Painted", "Glow", "Glass", "OldGlow"):
             mesh.materials.append(material(name))
         ob = bpy.data.objects.new(self.name, mesh)
         bpy.context.scene.collection.objects.link(ob)
@@ -370,9 +374,9 @@ def material(name):
         paint.layer_name = "Col"
         links.new(paint.outputs["Color"], shader.inputs["Base Color"])
         shader.inputs["Roughness"].default_value = 0.85
-    elif name == "Glow":
+    elif name in ("Glow", "OldGlow"):
         shader.inputs["Base Color"].default_value = (0, 0, 0, 1)
-        shader.inputs["Emission Color"].default_value = (*rgb("FFB45C"), 1)
+        shader.inputs["Emission Color"].default_value = (*rgb("FFB45C" if name == "Glow" else "73FFB8"), 1)
         shader.inputs["Emission Strength"].default_value = 1.6
     else:
         shader.inputs["Base Color"].default_value = (0.02, 0.03, 0.035, 1)
