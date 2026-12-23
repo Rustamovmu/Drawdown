@@ -25,6 +25,25 @@ SILT, WEED, LAKEBED = rgb("6E6A58"), rgb("3E4A34"), rgb("40362B")
 PAINTED, GLOW, GLASS, OLDGLOW = 0, 1, 2, 3
 
 
+def crosses_itself(corners):
+    """True if the outline of a flat shape runs over itself, like a bow tie. Unity throws those away."""
+    count = len(corners)
+    normal = Vector((0, 0, 0))
+    for i in range(count):
+        normal += (corners[i] - corners[0]).cross(corners[(i + 1) % count] - corners[0])
+    if count < 4 or normal.length < 1e-9:
+        return False
+    normal.normalize()
+
+    def side(a, b, p):
+        k = (b - a).cross(p - a).dot(normal)
+        return 0 if abs(k) < 1e-6 else math.copysign(1, k)
+
+    edges = [(corners[i], corners[(i + 1) % count]) for i in range(count)]
+    return any(side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+               for i, (a, b) in enumerate(edges) for c, d in edges[i + 2:])
+
+
 class Frame:
     """A wall: `a` runs along it, `z` goes up, `d` comes out of it."""
 
@@ -78,10 +97,14 @@ class Model:
         """A round bar or pipe. `inside` faces the surface inwards, for the inner face of a bowl."""
         pts = [Vector(p) for p in points]
         radii = radius if isinstance(radius, (list, tuple)) else [radius] * len(pts)
-        rings = []
+        rings, side = [], None
         for i, p in enumerate(pts):
             d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-            side = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.95 else Vector((0, 1, 0))).normalized()
+            if side:  # carry the last ring's direction along, so the bar never twists between rings
+                side = side - d * side.dot(d)
+            if not side or side.length < 1e-3:
+                side = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.95 else Vector((0, 1, 0)))
+            side = side.normalized()
             up = side.cross(d)
             rings.append([p + (side * math.cos(t) + up * math.sin(t)) * radii[i]
                           for t in (2 * math.pi * k / sides for k in range(sides))])
@@ -307,6 +330,10 @@ class Model:
     def finish(self, sag=0.05, lean=(0.0, 0.0), rays=12, reach=1.6, ground=True,
                dirt_height=0.42, dirt_colour=MUD, dirt_most=0.72):
         """Bend it slightly, then paint soft shadow, dirt and damp into the vertices."""
+        crossed = [f for f in self.f if crosses_itself([self.v[i] for i in f])]
+        if crossed:
+            places = ["%d corners near (%.2f, %.2f, %.2f)" % (len(f), *self.v[f[0]]) for f in crossed]
+            raise ValueError("%s: %d shapes cross themselves: %s" % (self.name, len(crossed), "; ".join(places[:4])))
         xs, zs = [p.x for p in self.v], [p.z for p in self.v]
         x0, x1, zt = min(xs), max(xs), max(max(zs), 0.1)
         for p in self.v:

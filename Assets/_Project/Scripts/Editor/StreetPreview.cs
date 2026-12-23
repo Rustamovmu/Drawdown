@@ -38,6 +38,7 @@ namespace Drawdown.EditorTools
             Shot(folder, "16_cottage", new Vector3(-4.5f, lake + 1.8f, 197f), new Vector3(5f, lake + 1.4f, 205.5f));
             Shot(folder, "17_houses", new Vector3(18f, lake + 1.8f, 176f), new Vector3(31f, lake + 2.6f, 188f));
             Shot(folder, "18_deck", new Vector3(9.3f, lake + 6f, 97f), new Vector3(8.9f, lake + 4.6f, 113f));
+            Shot(folder, "19_weathervane", new Vector3(-15.6f, lake + 19.2f, 192f), new Vector3(-13.4f, lake + 20f, 196.5f));
         }
 
         /// <summary>A view from eye height on the road, given as x and z.</summary>
