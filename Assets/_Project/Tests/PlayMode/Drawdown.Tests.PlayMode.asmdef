@@ -1,0 +1,17 @@
+{
+    "name": "Drawdown.Tests.PlayMode",
+    "rootNamespace": "Drawdown",
+    "references": [
+        "Drawdown.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "autoReferenced": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

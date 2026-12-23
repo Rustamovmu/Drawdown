@@ -1,0 +1,9 @@
+{
+    "name": "Drawdown.Runtime",
+    "rootNamespace": "Drawdown",
+    "references": [
+        "Unity.InputSystem",
+        "Unity.Cinemachine"
+    ],
+    "autoReferenced": true
+}
