@@ -1,6 +1,6 @@
 # Third-party licenses
 
-Add a line on the day something is added. No license means we do not use it.
+Add a line on the day something is added. No license means we do not use it. If it ships, add its license text to `Assets/StreamingAssets/ThirdPartyNotices.txt`, which goes out with the game.
 
 | Name | Version | License | Source | Added | Ships in the game? |
 |---|---|---|---|---|---|
@@ -9,3 +9,7 @@ Add a line on the day something is added. No license means we do not use it.
 | URP Volumetric Light | 0.5.91 | MIT | https://github.com/CristianQiu/Unity-URP-Volumetric-Light | 2026-12-24 | Yes |
 | MCP for Unity | 10.3.0 | MIT | https://github.com/CoplayDev/unity-mcp | 2026-12-24 | No, editor tool |
 | System.Runtime.CompilerServices.Unsafe (.NET) | copy shipped with Yarn Spinner 3.3.2 | MIT | https://github.com/dotnet/runtime | 2026-12-24 | Yes, Yarn Spinner needs it on Unity 6 |
+| Microsoft Rocketbox: Female_Child_01 body and eight motions, changed for Wren | downloaded 2026-12-24 | MIT | https://github.com/microsoft/Microsoft-Rocketbox | 2026-12-24 | Yes |
+| Universal Animation Library (Standard) by Quaternius: crouching, reaching, picking up | downloaded 2026-12-24 | CC0 1.0 | https://opengameart.org/content/universal-animation-library | 2026-12-24 | Yes |
+| Unity-Chan Spring Bone: hair and satchel swing. Kept in `Packages/com.unity.springbone` with its editor code marked editor-only, because the original stops the Mac build | 1.1.0-preview, commit 9415071 | MIT | https://github.com/unity3d-jp/UnityChanSpringBone | 2026-12-24 | Yes |
+| OpenIK for Unity: feet on the ground, hand on the recorder | 0.9.2 | MIT | https://github.com/WouterApts/openik-unity | 2026-12-24 | Yes |

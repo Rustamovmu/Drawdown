@@ -100,9 +100,10 @@ namespace Drawdown.EditorTools
             return material;
         }
 
-        static Material LoadOrCreate(string name, Shader shader)
+        static Material LoadOrCreate(string name, Shader shader) => MaterialAt(Root + "/" + name + ".mat", shader);
+
+        internal static Material MaterialAt(string path, Shader shader)
         {
-            string path = Root + "/" + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material != null) return material;
             material = new Material(shader);

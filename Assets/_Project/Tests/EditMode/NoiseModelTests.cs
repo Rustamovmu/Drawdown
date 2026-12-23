@@ -5,7 +5,7 @@ namespace Drawdown.Tests
 {
     public class NoiseModelTests
     {
-        const float Walk = 2.2f;
+        const float Walk = 1.7f;
         const float Run = 5f;
 
         [Test]
@@ -30,6 +30,12 @@ namespace Drawdown.Tests
             float walk = NoiseModel.Radius(Walk, Stance.Standing, Surface.Road);
             float run = NoiseModel.Radius(Run, Stance.Standing, Surface.Road);
             Assert.Greater(run, walk * 2f);
+        }
+
+        [Test]
+        public void RunningOnRoadCarriesAlmostElevenMetres()
+        {
+            Assert.AreEqual(10.7f, NoiseModel.Radius(Run, Stance.Standing, Surface.Road), 0.2f);
         }
 
         [Test]

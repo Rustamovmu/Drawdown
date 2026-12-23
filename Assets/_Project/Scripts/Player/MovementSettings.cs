@@ -7,10 +7,10 @@ namespace Drawdown
     public class MovementSettings
     {
         [Header("Speeds, metres per second")]
-        public float walkSpeed = 2.2f;
+        public float walkSpeed = 1.7f;
         public float runSpeed = 5f;
-        public float crouchSpeed = 1.2f;
-        public float acceleration = 30f;
+        public float crouchSpeed = 1f;
+        public float acceleration = 14f;
 
         [Header("Body, metres")]
         public float standingHeight = 1.65f;
@@ -19,6 +19,6 @@ namespace Drawdown
 
         [Header("Feel")]
         public float gravity = -20f;
-        public float turnDegreesPerSecond = 720f;
+        public float turnDegreesPerSecond = 540f;
     }
 }

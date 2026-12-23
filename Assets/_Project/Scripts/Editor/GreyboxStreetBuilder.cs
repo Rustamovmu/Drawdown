@@ -50,7 +50,9 @@ namespace Drawdown.EditorTools
             BuildBounds(Group("Bounds"));
             BuildLighting(Group("Lighting"));
             RecorderSetup.AddBosun(Group("Bosun's corner"), GroundY(16f) + 0.32f);
-            RecorderSetup.AddRecorder(BuildPlayer());
+            var wren = BuildPlayer();
+            RecorderSetup.AddRecorder(wren);
+            WrenSetup.AddBody(wren);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -220,9 +222,6 @@ namespace Drawdown.EditorTools
             var player = new GameObject("Player (Wren)") { tag = "Player" };
             player.transform.position = new Vector3(0f, GroundY(3f) + 0.2f, 3f);
 
-            var body = Shape(PrimitiveType.Capsule, "Body", player.transform, new Vector3(0f, 0.72f, 0f), new Vector3(0.46f, 0.72f, 0.36f), Mat("Coat", 0.62f, 0.42f, 0.10f));
-            Shape(PrimitiveType.Sphere, "Head", player.transform, new Vector3(0f, 1.48f, 0f), Vector3.one * 0.32f, Mat("Skin", 0.62f, 0.45f, 0.34f));
-            Shape(PrimitiveType.Cube, "Satchel", player.transform, new Vector3(0.05f, 0.95f, -0.24f), new Vector3(0.34f, 0.36f, 0.16f), Mat("Wood", 0.32f, 0.24f, 0.17f));
             var target = new GameObject("Camera target").transform;
             target.SetParent(player.transform, false);
             target.localPosition = new Vector3(0f, 1.35f, 0f);

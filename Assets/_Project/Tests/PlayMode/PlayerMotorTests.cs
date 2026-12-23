@@ -34,7 +34,7 @@ namespace Drawdown.Tests
         [Test]
         public void WalksAtWalkingSpeed()
         {
-            Assert.AreEqual(2.2f, DistanceCovered(1f, Vector2.up), 0.15f);
+            Assert.AreEqual(1.7f, DistanceCovered(1f, Vector2.up), 0.15f);
         }
 
         [Test]
@@ -51,7 +51,7 @@ namespace Drawdown.Tests
             Vector3 start = motor.transform.position;
             Simulate(1f, Vector2.up, yaw: 90f);
             Vector3 moved = motor.transform.position - start;
-            Assert.Greater(moved.x, 1.9f);
+            Assert.Greater(moved.x, 1.5f);
             Assert.AreEqual(0f, moved.z, 0.05f);
         }
 
@@ -59,7 +59,7 @@ namespace Drawdown.Tests
         public void HoldingRunWhileCrouchedStaysAtCrouchSpeed()
         {
             Simulate(0.2f, Vector2.zero, crouch: true);
-            Assert.AreEqual(1.2f, DistanceCovered(1f, Vector2.up, run: true, crouch: true), 0.1f);
+            Assert.AreEqual(1f, DistanceCovered(1f, Vector2.up, run: true, crouch: true), 0.1f);
         }
 
         [Test]

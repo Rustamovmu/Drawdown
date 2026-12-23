@@ -1,0 +1,289 @@
+using System;
+using System.Linq;
+using OpenIK;
+using Unity.Animations.SpringBones;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Drawdown.EditorTools
+{
+    /// <summary>Gives the player a body: the Microsoft Rocketbox girl prepared by ArtSource/Blender/people.py, and her recorded moves.</summary>
+    public static class WrenSetup
+    {
+        const string People = "Assets/_Project/Art/People";
+        const string ControllerPath = People + "/Wren.controller";
+        const string FingersPath = People + "/RightFingers.mask";
+
+        public static void AddBody(GameObject player)
+        {
+            PrepareTextures();
+            Import("Wren");
+            Import("Sneaking");
+
+            var body = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(People + "/Wren.fbx"), player.transform);
+            body.name = "Wren";
+            var animator = body.GetComponent<Animator>();
+            animator.runtimeAnimatorController = Moves();
+            animator.applyRootMotion = false; // PlayerMotor decides where she goes
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            var wren = body.AddComponent<WrenBody>();
+            RecorderSetup.Wire(wren, ("hips", animator.GetBoneTransform(HumanBodyBones.Hips)), ("palm", Palm(animator)),
+                ("carrier", player.GetComponent<RecorderCarrier>()),
+                ("leftToe", animator.GetBoneTransform(HumanBodyBones.LeftToes)), ("rightToe", animator.GetBoneTransform(HumanBodyBones.RightToes)),
+                ("face", body.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.sharedMesh.blendShapeCount > 0)));
+            Limb(wren, "leftLeg", animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
+            Limb(wren, "rightLeg", animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
+            Limb(wren, "rightArm", animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+            LetThingsSwing(animator);
+        }
+
+        /// <summary>A point in her right palm: right runs along her knuckles, forward to her fingertips.</summary>
+        static Transform Palm(Animator animator)
+        {
+            Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            Vector3 index = animator.GetBoneTransform(HumanBodyBones.RightIndexProximal).position;
+            Vector3 little = animator.GetBoneTransform(HumanBodyBones.RightLittleProximal).position;
+            Vector3 knuckles = (index + little) / 2f;
+            Vector3 fingers = (knuckles - hand.position).normalized;
+            Vector3 across = Vector3.ProjectOnPlane(little - index, fingers).normalized;
+            Vector3 inside = Vector3.Cross(across, fingers);
+
+            var palm = new GameObject("Palm").transform;
+            palm.SetParent(hand, false);
+            palm.SetPositionAndRotation(Vector3.Lerp(hand.position, knuckles, 0.85f) + inside * 0.028f, Quaternion.LookRotation(fingers, -inside));
+            return palm;
+        }
+
+        static void Limb(WrenBody wren, string field, Animator animator, params HumanBodyBones[] bones)
+        {
+            var joints = bones.Select(animator.GetBoneTransform).ToArray();
+            var holder = new GameObject(ObjectNames.NicifyVariableName(field)).transform;
+            holder.SetParent(wren.transform, false);
+            var goal = new GameObject("Goal").transform;
+            var pole = new GameObject("Bend towards").transform;
+            goal.SetParent(holder, false);
+            pole.SetParent(holder, false);
+
+            var solver = holder.gameObject.AddComponent<TwoBoneIKSolver>();
+            solver.UpdateMode = UpdateMode.Manual;
+            solver.Target = goal;
+            RecorderSetup.Wire(solver, ("chainJoints", joints));
+            solver.AddPole(joints[1], pole);
+
+            var target = new SerializedObject(wren);
+            var limb = target.FindProperty(field);
+            limb.FindPropertyRelative("solver").objectReferenceValue = solver;
+            limb.FindPropertyRelative("start").objectReferenceValue = joints[0];
+            limb.FindPropertyRelative("bend").objectReferenceValue = joints[1];
+            limb.FindPropertyRelative("end").objectReferenceValue = joints[2];
+            limb.FindPropertyRelative("goal").objectReferenceValue = goal;
+            limb.FindPropertyRelative("pole").objectReferenceValue = pole;
+            target.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static void LetThingsSwing(Animator animator)
+        {
+            var parts = animator.GetBoneTransform(HumanBodyBones.Hips).GetComponentsInChildren<Transform>().ToDictionary(t => t.name);
+            var back = new GameObject("Back (her hair rests on it)").AddComponent<SpringSphereCollider>();
+            back.transform.SetParent(animator.GetBoneTransform(HumanBodyBones.UpperChest), false);
+            back.transform.position = animator.GetBoneTransform(HumanBodyBones.Neck).position + new Vector3(0f, -0.09f, 0.015f);
+            back.radius = 0.115f;
+
+            // Her head bobs about as fast as loose hair swings, so without limits it would whip about when she runs.
+            Vector3 behind = -animator.transform.forward;
+            foreach (string name in new[] { "Ponytail1", "Ponytail2", "Ponytail3" })
+                Spring(parts[name], 1200f, 0.2f, behind, outwards: 22f, inwards: 5f, sideways: 15f, back);
+            Spring(parts["Satchel"], 900f, 0.16f, behind - animator.transform.right, outwards: 11f, inwards: 1f, sideways: 7f);
+
+            var swing = animator.gameObject.AddComponent<SpringManager>();
+            swing.simulationFrameRate = 0; // follow the real frame rate
+            swing.collideWithGround = false;
+            swing.enableLengthLimits = false;
+            animator.gameObject.AddComponent<Slipstream>();
+        }
+
+        static void Spring(Transform bone, float stiffness, float drag, Vector3 outside, float outwards, float inwards, float sideways, params SpringSphereCollider[] restsOn)
+        {
+            Transform next = bone.Cast<Transform>().First(t => t.GetComponent<SpringBonePivot>() == null);
+            Vector3 along = (next.position - bone.position).normalized;
+            Vector3 inside = -Vector3.ProjectOnPlane(outside, along).normalized;
+            var pivot = new GameObject(bone.name + "_Pivot", typeof(SpringBonePivot)).transform;
+            pivot.SetParent(bone.parent, false);
+            pivot.SetPositionAndRotation(bone.position, Quaternion.LookRotation(inside, Vector3.Cross(inside, -along)));
+
+            var spring = bone.gameObject.AddComponent<SpringBone>();
+            spring.stiffnessForce = stiffness;
+            spring.dragForce = drag;
+            spring.springForce = Vector3.zero;
+            spring.radius = 0.02f;
+            spring.pivotNode = pivot;
+            spring.yAngleLimits = new AngleLimits { active = true, min = -sideways, max = sideways };
+            spring.zAngleLimits = new AngleLimits { active = true, min = -inwards, max = outwards };
+            spring.sphereColliders = restsOn;
+            spring.capsuleColliders = Array.Empty<SpringCapsuleCollider>();
+            spring.panelColliders = Array.Empty<SpringPanelCollider>();
+        }
+
+        // ---- her moves ----
+
+        static AnimatorController Moves()
+        {
+            AssetDatabase.DeleteAsset(ControllerPath);
+            var controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            controller.AddParameter("Crouching", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("Fidget", AnimatorControllerParameterType.Int);
+            controller.AddParameter("LookAround", AnimatorControllerParameterType.Trigger);
+
+            // Each step was recorded at its own speed. Played a little faster or slower, it matches how fast she really travels.
+            var standing = Blend(controller, "Standing", ("Wren", "Idle", 0f, 1f), ("Wren", "WalkSlow", 0.86f, 1f), ("Wren", "Walk", 1.25f, 1f),
+                ("Wren", "WalkFast", 1.7f, 1.7f / 1.48f), ("Wren", "Jog", 3f, 1f), ("Wren", "Run", 5f, 5f / 4.97f));
+            var crouching = Blend(controller, "Crouching", ("Sneaking", "CrouchIdle", 0f, 1f), ("Sneaking", "CrouchWalk", 1f, 1.5f));
+            crouching.iKOnFeet = true; // recorded on another body, so her feet need to be told where they were
+            controller.layers[0].stateMachine.defaultState = standing;
+            Go(standing, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));
+            Go(crouching, standing, 0.28f, (AnimatorConditionMode.IfNot, "Crouching", 0f));
+
+            for (int i = 0; i < 2; i++)
+            {
+                var look = controller.layers[0].stateMachine.AddState("Look around " + (i + 1));
+                look.motion = Clip("Wren", "LookAround" + (i + 1));
+                Go(standing, look, 0.4f, (AnimatorConditionMode.If, "LookAround", 0f), (AnimatorConditionMode.Equals, "Fidget", i));
+                Go(look, standing, 0.2f, (AnimatorConditionMode.Greater, "Speed", 0.12f));
+                Go(look, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));
+                var done = look.AddTransition(standing);
+                done.hasExitTime = true;
+                done.exitTime = 0.9f;
+                done.hasFixedDuration = true;
+                done.duration = 0.4f;
+            }
+
+            controller.AddLayer("Right hand");
+            var layers = controller.layers;
+            layers[0].iKPass = true;
+            layers[1].avatarMask = Fingers();
+            layers[1].defaultWeight = 0f;
+            layers[1].stateMachine.AddState("Grip").motion = Clip("Wren", "Grip");
+            controller.layers = layers;
+            EditorUtility.SetDirty(controller);
+            return controller;
+        }
+
+        static AnimatorState Blend(AnimatorController controller, string name, params (string file, string clip, float speed, float pace)[] steps)
+        {
+            var state = controller.CreateBlendTreeInController(name, out BlendTree tree, 0);
+            tree.blendType = BlendTreeType.Simple1D;
+            tree.blendParameter = "Speed";
+            tree.useAutomaticThresholds = false;
+            tree.children = steps.Select(s => new ChildMotion { motion = Clip(s.file, s.clip), threshold = s.speed, timeScale = s.pace }).ToArray();
+            return state;
+        }
+
+        static void Go(AnimatorState from, AnimatorState to, float seconds, params (AnimatorConditionMode mode, string name, float value)[] when)
+        {
+            var way = from.AddTransition(to);
+            way.hasExitTime = false;
+            way.hasFixedDuration = true;
+            way.duration = seconds;
+            foreach (var (mode, name, value) in when) way.AddCondition(mode, value, name);
+        }
+
+        static AvatarMask Fingers()
+        {
+            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(FingersPath);
+            if (mask == null)
+            {
+                mask = new AvatarMask();
+                AssetDatabase.CreateAsset(mask, FingersPath);
+            }
+            for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
+                mask.SetHumanoidBodyPartActive(part, part == AvatarMaskBodyPart.RightFingers);
+            EditorUtility.SetDirty(mask);
+            return mask;
+        }
+
+        static AnimationClip Clip(string file, string name) =>
+            AssetDatabase.LoadAllAssetsAtPath(People + "/" + file + ".fbx").OfType<AnimationClip>().First(c => c.name == name);
+
+        // ---- files from Blender ----
+
+        static void Import(string model)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(People + "/" + model + ".fbx");
+            if (importer == null) throw new System.IO.FileNotFoundException("Run ArtSource/Blender/people.py first", model);
+            importer.animationType = ModelImporterAnimationType.Human;
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            // Unity keeps the first skeleton it ever measured, so forget it and measure the one that is in the file now.
+            HumanDescription person = importer.humanDescription;
+            person.human = System.Array.Empty<HumanBone>();
+            person.skeleton = System.Array.Empty<SkeletonBone>();
+            importer.humanDescription = person;
+            importer.importBlendShapeNormals = ModelImporterNormals.None;
+            importer.animationCompression = ModelImporterAnimationCompression.Optimal;
+            importer.animationRotationError = 0.1f;
+            importer.animationPositionError = 0.1f;
+            Remap(importer, "Wren_Body", Cloth("Wren_Body", 0.12f));
+            Remap(importer, "Wren_Head", Cloth("Wren_Head", 0.26f));
+            Remap(importer, "Satchel", Canvas());
+
+            var clips = importer.defaultClipAnimations.Where(clip => !clip.name.EndsWith("AtRest")).ToArray();
+            foreach (var clip in clips)
+            {
+                clip.name = clip.name.Substring(clip.name.LastIndexOf('|') + 1);
+                clip.loopTime = !clip.name.StartsWith("LookAround");
+                // Turning and bobbing stay in the pose; only the distance travelled is taken out, because the motor adds it.
+                bool travels = clip.name.StartsWith("Walk") || clip.name == "Jog" || clip.name == "Run";
+                clip.lockRootRotation = clip.keepOriginalOrientation = true;
+                clip.lockRootHeightY = clip.keepOriginalPositionY = true;
+                clip.lockRootPositionXZ = clip.keepOriginalPositionXZ = !travels;
+            }
+            if (model == "Sneaking")
+                foreach (var clip in clips)
+                {
+                    clip.rotationOffset = 180f;   // that library faces the other way
+                    clip.heightOffset = 0.041f;   // and its ankles are higher off the ground than hers, so bring her down
+                }
+            importer.clipAnimations = clips;
+            importer.SaveAndReimport();
+        }
+
+        static void Remap(ModelImporter importer, string name, Material material) =>
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), name), material);
+
+        static Material Cloth(string name, float smoothness)
+        {
+            var material = PellLakeArt.MaterialAt(People + "/" + name + ".mat", Shader.Find("Universal Render Pipeline/Lit"));
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(People + "/" + name + ".png"));
+            material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(People + "/" + name + "_Normal.png"));
+            material.EnableKeyword("_NORMALMAP");
+            material.SetFloat("_BumpScale", 0.8f);
+            material.SetFloat("_Smoothness", smoothness);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Material Canvas()
+        {
+            // As for Bosun, brush marks would crawl over something that bends, so its paint is plain.
+            var material = PellLakeArt.MaterialAt(People + "/Satchel.mat", Shader.Find("Drawdown/Painted"));
+            material.SetColor("_Tint", new Color(1.12f, 1.12f, 1.12f));
+            material.SetFloat("_Brush", 0f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static void PrepareTextures()
+        {
+            foreach (string part in new[] { "Wren_Body", "Wren_Head" })
+            {
+                var importer = (TextureImporter)AssetImporter.GetAtPath(People + "/" + part + "_Normal.png");
+                if (importer.textureType == TextureImporterType.NormalMap) continue;
+                importer.textureType = TextureImporterType.NormalMap;
+                importer.SaveAndReimport();
+            }
+        }
+    }
+}

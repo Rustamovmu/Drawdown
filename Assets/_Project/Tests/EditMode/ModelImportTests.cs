@@ -7,7 +7,7 @@ namespace Drawdown.Tests
 {
     public class ModelImportTests
     {
-        const string Models = "Assets/_Project/Art/PellLake/Models";
+        const string Models = "Assets/_Project/Art";
 
         [Test]
         public void EveryModelImportsWithoutLosingAnything()

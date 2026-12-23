@@ -278,7 +278,7 @@ namespace Drawdown.EditorTools
         }
 
         /// <summary>Fills in the private fields of a component, the way dragging things in the Inspector would.</summary>
-        static void Wire(Component component, params (string field, object value)[] links)
+        internal static void Wire(Component component, params (string field, object value)[] links)
         {
             var target = new SerializedObject(component);
             foreach (var (field, value) in links)

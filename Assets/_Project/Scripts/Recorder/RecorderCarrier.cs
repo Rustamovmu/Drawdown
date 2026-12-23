@@ -12,16 +12,34 @@ namespace Drawdown
         const float CastRadius = 0.12f;
         const float RaiseSpeed = 7f;
 
-        // Hanging by its handle at her side, or held out in front with the keys towards her.
-        static readonly Pose Hanging = new Pose(new Vector3(0.30f, 0.84f, 0.06f), Quaternion.Euler(0f, -55f, 0f) * Quaternion.Euler(-90f, 0f, 0f));
-        static readonly Pose Raised = new Pose(new Vector3(0.36f, 1.12f, 0.26f), Quaternion.Euler(-38f, 8f, 0f));
+        /// <summary>The middle of the carrying handle, seen from the recorder.</summary>
+        public static readonly Vector3 Handle = new Vector3(0f, 0.039f, 0.137f);
+
+        // Hanging by its handle at her side, or held up in front with the keys towards her.
+        static readonly Pose Hanging = HeldBy(new Vector3(0.28f, 0.76f, 0.03f), Quaternion.Euler(0f, 42f, 0f) * Quaternion.Euler(-90f, 0f, 0f));
+        static readonly Pose Raised = HeldBy(new Vector3(0.27f, 1.17f, 0.36f), Quaternion.Euler(0f, 8f, 0f) * Quaternion.Euler(-66f, 0f, 0f));
 
         [SerializeField] TapeRecorder recorder;
         [SerializeField] Transform hand;
         [SerializeField] LayerMask ground = Physics.DefaultRaycastLayers;
 
+        bool inHerPalm;
+
         public TapeRecorder Recorder => recorder;
         public bool Holding => recorder.transform.parent == hand;
+
+        /// <summary>Where she means to hold the handle, seen from her feet.</summary>
+        public Pose Grip
+        {
+            get
+            {
+                Pose held = Held();
+                return new Pose(held.position + held.rotation * Handle, held.rotation);
+            }
+        }
+
+        /// <summary>0 while it hangs at her side, 1 once she holds it up to record or listen.</summary>
+        public float Raise { get; private set; }
         public bool WithinReach =>
             Holding || Vector3.Distance(transform.position, recorder.transform.position) <= ReachDistance;
 
@@ -30,17 +48,30 @@ namespace Drawdown
             recorder = tapeRecorder;
             hand = handTransform;
             hand.SetLocalPositionAndRotation(Hanging.position, Hanging.rotation);
+            inHerPalm = false;
             TakeInHand();
         }
 
         void Update()
         {
-            Pose pose = recorder.Mode == TapeRecorder.State.Stopped ? Hanging : Raised;
-            float share = 1f - Mathf.Exp(-RaiseSpeed * Time.deltaTime);
-            hand.SetLocalPositionAndRotation(
-                Vector3.Lerp(hand.localPosition, pose.position, share),
-                Quaternion.Slerp(hand.localRotation, pose.rotation, share));
+            float goal = recorder.Mode == TapeRecorder.State.Stopped ? 0f : 1f;
+            Raise = Mathf.Lerp(Raise, goal, 1f - Mathf.Exp(-RaiseSpeed * Time.deltaTime));
+            if (inHerPalm) return;
+            Pose held = Held();
+            hand.SetLocalPositionAndRotation(held.position, held.rotation);
         }
+
+        /// <summary>For her body: from now on the handle is wherever her arm has really taken her palm.</summary>
+        public void FollowPalm(Vector3 palm)
+        {
+            inHerPalm = true;
+            Quaternion rotation = transform.rotation * Held().rotation;
+            hand.SetPositionAndRotation(palm - rotation * Handle, rotation);
+        }
+
+        Pose Held() => new Pose(Vector3.Lerp(Hanging.position, Raised.position, Raise), Quaternion.Slerp(Hanging.rotation, Raised.rotation, Raise));
+
+        static Pose HeldBy(Vector3 handle, Quaternion rotation) => new Pose(handle - rotation * Handle, rotation);
 
         public void PutDownOrPickUp()
         {

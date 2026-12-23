@@ -22,6 +22,21 @@ def tape_recorder():
             F.pt(0.05, 0.05, 0), F.pt(W - 0.05, 0.05, 0), F.pt(W - 0.05, H - 0.05, 0), F.pt(0.05, H - 0.05, 0)], case)
     m.fbox(F, 0.10, W - 0.10, 0.56, H - 0.10, 0, 0.02, plate)
 
+    # The back: four screws, a battery hatch held on with tape, and vents.
+    R = Frame((W / 2, 0, -H / 2), (-1, 0, 0))
+    shell = mix(TAR, WET, 0.2)
+    m.fbox(R, 0.12, W - 0.12, 0.12, H - 0.12, 0, 0.03, m.jit(mix(shell, DRY, 0.22), 0.04))
+    m.fbox(R, 0.40, 1.72, 0.30, 0.98, 0.03, 0.055, m.jit(mix(shell, DRY, 0.38), 0.05))
+    m.fbox(R, 0.94, 1.18, 0.98, 1.05, 0.03, 0.06, m.jit(STEEL))
+    bar(m, R, 0.30, 0.42, 0.72, 0.42, 0.15, 0.055, 0.063, mix(BONE, MUSTARD, 0.35))
+    bar(m, R, 1.40, 0.80, 1.84, 0.76, 0.15, 0.055, 0.063, mix(BONE, MUSTARD, 0.35))
+    for i in range(6):
+        m.fbox(R, 1.98, 2.66, 0.42 + i * 0.17, 0.42 + i * 0.17 + 0.07, 0.03, 0.036, BLACK)
+    for a, z in ((0.2, 0.2), (W - 0.2, 0.2), (0.2, H - 0.2), (W - 0.2, H - 0.2)):
+        disc(m, R, a, z, 0.045, 0.036, STEEL, 8)
+    m.fbox(R, 0.42, 1.30, 1.32, 1.60, 0.03, 0.036, m.jit(BONE, 0.04))
+    m.fbox(R, 0.42, 1.30, 1.50, 1.60, 0.036, 0.04, RED)
+
     # Speaker: slats over a dark hole, one of them missing.
     m.fbox(F, 0.20, 1.30, 0.68, H - 0.20, 0.02, 0.028, BLACK)
     for i in range(9):

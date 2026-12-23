@@ -9,9 +9,9 @@ namespace Drawdown
     /// <summary>How far away a footstep can be heard, in metres. The Lamplighter hunts with this number.</summary>
     public static class NoiseModel
     {
-        const float ReferenceSpeed = 2.2f;
+        const float ReferenceSpeed = 1.7f;
         const float ReferenceRadius = 4f;
-        const float SpeedExponent = 1.2f;
+        const float SpeedExponent = 0.91f;
         const float CrouchMultiplier = 0.5f;
         const float SilentBelowSpeed = 0.05f;
 

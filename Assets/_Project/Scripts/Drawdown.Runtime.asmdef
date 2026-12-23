@@ -4,6 +4,8 @@
     "references": [
         "Unity.InputSystem",
         "Unity.Cinemachine",
+        "OpenIK.Runtime",
+        "com.unity.animations.springbone",
         "UnityEngine.UI"
     ],
     "autoReferenced": true

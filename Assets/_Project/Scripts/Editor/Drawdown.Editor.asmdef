@@ -5,6 +5,8 @@
         "Drawdown.Runtime",
         "Unity.InputSystem",
         "Unity.Cinemachine",
+        "OpenIK.Runtime",
+        "com.unity.animations.springbone",
         "UnityEngine.UI",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
