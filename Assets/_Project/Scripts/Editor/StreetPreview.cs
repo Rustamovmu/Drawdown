@@ -20,6 +20,9 @@ namespace Drawdown.EditorTools
 
             Shot(folder, "1_player_view", new Vector3(0.6f, 1.9f, -0.6f), new Vector3(0f, 0.6f, 12f));
             Shot(folder, "2_overview", new Vector3(-34f, 26f, -14f), new Vector3(4f, -6f, 62f));
+            float h = GreyboxStreetBuilder.GroundY(42f), b = GreyboxStreetBuilder.GroundY(72f);
+            Shot(folder, "4_wren_house", new Vector3(-0.5f, h + 1.8f, 41.5f), new Vector3(-12f, h + 1.7f, 49.5f));
+            Shot(folder, "5_bait_shop", new Vector3(-1.5f, b + 1.8f, 71f), new Vector3(-11.5f, b + 1.6f, 78.5f));
             Shot(folder, "3_shore", new Vector3(5.5f, -3.4f, 84f), new Vector3(2f, -7f, 150f));
         }
 

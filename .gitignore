@@ -15,3 +15,5 @@
 .idea/
 .DS_Store
 *.blend1
+__pycache__/
+*.blend[0-9]*

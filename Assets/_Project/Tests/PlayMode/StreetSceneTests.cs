@@ -45,6 +45,27 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlayerCanWalkUpOntoWrensPorch()
+        {
+            const float porchFloor = -2.68f;
+            motor.GetComponent<PlayerInputReader>().enabled = false;
+            var controller = motor.GetComponent<CharacterController>();
+            controller.enabled = false;
+            motor.transform.position = new Vector3(-4.5f, -3.1f, 47.4f);
+            controller.enabled = true;
+            Physics.SyncTransforms();
+
+            float highest = float.MinValue;
+            for (int i = 0; i < 5 * 60; i++)
+            {
+                motor.Tick(Vector2.up, false, false, -90f, Step);
+                highest = Mathf.Max(highest, motor.transform.position.y);
+            }
+            Assert.AreEqual(porchFloor, highest, 0.15f, "ended at " + motor.transform.position);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator PlayerCannotRunOffTheEdgeOfTheStreet()
         {
             motor.GetComponent<PlayerInputReader>().enabled = false;

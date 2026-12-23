@@ -26,7 +26,7 @@ namespace Drawdown.EditorTools
         static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
         static Mesh gable;
 
-        static float GroundY(float z) => -z * Mathf.Tan(SlopeDegrees * Mathf.Deg2Rad);
+        public static float GroundY(float z) => -z * Mathf.Tan(SlopeDegrees * Mathf.Deg2Rad);
         static float LakebedY => GroundY(StreetLength) - BankDrop;
 
         [MenuItem("Drawdown/Build Grey-box Street")]
@@ -69,7 +69,9 @@ namespace Drawdown.EditorTools
             House(parent, "House 2", 13f, 16f, 9f, 5.6f);
             House(parent, "House 3", -13.5f, 29f, 9f, 5.6f);
             House(parent, "House 4", 13f, 36f, 8f, 3.2f);
-            House(parent, "House 5 (Wren)", -13f, 49f, 8f, 3.2f);
+            float yard = Yard(parent, "Wren's yard", -12.6f, 49f, 12f, 9.2f);
+            PellLakeArt.Place("WrenHouse", parent, new Vector3(-13.6f, yard, 49f), 90f).name = "Wren's house";
+            Box("Front step", parent, new Vector3(-6.35f, yard - 0.3f, 47.4f), new Vector3(0.7f, 0.34f, 1.7f), Mat("Pavement", 0.42f, 0.41f, 0.39f));
 
             // Radio station: long and low, with a mast you can see from anywhere on the street.
             float y = GroundY(58f);
@@ -81,7 +83,7 @@ namespace Drawdown.EditorTools
                 Box("Mast arm", parent, new Vector3(16f, y + 9f + i * 4f, 61f), new Vector3(2.4f - i * 0.5f, 0.12f, 0.12f), Mat("Metal", 0.30f, 0.30f, 0.32f));
             Glow("Mast beacon", parent, new Vector3(16f, y + 25.2f, 61f), 0.4f, new Color(1f, 0.25f, 0.15f), 6f, 12f);
 
-            House(parent, "Bait shop", -11f, 78f, 7f, 3f);
+            PellLakeArt.Place("BaitShop", parent, new Vector3(-12f, GroundY(78f), 78f), 90f).name = "Bait shop";
         }
 
         static void House(Transform parent, string name, float x, float z, float width, float wallHeight)
@@ -109,16 +111,42 @@ namespace Drawdown.EditorTools
 
         static void BuildStreetlamps(Transform parent)
         {
+            // Where the insulators and bulb sit on the Blender model.
+            var insulators = new[] { -0.86f, -0.45f, 0.45f, 0.86f };
+            var bulb = new Vector3(-0.05f, 4.5f, 1.82f);
             var amber = new Color(1f, 0.62f, 0.28f);
+            var anchors = new List<Vector3[]>();
+
             for (int i = 0; i < 6; i++)
             {
                 float z = 7f + i * 15f;
-                float side = i % 2 == 0 ? -1f : 1f;
-                float y = GroundY(z);
-                Box("Lamp post", parent, new Vector3(side * 5.2f, y + 2.5f, z), new Vector3(0.16f, 5.2f, 0.16f), Mat("Metal", 0.30f, 0.30f, 0.32f));
-                Box("Lamp arm", parent, new Vector3(side * 4.5f, y + 5f, z), new Vector3(1.5f, 0.12f, 0.12f), Mat("Metal", 0.30f, 0.30f, 0.32f));
-                Glow("Lamp", parent, new Vector3(side * 3.9f, y + 4.8f, z), 0.35f, amber, 22f, 13f);
+                var pole = PellLakeArt.Place("Streetlamp", parent, new Vector3(-6f, GroundY(z), z), 90f);
+                pole.name = "Streetlamp " + (i + 1);
+                var turn = Quaternion.Euler(0f, 90f, 0f);
+
+                var lamp = new GameObject("Lamp light").AddComponent<Light>();
+                lamp.transform.SetParent(parent);
+                lamp.transform.position = pole.transform.position + turn * bulb;
+                lamp.type = LightType.Point;
+                lamp.color = amber;
+                lamp.intensity = 22f;
+                lamp.range = 13f;
+
+                var tops = new Vector3[insulators.Length];
+                for (int k = 0; k < tops.Length; k++)
+                    tops[k] = pole.transform.position + turn * new Vector3(-0.225f, 7.27f, insulators[k]);
+                if (i == 0) anchors.Add(System.Array.ConvertAll(tops, t => t + new Vector3(0f, 1.05f, -15f)));
+                anchors.Add(tops);
             }
+            PellLakeArt.StringWires(parent, anchors);
+        }
+
+        /// <summary>A levelled plot, so a building can stand straight on the slope.</summary>
+        static float Yard(Transform parent, string name, float x, float z, float width, float depth)
+        {
+            float top = GroundY(z) + 0.32f;
+            Box(name, parent, new Vector3(x, top - 0.6f, z), new Vector3(width, 1.2f, depth), Mat("Grass", 0.36f, 0.33f, 0.19f), Surface.Grass);
+            return top;
         }
 
         static void BuildShore(Transform parent)

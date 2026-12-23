@@ -1,0 +1,380 @@
+"""Building kit for Pell Lake: boards, shingles, bricks and pipes instead of plain boxes.
+
+Everything is in metres, Z up, with the front of a building facing -Y.
+"""
+import math
+import random
+
+import bpy
+from mathutils import Matrix, Vector, noise
+from mathutils.bvhtree import BVHTree
+
+
+def rgb(h):
+    h = h.lstrip("#")
+    srgb = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb)
+
+
+BONE, BLUE, MUSTARD, SAGE = rgb("CFC4AC"), rgb("6E8590"), rgb("B98A35"), rgb("7F8A6B")
+OXIDE, TAR, RUST = rgb("7A3B2A"), rgb("3A3634"), rgb("9A5630")
+WET, DRY, STONE, MUD = rgb("5A4636"), rgb("8C7558"), rgb("77736A"), rgb("4A3D32")
+RED, ENAMEL, STEEL, BLACK = rgb("B5402E"), rgb("E4DECF"), rgb("5E6262"), rgb("1E1C1B")
+BRICK, CURTAIN = rgb("85503C"), rgb("A8743C")
+PAINTED, GLOW, GLASS = 0, 1, 2
+
+
+class Frame:
+    """A wall: `a` runs along it, `z` goes up, `d` comes out of it."""
+
+    def __init__(self, origin, along):
+        self.o, self.u = Vector(origin), Vector(along).normalized()
+        self.n = Vector((self.u.y, -self.u.x, 0))
+
+    def pt(self, a, z, d):
+        return self.o + self.u * a + Vector((0, 0, z)) + self.n * d
+
+
+class Model:
+    def __init__(self, name, seed):
+        self.name, self.rng = name, random.Random(seed)
+        self.v, self.f, self.c, self.m, self.s = [], [], [], [], []
+        self.M = Matrix.Identity(4)
+
+    # ---- raw shapes ----
+    def jit(self, colour, amount=0.09):
+        k = 1 + self.rng.uniform(-amount, amount)
+        w = self.rng.uniform(-amount, amount) * 0.35
+        return (colour[0] * (k + w), colour[1] * k, colour[2] * (k - w))
+
+    def poly(self, points, colour, mat=PAINTED, smooth=False):
+        i = len(self.v)
+        self.v += [self.M @ Vector(p) for p in points]
+        self.f.append(tuple(range(i, i + len(points))))
+        self.c.append(colour)
+        self.m.append(mat)
+        self.s.append(smooth)
+
+    def hexa(self, p, colour, mat=PAINTED):
+        """Eight corners: the lower four anticlockwise seen from above, then the upper four."""
+        for ids in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+            self.poly([p[i] for i in ids], colour, mat)
+
+    def box(self, centre, size, colour, rot=(0, 0, 0), mat=PAINTED, taper=1.0):
+        R = Matrix.Rotation(rot[2], 3, "Z") @ Matrix.Rotation(rot[1], 3, "Y") @ Matrix.Rotation(rot[0], 3, "X")
+        c, (x, y, z) = Vector(centre), (s / 2 for s in size)
+        ring = ((-x, -y), (x, -y), (x, y), (-x, y))
+        self.hexa([c + R @ Vector((a, b, -z)) for a, b in ring]
+                  + [c + R @ Vector((a * taper, b * taper, z)) for a, b in ring], colour, mat)
+
+    def fbox(self, F, a0, a1, z0, z1, d0, d1, colour, mat=PAINTED, d1_top=None, a_top=None):
+        t0, t1 = a_top or (a0, a1)
+        dt = d1 if d1_top is None else d1_top
+        self.hexa([F.pt(a0, z0, d1), F.pt(a1, z0, d1), F.pt(a1, z0, d0), F.pt(a0, z0, d0),
+                   F.pt(t0, z1, dt), F.pt(t1, z1, dt), F.pt(t1, z1, d0), F.pt(t0, z1, d0)], colour, mat)
+
+    def tube(self, points, radius, colour, sides=8, caps=True, mat=PAINTED, inside=False):
+        """A round bar or pipe. `inside` faces the surface inwards, for the inner face of a bowl."""
+        pts = [Vector(p) for p in points]
+        radii = radius if isinstance(radius, (list, tuple)) else [radius] * len(pts)
+        rings = []
+        for i, p in enumerate(pts):
+            d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            side = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.95 else Vector((0, 1, 0))).normalized()
+            up = side.cross(d)
+            rings.append([p + (side * math.cos(t) + up * math.sin(t)) * radii[i]
+                          for t in (2 * math.pi * k / sides for k in range(sides))])
+        for r0, r1 in zip(rings, rings[1:]):
+            for k in range(sides):
+                j = (k + 1) % sides
+                quad = [r0[j], r0[k], r1[k], r1[j]]
+                self.poly(quad[::-1] if inside else quad, colour, mat, smooth=sides > 6)
+        if caps:
+            self.poly(rings[0], colour, mat)
+            self.poly(rings[-1][::-1], colour, mat)
+
+    # ---- walls ----
+    def clapboard(self, F, length, height, colour, holes=(), gable=0.0, row=0.15):
+        z, rng = 0.0, self.rng
+        while z < height + gable - 0.03:
+            top = min(z + row, height + gable)
+
+            def inset(h):
+                return 0 if h <= height or not gable else length / 2 * (h - height) / gable
+            spans = [(inset(z), length - inset(z))]
+            mid = (z + top) / 2
+            for a0, a1, z0, z1 in holes:
+                if z0 < mid < z1:
+                    spans = [s for lo, hi in spans for s in ((lo, min(hi, a0)), (max(lo, a1), hi)) if s[1] - s[0] > 0.03]
+            for lo, hi in spans:
+                cuts = [lo, hi]
+                if hi - lo > 2.6:
+                    cuts.insert(1, lo + (hi - lo) * rng.uniform(0.3, 0.7))
+                for b0, b1 in zip(cuts, cuts[1:]):
+                    slip = rng.uniform(0.008, 0.028) if rng.random() < 0.05 else 0
+                    faded = tuple(0.55 * c + 0.45 * g for c, g in zip(colour, STONE))
+                    shade = self.jit(faded if rng.random() < 0.05 else colour, 0.07)
+                    t0 = max(b0, inset(top)) if b0 == inset(z) else b0
+                    t1 = min(b1, length - inset(top)) if b1 == length - inset(z) else b1 - 0.004
+                    if t1 - t0 < 0.02:
+                        t0 = t1 = (t0 + t1) / 2
+                    self.fbox(F, b0, b1 - 0.004, z - 0.012 - slip, top - slip, 0, 0.040 + rng.uniform(0, 0.006),
+                              shade, d1_top=0.014, a_top=(t0, t1))
+            z += row
+
+    def battens(self, F, length, height, colour, holes=(), board=0.24):
+        a, rng = 0.0, self.rng
+        while a < length - 0.02:
+            b = min(a + board * rng.uniform(0.85, 1.15), length)
+            spans = [(0, height)]
+            for a0, a1, z0, z1 in holes:
+                if a0 < (a + b) / 2 < a1:
+                    spans = [s for lo, hi in spans for s in ((lo, min(hi, z0)), (max(lo, z1), hi)) if s[1] - s[0] > 0.03]
+            for lo, hi in spans:
+                drop = rng.uniform(0, 0.05) if lo == 0 else 0
+                self.fbox(F, a, b - 0.012, lo - drop, hi, 0, 0.025 + rng.uniform(0, 0.012), self.jit(colour, 0.12))
+                self.fbox(F, b - 0.03, b + 0.02, lo - drop * 0.5, hi, 0.02, 0.055, self.jit(colour, 0.1))
+            a = b
+
+    def window(self, F, a, z, w, h, trim, lit=True, bars=(1, 1), curtain=0.3, ajar=0.0):
+        """Centred at (a, z). Curtains hang unevenly because someone pulled them."""
+        l, r, b, t = a - w / 2, a + w / 2, z - h / 2, z + h / 2
+        self.fbox(F, l, r, b, t, -0.02, 0.004, rgb("FFB45C") if lit else BLACK, GLOW if lit else GLASS)
+        for side in (-1, 1):
+            cover = w * curtain * self.rng.uniform(0.6, 1.25)
+            e0, e1 = (l, l + cover) if side < 0 else (r - cover, r)
+            pinch = cover * 0.35
+            top = (l, l + cover) if side < 0 else (r - cover, r)
+            bottom = (e0, e1 - pinch) if side < 0 else (e0 + pinch, e1)
+            self.fbox(F, bottom[0], bottom[1], b, t, 0.005, 0.012, self.jit(CURTAIN), a_top=top)
+        for i in range(1, bars[0] + 1):
+            x = l + w * i / (bars[0] + 1)
+            self.fbox(F, x - 0.014, x + 0.014, b, t, 0.01, 0.034, trim)
+        for i in range(1, bars[1] + 1):
+            y = b + h * i / (bars[1] + 1) + ajar
+            self.fbox(F, l, r, y - 0.018, y + 0.018, 0.01, 0.040, trim)
+        k = 0.095
+        self.fbox(F, l - k, l, b, t + 0.01, -0.02, 0.062, self.jit(trim, 0.05))
+        self.fbox(F, r, r + k, b, t + 0.01, -0.02, 0.062, self.jit(trim, 0.05))
+        self.fbox(F, l - k - 0.03, r + k + 0.03, t, t + 0.13, -0.02, 0.075, self.jit(trim, 0.05))
+        self.fbox(F, l - k - 0.05, r + k + 0.05, b - 0.06, b, -0.02, 0.125, self.jit(trim, 0.05), d1_top=0.105)
+
+    def door(self, F, a, z, colour, trim, w=0.92, h=2.05, pane=True):
+        l, r = a - w / 2, a + w / 2
+        self.fbox(F, l, r, z, z + h, -0.02, 0.015, colour)
+        for x0, x1 in ((l + 0.1, a - 0.04), (a + 0.04, r - 0.1)):
+            self.fbox(F, x0, x1, z + 0.18, z + 0.92, 0.01, 0.028, self.jit(colour, 0.12))
+        if pane:
+            self.fbox(F, l + 0.14, r - 0.14, z + 1.15, z + 1.82, 0.01, 0.022, rgb("FFB45C"), GLOW)
+            self.fbox(F, a - 0.012, a + 0.012, z + 1.15, z + 1.82, 0.02, 0.034, colour)
+        self.box(F.pt(r - 0.08, z + 1.0, 0.05), (0.05, 0.05, 0.05), MUSTARD)
+        for x0, x1 in ((l - 0.1, l), (r, r + 0.1)):
+            self.fbox(F, x0, x1, z, z + h, -0.02, 0.06, self.jit(trim, 0.05))
+        self.fbox(F, l - 0.13, r + 0.13, z + h, z + h + 0.14, -0.02, 0.075, self.jit(trim, 0.05))
+        self.fbox(F, l - 0.1, r + 0.1, z - 0.05, z, -0.02, 0.14, self.jit(WET))
+
+    # ---- roofs ----
+    def slope(self, eave0, eave1, ridge0, ridge1, colour, course=0.24, missing=0.012, thick=0.026):
+        """Shingles between an eave and a ridge. Corners run anticlockwise seen from outside."""
+        e0, e1, r0, r1 = (Vector(p) for p in (eave0, eave1, ridge0, ridge1))
+        n = (e1 - e0).cross(r0 - e0).normalized()
+        rows = max(1, round(((r0 - e0).length + (r1 - e1).length) / 2 / course))
+        self.hexa([p - n * 0.09 for p in (e0, e1, r1, r0)] + [p - n * 0.012 for p in (e0, e1, r1, r0)], self.jit(WET))
+        for i in range(rows):
+            t0, t1 = i / rows, min(1, (i + 1.25) / rows)
+            a0, a1 = e0.lerp(r0, t0), e1.lerp(r1, t0)
+            b0, b1 = e0.lerp(r0, t1), e1.lerp(r1, t1)
+            width, x = max((a1 - a0).length, 0.01), -self.rng.uniform(0, 0.3)
+            while x < width:
+                step = self.rng.uniform(0.26, 0.46)
+                s0, s1 = max(0, x) / width, min(width, x + step - 0.008) / width
+                x += step
+                if s1 - s0 < 0.004 or self.rng.random() < missing:
+                    continue
+                lift = thick + self.rng.uniform(0, 0.014) + (0.03 if self.rng.random() < 0.02 else 0)
+                drop = (a0 - b0).normalized() * self.rng.uniform(0, 0.022)
+                low = [a0.lerp(a1, s0) + drop, a0.lerp(a1, s1) + drop, b0.lerp(b1, s1), b0.lerp(b1, s0)]
+                up = [low[0] + n * lift, low[1] + n * lift, low[2] + n * 0.006, low[3] + n * 0.006]
+                self.hexa([p - n * 0.01 for p in low] + up, self.jit(colour, 0.17))
+
+    def gable_roof(self, length, width, z, rise, colour, trim, eave=0.4, verge=0.3, y=0.0, sides=(-1, 1)):
+        """Ridge along X, centred on the origin."""
+        k = rise / (width / 2)
+        x = length / 2 + verge
+        for s in sides:
+            ey, ez = y + s * (width / 2 + eave), z - eave * k
+            low = [(-x, ey, ez), (x, ey, ez)]
+            top = [(-x, y, z + rise), (x, y, z + rise)]
+            if s > 0:
+                low, top = low[::-1], top[::-1]
+            self.slope(low[0], low[1], top[0], top[1], colour)
+            self.box((0, ey - s * 0.02, ez - 0.07), (2 * x, 0.035, 0.15), self.jit(trim, 0.05))
+            for gx in (-x, x):
+                a, b = Vector((gx, ey, ez - 0.05)), Vector((gx, y, z + rise - 0.05))
+                w = Vector((0.02 if gx > 0 else -0.02, 0, 0))
+                ring = [a - Vector((0, 0, 0.12)), b - Vector((0, 0, 0.12)), b, a]
+                face, back = [p + w for p in ring], [p - w for p in ring]
+                if (s > 0) == (gx > 0):
+                    face, back = face[::-1], back[::-1]
+                shade = self.jit(trim, 0.05)
+                self.poly(face, shade)
+                self.poly(back[::-1], shade)
+                self.poly([back[0], back[1], face[1], face[0]], shade)
+        px = -x
+        while px < x:
+            seg = min(self.rng.uniform(0.3, 0.42), x - px)
+            for s in (-1, 1):
+                self.box((px + seg / 2, y + s * 0.075, z + rise + 0.022), (seg - 0.01, 0.19, 0.03),
+                         self.jit(colour, 0.15), rot=(-s * math.atan(k), 0, 0))
+            px += seg
+
+    def gutter(self, x0, x1, y, z, down_x, ground=0.0):
+        fall = 0.05
+        self.tube([(x0, y, z), ((x0 + x1) / 2, y, z - fall * 0.8), (x1, y, z - fall)], 0.055, self.jit(STEEL), 6)
+        back = 0.32 if y < 0 else -0.32
+        self.tube([(down_x, y, z - 0.04), (down_x, y, z - 0.16), (down_x, y + back, z - 0.42), (down_x, y + back, ground + 0.22),
+                   (down_x, y + back - math.copysign(0.16, back), ground + 0.08)], 0.038, self.jit(STEEL), 6)
+
+    # ---- parts ----
+    def core(self, x0, x1, y0, y1, z0, z1, rise=0.0, inset=0.015):
+        """Dark tar paper behind the boards, so gaps look like gaps."""
+        x0, x1, y0, y1 = x0 + inset, x1 - inset, y0 + inset, y1 - inset
+        self.hexa([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], TAR)
+        if rise:
+            ym = (y0 + y1) / 2
+            self.poly([(x1, y0, z1), (x1, y1, z1), (x1, ym, z1 + rise - 0.03)], TAR)
+            self.poly([(x0, y1, z1), (x0, y0, z1), (x0, ym, z1 + rise - 0.03)], TAR)
+
+    def stones(self, F, length, height, colour=STONE):
+        z = -0.25
+        while z < height:
+            h, a = self.rng.uniform(0.13, 0.2), -0.03
+            while a < length:
+                w = self.rng.uniform(0.2, 0.48)
+                self.fbox(F, a, min(a + w - 0.015, length + 0.03), z, min(z + h - 0.012, height), -0.1,
+                          self.rng.uniform(0.03, 0.085), self.jit(colour, 0.2), d1_top=self.rng.uniform(0.02, 0.06))
+                a += w
+            z += h
+
+    def chimney(self, x, y, z0, z1, w=0.62, d=0.5):
+        z, i = z0, 0
+        while z < z1:
+            grow = 0.05 if z > z1 - 0.24 else 0
+            half = self.rng.uniform(0.46, 0.54)
+            for lo, hi in ((0, half), (half, 1)) if i % 2 else ((0, half * 0.55), (half * 0.55, 1)):
+                width = (w + grow) * (hi - lo) - 0.008
+                self.box((x - (w + grow) / 2 + (w + grow) * (lo + hi) / 2 + self.rng.uniform(-0.006, 0.006), y, z + 0.036),
+                         (width, d + grow + self.rng.uniform(-0.012, 0.012), 0.068), self.jit(BRICK, 0.2))
+            z += 0.076
+            i += 1
+        self.box((x, y, z1 + 0.05), (w + 0.12, d + 0.12, 0.07), self.jit(STONE), rot=(0.02, 0.015, 0))
+        self.tube([(x, y, z1), (x, y, z1 + 0.34)], [0.13, 0.115], self.jit(RUST), 10)
+
+    def planks(self, x0, x1, y0, y1, z, colour, along="x", width=0.15, thick=0.04, gone=0.0):
+        """Decking. `along` is the direction each plank runs."""
+        lo, hi = (y0, y1) if along == "x" else (x0, x1)
+        p = lo
+        while p < hi - 0.02:
+            w = min(width * self.rng.uniform(0.9, 1.1), hi - p)
+            if self.rng.random() >= gone:
+                e0, e1 = self.rng.uniform(-0.03, 0.03), self.rng.uniform(-0.03, 0.03)
+                dz, tilt = self.rng.uniform(-0.006, 0.006), self.rng.uniform(-0.012, 0.012)
+                if along == "x":
+                    self.box(((x0 + x1 + e0 + e1) / 2, p + w / 2, z + dz), (x1 - x0 + e1 - e0, w - 0.012, thick), self.jit(colour, 0.16), rot=(tilt, 0, 0))
+                else:
+                    self.box((p + w / 2, (y0 + y1 + e0 + e1) / 2, z + dz), (w - 0.012, y1 - y0 + e1 - e0, thick), self.jit(colour, 0.16), rot=(0, tilt, 0))
+            p += w
+
+    def text(self, F, words, a, z, size, d, colour, wobble=0.0):
+        curve = bpy.data.curves.new("sign", "FONT")
+        curve.body, curve.size, curve.align_x, curve.align_y = words, size, "CENTER", "CENTER"
+        curve.extrude = 0.006
+        ob = bpy.data.objects.new("sign", curve)
+        bpy.context.scene.collection.objects.link(ob)
+        mesh = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        for p in mesh.polygons:
+            pts = []
+            for i in p.vertices:
+                x, y, h = mesh.vertices[i].co
+                pts.append(F.pt(a + x, z + y + math.sin(x * 3.1) * wobble, d + h))
+            self.poly(pts, colour)
+        bpy.data.objects.remove(ob)
+
+    # ---- finish ----
+    def finish(self, sag=0.05, lean=(0.0, 0.0), rays=12, reach=1.6, ground=True):
+        """Bend it slightly, then paint soft shadow, dirt and damp into the vertices."""
+        xs, zs = [p.x for p in self.v], [p.z for p in self.v]
+        x0, x1, zt = min(xs), max(xs), max(max(zs), 0.1)
+        for p in self.v:
+            h = max(p.z, 0) / zt
+            mid = math.sin(math.pi * (p.x - x0) / max(x1 - x0, 0.01))
+            p.z -= sag * mid * h * h
+            wob = noise.noise(p * 0.35 + Vector((3.1, 7.7, 1.3)))
+            p.x += lean[0] * h + wob * 0.022 * h
+            p.y += lean[1] * h + noise.noise(p * 0.35) * 0.022 * h
+
+        tree = BVHTree.FromPolygons(self.v, self.f)
+        dirs = []
+        for i in range(rays):
+            t, r = 2 * math.pi * i * 0.618034, math.sqrt((i + 0.5) / rays)
+            dirs.append((r * math.cos(t), r * math.sin(t), math.sqrt(1 - r * r)))
+
+        mesh = bpy.data.meshes.new(self.name)
+        mesh.from_pydata(self.v, [], self.f)
+        layer = mesh.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+        k = 0
+        for poly in mesh.polygons:
+            base, n, mid = self.c[poly.index], poly.normal, poly.center
+            poly.material_index, poly.use_smooth = self.m[poly.index], self.s[poly.index]
+            t1 = n.orthogonal().normalized()
+            t2 = n.cross(t1)
+            for vi in poly.vertices:
+                p = self.v[vi]
+                start, hit = p.lerp(mid, 0.12) + n * 0.012, 0.0
+                for a, b, c in dirs:
+                    d = t1 * a + t2 * b + n * c
+                    dist = tree.ray_cast(start, d, reach)[3]
+                    if ground and d.z < -0.05:
+                        g = max(start.z, 0) / -d.z
+                        dist = g if dist is None else min(dist, g)
+                    if dist is not None and dist < reach:
+                        hit += 1 - dist / reach
+                light = 1 - 0.78 * hit / rays
+                blotch = 0.5 + 0.5 * noise.noise(p * 1.7)
+                dirt = min(0.72, math.exp(-max(p.z, 0) / 0.42) * (0.35 + 0.5 * blotch)) if ground else 0
+                damp = max(0, noise.noise(Vector((p.x * 2.3, p.y * 2.3, p.z * 0.35))) - 0.12) * 0.55
+                out = []
+                for ch in range(3):
+                    v = base[ch] * (1 - dirt) + MUD[ch] * dirt
+                    v = v * (1 - damp) + v * 0.45 * damp
+                    out.append(max(0, v * (0.9 + 0.2 * blotch) * light))
+                layer.data[k].color = (*out, 1.0)
+                k += 1
+        for name in ("Painted", "Glow", "Glass"):
+            mesh.materials.append(material(name))
+        ob = bpy.data.objects.new(self.name, mesh)
+        bpy.context.scene.collection.objects.link(ob)
+        return ob
+
+
+def material(name):
+    mat = bpy.data.materials.get(name)
+    if mat:
+        return mat
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    shader = nodes["Principled BSDF"]
+    if name == "Painted":
+        paint = nodes.new("ShaderNodeVertexColor")
+        paint.layer_name = "Col"
+        links.new(paint.outputs["Color"], shader.inputs["Base Color"])
+        shader.inputs["Roughness"].default_value = 0.85
+    elif name == "Glow":
+        shader.inputs["Base Color"].default_value = (0, 0, 0, 1)
+        shader.inputs["Emission Color"].default_value = (*rgb("FFB45C"), 1)
+        shader.inputs["Emission Strength"].default_value = 1.6
+    else:
+        shader.inputs["Base Color"].default_value = (0.02, 0.03, 0.035, 1)
+        shader.inputs["Roughness"].default_value = 0.12
+    return mat
