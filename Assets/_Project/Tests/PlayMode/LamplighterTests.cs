@@ -92,6 +92,52 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void ReelsWhenItIsHitAndThenComesForTheShot()
+        {
+            var shot = new Vector3(0f, 0f, 14f);
+            Sound(bark, shot, 160f);
+            it.Struck(new Blow(it.transform.position + Vector3.up, Vector3.back, 4f));
+            Assert.AreEqual(Lamplighter.Mood.Reeling, it.State);
+            Vector3 before = it.transform.position;
+            wren.position = it.transform.position + Vector3.forward;
+            Run(2.5f);
+            Assert.AreEqual(Lamplighter.Mood.Reeling, it.State, "it got over that too soon");
+            Assert.Less(Vector3.Distance(before, it.transform.position), 1.2f);
+            Assert.AreEqual(0, caught, "it takes nobody while it reels");
+            wren.position = new Vector3(0f, 0f, -60f);
+            Run(3f);
+            Assert.AreEqual(Lamplighter.Mood.Hunting, it.State);
+            Run(3f);
+            Assert.Less(Vector3.Distance(it.transform.position, shot), 4f, "it did not come for the shot");
+        }
+
+        [Test]
+        public void EveryBlowBuysLessTimeThanTheLast()
+        {
+            float Reels()
+            {
+                it.Struck(new Blow(it.transform.position, Vector3.back, 4f));
+                float t = 0f;
+                while (it.State == Lamplighter.Mood.Reeling && t < 20f) { it.Tick(Step); t += Step; }
+                return t;
+            }
+            float first = Reels(), second = Reels(), third = Reels();
+            Assert.Less(second, first * 0.9f);
+            Assert.Less(third, second * 0.95f);
+            Assert.Greater(third, 0.4f, "a blow always does something");
+        }
+
+        [Test]
+        public void ManyPelletsAreOneBlow()
+        {
+            for (int i = 0; i < 8; i++) it.Struck(new Blow(it.transform.position, Vector3.back, 0.6f));
+            Run(3f);
+            Assert.AreEqual(Lamplighter.Mood.Reeling, it.State);
+            Run(6f);
+            Assert.AreNotEqual(Lamplighter.Mood.Reeling, it.State);
+        }
+
+        [Test]
         public void IsBlindSoItGoesWhereTheSoundWasAndNotWhereSheIs()
         {
             var place = new Vector3(0f, 0f, 10f);

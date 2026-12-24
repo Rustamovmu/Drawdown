@@ -29,10 +29,13 @@ namespace Drawdown
         const float HipsAbove = 0.095f;     // her hip joints over whatever she sits on
         const float LeanInCar = 13f, LeanOnBicycle = 27f;
         const float StandsStill = 0.35f;    // slower than this she puts a foot down
+        const float LegsTurnBy = 420f;      // degrees a second, when she walks one way and looks another
+        const float GoesBackwards = 105f;   // beyond this she walks backwards instead of twisting further
 
         static readonly int SpeedValue = Animator.StringToHash("Speed");
         static readonly int CrouchingFlag = Animator.StringToHash("Crouching");
         static readonly int RidingFlag = Animator.StringToHash("Riding");
+        static readonly int WayValue = Animator.StringToHash("Way");
         static readonly int FidgetNumber = Animator.StringToHash("Fidget");
         static readonly int FidgetTrigger = Animator.StringToHash("LookAround");
 
@@ -61,7 +64,8 @@ namespace Drawdown
         [SerializeField] Transform leftToe, rightToe;
         [SerializeField] Transform hips;
         [SerializeField] Transform palm, leftPalm;
-        [SerializeField] Transform neck;
+        [SerializeField] Transform neck, head;
+        [SerializeField] Transform[] back = new Transform[0]; // from her waist up to her shoulders
         [SerializeField] SkinnedMeshRenderer face;
         [SerializeField] RecorderCarrier carrier;
         [SerializeField] LayerMask ground = Physics.DefaultRaycastLayers;
@@ -70,7 +74,9 @@ namespace Drawdown
         PlayerMotor motor;
         Footsteps steps;
         Rider rider;
+        Armed armed;
         Quaternion[] flat;
+        float legs, chest, leftHold;
         float footDown;
         Foot[] feet;
         int leftLid, rightLid;
@@ -84,6 +90,7 @@ namespace Drawdown
             motor = GetComponentInParent<PlayerMotor>();
             steps = GetComponentInParent<Footsteps>();
             rider = GetComponentInParent<Rider>();
+            armed = GetComponentInParent<Armed>();
             flat = new[] { Quaternion.Inverse(transform.rotation) * leftLeg.end.rotation, Quaternion.Inverse(transform.rotation) * rightLeg.end.rotation };
             feet = new[] { new Foot { Limb = leftLeg, Toe = leftToe }, new Foot { Limb = rightLeg, Toe = rightToe } };
             foreach (Foot foot in feet) foot.ToeHeight = foot.Toe.position.y - transform.position.y;
@@ -111,8 +118,9 @@ namespace Drawdown
             if (Riding != null) stillFor = 0f;
             moves.SetFloat(SpeedValue, motor.Speed, 0.07f, Time.deltaTime);
             moves.SetBool(CrouchingFlag, motor.Stance == Stance.Crouching);
+            moves.SetFloat(WayValue, Backwards ? -1f : 1f);
 
-            stillFor = motor.Speed > 0.1f || motor.Stance == Stance.Crouching ? 0f : stillFor + Time.deltaTime;
+            stillFor = motor.Speed > 0.1f || Holds != null || motor.Stance == Stance.Crouching ? 0f : stillFor + Time.deltaTime;
             if (stillFor < nextFidget) return;
             stillFor = 0f;
             nextFidget = Random.Range(8f, 18f);
@@ -121,6 +129,8 @@ namespace Drawdown
         }
 
         Vehicle Riding => rider != null ? rider.Riding : null;
+        Weapon Holds => armed != null ? armed.InHand : null;
+        bool Backwards => motor.Facing.HasValue && motor.Speed > 0.2f && Mathf.Abs(motor.Heading) > GoesBackwards;
 
         void LateUpdate()
         {
@@ -130,9 +140,15 @@ namespace Drawdown
                 Blink(Time.deltaTime);
                 return;
             }
-            moves.SetLayerWeight(LeftHandLayer, 0f);
+            TurnHerLegs(Time.deltaTime);
             StandOnTheGround(Time.deltaTime);
-            HoldTheRecorder(Time.deltaTime);
+            if (Holds != null) HoldTheWeapon(Holds, Time.deltaTime);
+            else
+            {
+                chest = leftHold = 0f;
+                moves.SetLayerWeight(LeftHandLayer, 0f);
+                HoldTheRecorder(Time.deltaTime);
+            }
             Blink(Time.deltaTime);
         }
 
@@ -167,15 +183,16 @@ namespace Drawdown
             }
             moves.SetLayerWeight(HandLayer, 1f);
             moves.SetLayerWeight(LeftHandLayer, 1f);
-            Hold(leftArm, leftPalm, vehicle.Holds[0], deltaTime);
-            Hold(rightArm, palm, vehicle.Holds[1], deltaTime);
+            Vector3 down = Vector3.down - transform.forward * 0.4f;
+            Hold(leftArm, leftPalm, new Pose(vehicle.Holds[0].position, vehicle.Holds[0].rotation), down, deltaTime);
+            Hold(rightArm, palm, new Pose(vehicle.Holds[1].position, vehicle.Holds[1].rotation), down, deltaTime);
         }
 
         /// <summary>Her palm goes to the bar: forward along her fingers, up out of the back of her hand.</summary>
-        void Hold(Limb arm, Transform inside, Transform bar, float deltaTime)
+        static void Hold(Limb arm, Transform inside, Pose bar, Vector3 elbow, float deltaTime)
         {
             Quaternion turn = bar.rotation * Quaternion.Inverse(inside.localRotation);
-            Place(arm, bar.position - turn * inside.localPosition, Vector3.down - transform.forward * 0.4f, deltaTime);
+            Place(arm, bar.position - turn * inside.localPosition, elbow, deltaTime);
             arm.end.rotation = turn;
         }
 
@@ -275,12 +292,84 @@ namespace Drawdown
             if (carrier.Holding) carrier.FollowPalm(palm.position);
         }
 
+        // ---- a weapon in her hands ----
+
+        /// <summary>She can walk one way and look another: her hips turn with her steps, and her waist turns back.</summary>
+        void TurnHerLegs(float deltaTime)
+        {
+            float wanted = 0f;
+            if (motor.Facing.HasValue && motor.Speed > 0.2f) wanted = Backwards ? Mathf.DeltaAngle(180f, motor.Heading) : motor.Heading;
+            legs = Mathf.MoveTowards(legs, wanted, LegsTurnBy * deltaTime);
+            if (Mathf.Abs(legs) < 0.1f) return;
+            hips.rotation = Quaternion.AngleAxis(legs, Vector3.up) * hips.rotation;
+            back[0].rotation = Quaternion.AngleAxis(-legs, Vector3.up) * back[0].rotation;
+        }
+
+        void HoldTheWeapon(Weapon weapon, float deltaTime)
+        {
+            grip = 0f;
+            float raise = Mathf.SmoothStep(0f, 1f, armed.Raise), swing = armed.Swing, loading = armed.LoadingShare;
+            Vector3 eyes = head.position + transform.up * 0.05f;
+            Vector3 aim = Quaternion.Inverse(transform.rotation) * (armed.Mark - eyes).normalized;
+            float pitch = -Mathf.Asin(Mathf.Clamp(aim.y, -0.9f, 0.9f)) * Mathf.Rad2Deg * raise;
+
+            // Her chest turns so that both arms reach, and her head turns back to look along it.
+            chest = Mathf.Lerp(chest, WeaponPose.Turn(weapon.Is, armed.Raise, swing), 1f - Mathf.Exp(-(swing >= 0f ? 40f : 14f) * deltaTime));
+            for (int i = 0; i < back.Length; i++)
+                back[i].rotation = Quaternion.AngleAxis(chest / back.Length, Vector3.up) * Quaternion.AngleAxis(pitch * 0.55f / back.Length, transform.right) * back[i].rotation;
+            Quaternion ahead = Quaternion.AngleAxis(pitch * 0.45f, transform.right) * Quaternion.AngleAxis(-chest * 0.5f, Vector3.up);
+            neck.rotation = Quaternion.AngleAxis(-chest * 0.45f, Vector3.up) * neck.rotation;
+            head.rotation = ahead * head.rotation;
+            if (loading >= 0f) head.rotation = Quaternion.AngleAxis(24f * Mathf.Clamp01(Mathf.Min(loading, 1f - loading) * 6f), transform.right) * head.rotation; // she looks at what she is doing
+            if (weapon.Is == Weapon.Kind.Rifle) head.rotation = Quaternion.AngleAxis(-13f * raise, transform.forward) * Quaternion.AngleAxis(9f * raise, transform.right) * head.rotation; // her cheek on the stock
+
+            Pose held = WeaponPose.At(weapon.Is, armed.Raise, aim, swing, loading, armed.SinceShot, weapon.Can.Kick);
+            Vector3 at = rightArm.start.position;
+            Transform it = weapon.transform;
+            it.SetPositionAndRotation(at + transform.rotation * held.position, transform.rotation * held.rotation);
+            if (raise > 0f && swing < 0f && loading < 0f && !weapon.Can.Swings)
+            {
+                // From where it is now to the very point she aims at.
+                Quaternion straight = Quaternion.LookRotation(armed.Mark - weapon.Muzzle.position, it.up);
+                float kicked = Quaternion.Angle(it.rotation, transform.rotation * Quaternion.LookRotation(aim));
+                if (kicked < 25f) it.rotation = Quaternion.Slerp(it.rotation, straight * Quaternion.Inverse(Quaternion.LookRotation(transform.rotation * aim)) * it.rotation, raise);
+            }
+
+            moves.SetLayerWeight(HandLayer, 1f);
+            float atBolt = WeaponPose.AtTheBolt(weapon.Is, armed.SinceShot, out float drawn);
+            Pose right = new Pose(weapon.Grip.position, weapon.Grip.rotation);
+            if (atBolt > 0f)
+            {
+                Vector3 bolt = it.TransformPoint(new Vector3(0.055f, 0.045f, 0.13f - 0.085f * drawn));
+                right = new Pose(Vector3.Lerp(right.position, bolt, atBolt), Quaternion.Slerp(right.rotation, it.rotation * Quaternion.LookRotation(new Vector3(-0.35f, -0.1f, 0.9f), new Vector3(0.8f, 0.6f, 0.2f)), atBolt));
+            }
+            Vector3 elbow = weapon.Is == Weapon.Kind.Rifle ? Vector3.down * 0.8f + transform.right * Mathf.Lerp(0.5f, 1.1f, raise) : Vector3.down + transform.right * 0.5f - transform.forward * 0.4f;
+            Hold(rightArm, palm, right, elbow, deltaTime);
+            it.position += Vector3.Lerp(palm.position - right.position, Vector3.zero, atBolt); // it is where her hand really is
+
+            bool both = weapon.Support != null && WeaponPose.BothHands(weapon.Is, armed.Raise);
+            leftHold = Mathf.MoveTowards(leftHold, both ? 1f : 0f, GripSpeed * deltaTime);
+            moves.SetLayerWeight(LeftHandLayer, leftHold);
+            if (leftHold <= 0f) return;
+            Pose left = new Pose(weapon.Support.position, weapon.Support.rotation);
+            if (loading >= 0f)
+            {
+                // Down to her satchel and back up to the breech, as often as it takes.
+                Vector3 bag = hips.position - transform.right * 0.24f + transform.forward * 0.10f + Vector3.down * 0.02f, breech = it.TransformPoint(new Vector3(-0.03f, -0.02f, 0.12f));
+                float round = Mathf.Repeat(loading * 3f, 1f), up = 0.5f - 0.5f * Mathf.Cos(round * 2f * Mathf.PI), busy = Mathf.Clamp01(Mathf.Min(loading, 1f - loading) * 8f);
+                left.position = Vector3.Lerp(left.position, Vector3.Lerp(bag, breech, up), busy);
+            }
+            left.position = Vector3.Lerp(leftPalm.position, left.position, leftHold);
+            left.rotation = Quaternion.Slerp(leftPalm.rotation, left.rotation, leftHold);
+            Hold(leftArm, leftPalm, left, Vector3.down - transform.right * 0.35f, deltaTime);
+        }
+
         // ---- her face ----
 
         void Hear(WorldSound sound)
         {
             if (sound.LoudnessAt(transform.position) < QuietestSound) return;
-            if (Vector3.Distance(sound.Position, transform.position) < OwnReach) return;
+            if (Vector3.Distance(sound.Position, transform.position) < OwnReach || (Holds != null && sound.Cue == Holds.Report)) return; // that was her
             soundAt = sound.Position + Vector3.up * 0.4f;
             listenLeft = ListenSeconds;
         }
@@ -292,6 +381,7 @@ namespace Drawdown
             attention = Mathf.MoveTowards(attention, listenLeft > 0f ? 1f : 0f, HeadTurnSpeed * Time.deltaTime);
             float notice = Mathf.Lerp(1f, 0.45f, motor.Speed / 5f); // she glances while running, and looks properly when she stops
             float turned = Mathf.SmoothStep(0f, 1f, attention) * notice;
+            if (Holds != null) turned *= 1f - armed.Raise; // while she aims she looks at nothing else
             low = Mathf.MoveTowards(low, motor.Stance == Stance.Crouching ? 1f : 0f, HeadTurnSpeed * Time.deltaTime);
             Vector3 ahead = moves.GetBoneTransform(HumanBodyBones.Head).position + transform.forward * 4f; // bent low, she still watches the road
             moves.SetLookAtWeight(Mathf.Max(turned, low * 0.8f), 0.12f, 0.85f, 0.6f, 0.45f);

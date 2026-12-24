@@ -8,6 +8,7 @@ namespace Drawdown
     {
         const float GroundStickVelocity = -2f;
         const float SurfaceProbeDistance = 0.4f;
+        const float AimTurn = 600f; // degrees a second
 
         [SerializeField] MovementSettings settings = new MovementSettings();
         [SerializeField] LayerMask obstacleMask = Physics.DefaultRaycastLayers;
@@ -21,6 +22,10 @@ namespace Drawdown
         public float Speed { get; private set; }
         public float NoiseRadius { get; private set; }
         public Surface Underfoot { get; private set; } = Surface.Road;
+        /// <summary>While she aims she looks this way (degrees), wherever she walks.</summary>
+        public float? Facing { get; set; }
+        /// <summary>Which way she goes, as she sees it: 0 is ahead, 90 to her right.</summary>
+        public float Heading { get; private set; }
 
         void Awake()
         {
@@ -57,11 +62,13 @@ namespace Drawdown
             Underfoot = SurfaceUnderfoot();
             NoiseRadius = controller.isGrounded ? NoiseModel.Radius(Speed, Stance, Underfoot) : 0f;
 
-            if (direction.sqrMagnitude > 0.001f)
+            if (Facing.HasValue) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.Euler(0f, Facing.Value, 0f), AimTurn * deltaTime);
+            else if (direction.sqrMagnitude > 0.001f)
             {
                 transform.rotation = Quaternion.RotateTowards(
                     transform.rotation, Quaternion.LookRotation(direction), settings.turnDegreesPerSecond * deltaTime);
             }
+            Heading = horizontalVelocity.sqrMagnitude > 0.01f ? Vector3.SignedAngle(transform.forward, horizontalVelocity, Vector3.up) : 0f;
         }
 
         /// <summary>She sits down in something: from now on that moves her.</summary>
@@ -75,7 +82,7 @@ namespace Drawdown
         float TargetSpeed(bool run)
         {
             if (Stance == Stance.Crouching) return settings.crouchSpeed;
-            return run ? settings.runSpeed : settings.walkSpeed;
+            return run && !Facing.HasValue ? settings.runSpeed : settings.walkSpeed;
         }
 
         void UpdateStance(bool wantsCrouch)

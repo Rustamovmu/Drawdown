@@ -71,9 +71,12 @@ namespace Drawdown.EditorTools
             VehicleSetup.Connect(wren);
             FolkSetup.Connect(folk, wren);
             WrenSetup.AddBody(wren);
+            WeaponSetup.Give(wren);
+            WeaponSetup.Leave(Today("Things people left"));
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
             LowTownSetup.Add(wren);
             VehicleSetup.Cross(wren);
+            WeaponSetup.Cross(wren);
             SoundtrackSetup.Add(Group("Soundtrack"), wren);
             ForestArt.Connect(forest);
 

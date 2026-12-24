@@ -1,0 +1,331 @@
+using System;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace Drawdown
+{
+    /// <summary>
+    /// Wren with a weapon. She finds them, takes them, aims and shoots, and she never points one at a person or a dog.
+    /// A shot buys time and costs silence: everything within a hundred and fifty metres hears it.
+    /// </summary>
+    [RequireComponent(typeof(PlayerMotor))]
+    public class Armed : MonoBehaviour
+    {
+        const float Reach = 1.7f, ReachUp = 2.1f, ReachDown = -0.6f;
+        const float RaisesBy = 5f, LowersBy = 7f;       // shares a second
+        const float Raised = 0.8f;                      // far enough up to shoot
+        const float Shoulder = 1.35f;                   // metres above her shoes
+        const float Furthest = 220f;
+        const float BlowLands = 0.24f, BlowWide = 0.55f, BlowFrom = 1.15f;
+        const float NoticesPeople = 45f;
+
+        [SerializeField] Weapon[] rack = new Weapon[0];
+        [SerializeField] RecorderCarrier carrier;
+        [Tooltip("Where the recorder hangs while both her hands are full.")]
+        [SerializeField] Transform belt;
+
+        readonly RaycastHit[] hits = new RaycastHit[24];
+        readonly Collider[] around = new Collider[24];
+        PlayerMotor motor;
+        Rider rider;
+        Weapon last;
+        bool wantsToAim;
+        float pause, loading, swing = -1f;
+        bool landed;
+        Vector3 eye, look = Vector3.forward;
+
+        /// <summary>What she holds, or nothing.</summary>
+        public Weapon InHand { get; private set; }
+        /// <summary>What she could take from here.</summary>
+        public Found Near { get; private set; }
+        public bool Aiming => InHand != null && wantsToAim && !Loading;
+        /// <summary>Somebody is in the way, so she holds it down.</summary>
+        public bool Lowered { get; private set; }
+        public bool Loading => loading > 0f;
+        /// <summary>0 while she carries it, 1 when it is at her shoulder.</summary>
+        public float Raise { get; private set; }
+        /// <summary>0 to 1 through a swing, less than nothing when there is none.</summary>
+        public float Swing => swing < 0f || InHand == null ? -1f : Mathf.Clamp01(swing / InHand.Can.Pause);
+        /// <summary>0 to 1 through loading, less than nothing when she is not.</summary>
+        public float LoadingShare => Loading ? 1f - loading / InHand.Can.Loads : -1f;
+        public float SinceShot { get; private set; } = 99f;
+        /// <summary>The point she aims at.</summary>
+        public Vector3 Mark { get; private set; }
+        public Weapon[] Rack => rack;
+
+        /// <summary>A shot has left the barrel, or a swing has begun.</summary>
+        public event Action<Weapon, int> Fired;
+        /// <summary>One bullet, pellet or blow ends here. The collider is what it hit.</summary>
+        public event Action<Weapon, RaycastHit> Landed;
+        public event Action<Weapon> Empty, Reloading, Loaded, Drawn;
+        public event Action<Found> Took;
+
+        public void Configure(Weapon[] everything, RecorderCarrier recorder, Transform hangsRecorderHere)
+        {
+            rack = everything;
+            carrier = recorder;
+            belt = hangsRecorderHere;
+        }
+
+        void Awake()
+        {
+            motor = GetComponent<PlayerMotor>();
+            rider = GetComponent<Rider>();
+        }
+
+        void Update() => Tick(Time.deltaTime);
+
+        /// <summary>Whether she means to aim, and where the player looks from and to.</summary>
+        public void Point(bool aim, Vector3 from, Vector3 way)
+        {
+            wantsToAim = aim;
+            eye = from;
+            if (way != Vector3.zero) look = way.normalized;
+        }
+
+        public void Tick(float deltaTime)
+        {
+            SinceShot += deltaTime;
+            pause -= deltaTime;
+            bool driving = rider != null && rider.Riding != null;
+            Near = driving ? null : Nearest();
+            if (driving) PutAway();
+            if (Loading)
+            {
+                loading -= deltaTime;
+                if (loading <= 0f)
+                {
+                    InHand.Load();
+                    Loaded?.Invoke(InHand);
+                }
+            }
+            Look();
+            float goal = Aiming && !Lowered ? 1f : 0f;
+            Raise = Mathf.MoveTowards(Raise, goal, (goal > Raise ? RaisesBy : LowersBy) * deltaTime);
+            motor.Facing = Aiming ? Quaternion.LookRotation(Vector3.ProjectOnPlane(look, Vector3.up)).eulerAngles.y : (float?)null;
+            if (swing < 0f) return;
+            swing += deltaTime;
+            if (!landed && swing >= BlowLands) Land();
+            if (InHand == null || swing >= InHand.Can.Pause) swing = -1f;
+        }
+
+        // ---- finding and changing ----
+
+        Found Nearest()
+        {
+            Found nearest = null;
+            float best = Reach;
+            foreach (Found one in Found.All)
+            {
+                Vector3 way = one.transform.position - transform.position;
+                if (way.y > ReachUp || way.y < ReachDown) continue;
+                way.y = 0f;
+                if (way.magnitude >= best || Hidden(one)) continue;
+                best = way.magnitude;
+                nearest = one;
+            }
+            return nearest;
+        }
+
+        /// <summary>There is a wall between her and it. What it lies on or in does not count.</summary>
+        bool Hidden(Found one)
+        {
+            Vector3 from = transform.position + Vector3.up * Shoulder, to = one.transform.position + Vector3.up * 0.12f;
+            if (!Physics.Linecast(from, to, out RaycastHit wall, Physics.DefaultRaycastLayers & ~(1 << Townsperson.Layer), QueryTriggerInteraction.Ignore) || wall.transform.IsChildOf(transform)) return false;
+            return Vector3.Distance(wall.point, to) > 0.35f;
+        }
+
+        public bool Take()
+        {
+            if (Near == null || (rider != null && rider.Riding != null)) return false;
+            Found found = Near;
+            Weapon weapon = Array.Find(rack, w => w.Is == found.Is);
+            if (weapon == null) return false;
+            Near = null;
+            if (found.OnlyRounds) weapon.Find(0, found.Rounds);
+            else
+            {
+                bool first = !weapon.Hers;
+                weapon.Receive(found.Rounds);
+                if (first) Hold(weapon);
+            }
+            found.gameObject.SetActive(false);
+            Took?.Invoke(found);
+            return true;
+        }
+
+        public void PutAwayOrDraw()
+        {
+            if (InHand != null) PutAway();
+            else if (last != null) Hold(last);
+        }
+
+        public void PutAway()
+        {
+            if (InHand == null) return;
+            last = InHand;
+            Hold(null);
+        }
+
+        /// <summary>The next thing she has, forwards or backwards.</summary>
+        public void Change(int by)
+        {
+            if (InHand == null) return;
+            int at = Array.IndexOf(rack, InHand);
+            for (int i = 1; i <= rack.Length; i++)
+            {
+                Weapon next = rack[((at + by * i) % rack.Length + rack.Length) % rack.Length];
+                if (!next.Hers) continue;
+                if (next != InHand) Hold(next);
+                return;
+            }
+        }
+
+        void Hold(Weapon weapon)
+        {
+            if (rider != null && rider.Riding != null && weapon != null) return;
+            if (InHand != null) InHand.Take(false);
+            loading = 0f;
+            swing = -1f;
+            Raise = 0f;
+            pause = 0.35f;
+            InHand = weapon;
+            if (weapon == null)
+            {
+                carrier.TakeAlong();
+                return;
+            }
+            last = weapon;
+            weapon.Take(true);
+            carrier.Stow(belt, withinReach: false);
+            Drawn?.Invoke(weapon);
+        }
+
+        // ---- shooting ----
+
+        /// <summary>Finds the point in the middle of the picture, and who stands there.</summary>
+        void Look()
+        {
+            Lowered = false;
+            if (InHand == null) return;
+            // What stands between the camera and her does not count: she is the one who aims.
+            float skip = Mathf.Max(0f, Vector3.Dot(transform.position + Vector3.up * Shoulder - eye, look));
+            Vector3 from = eye + look * skip;
+            Mark = First(from, look, Furthest, out RaycastHit there) ? there.point : from + look * Furthest;
+            if (!wantsToAim) return;
+            Vector3 sight = Sight;
+            if (InHand.Can.Swings)
+            {
+                Lowered = Struck(out ITakesAHit _, out bool friend) && friend;
+                return;
+            }
+            Vector3 way = (Mark - sight).normalized;
+            Lowered = First(sight, way, NoticesPeople, out RaycastHit first) && first.collider.GetComponentInParent<ISpared>() != null;
+        }
+
+        Vector3 Sight => transform.position + Vector3.up * (motor.Stance == Stance.Crouching ? Shoulder - 0.5f : Shoulder);
+
+        /// <summary>Shoots or swings, if she can.</summary>
+        public bool Trigger()
+        {
+            if (InHand == null || !Aiming || Lowered || Loading || pause > 0f || Raise < Raised) return false;
+            var can = InHand.Can;
+            if (!can.Swings && InHand.Loaded == 0)
+            {
+                pause = 0.3f;
+                Empty?.Invoke(InHand);
+                return false;
+            }
+            pause = can.Pause;
+            SinceShot = 0f;
+            int take = InHand.Report != null && InHand.Report.clips.Length > 0 ? Random.Range(0, InHand.Report.clips.Length) : 0;
+            if (can.Swings)
+            {
+                swing = 0f;
+                landed = false;
+                Fired?.Invoke(InHand, take);
+                return true;
+            }
+            InHand.Spend();
+            Fired?.Invoke(InHand, take);
+            Vector3 straight = (Mark - Sight).normalized;
+            for (int i = 0; i < can.Pellets; i++)
+            {
+                Vector2 off = Random.insideUnitCircle * can.Spread;
+                Vector3 way = Quaternion.LookRotation(straight) * Quaternion.Euler(off.y, off.x, 0f) * Vector3.forward;
+                if (!First(Sight, way, can.Reach, out RaycastHit hit)) continue;
+                if (hit.collider.GetComponentInParent<ISpared>() != null) continue; // it goes past them
+                float fades = 1f / (1f + Mathf.Pow(hit.distance / can.Fades, 2f));
+                hit.collider.GetComponentInParent<ITakesAHit>()?.Struck(new Blow(hit.point, way, can.Power * fades));
+                Landed?.Invoke(InHand, hit);
+            }
+            WorldSound.Make(new WorldSound(InHand.Report, take, transform.position + Vector3.up * Shoulder + transform.forward * 0.6f, can.Carry));
+            return true;
+        }
+
+        public void Reload()
+        {
+            if (InHand == null || Loading || swing >= 0f || !InHand.NeedsRounds) return;
+            loading = InHand.Can.Loads;
+            Reloading?.Invoke(InHand);
+        }
+
+        /// <summary>The nearest thing along a line, leaving out herself and whatever only she would call solid.</summary>
+        bool First(Vector3 from, Vector3 way, float reach, out RaycastHit first)
+        {
+            first = default;
+            int count = Physics.RaycastNonAlloc(from, way, hits, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            float best = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = hits[i];
+                if (hit.distance >= best || hit.collider.transform.IsChildOf(transform)) continue;
+                if (hit.collider.isTrigger && hit.collider.GetComponentInParent<ITakesAHit>() == null) continue;
+                best = hit.distance;
+                first = hit;
+            }
+            return best < float.MaxValue;
+        }
+
+        // ---- a bat ----
+
+        /// <summary>What a blow would hit now.</summary>
+        bool Struck(out ITakesAHit thing, out bool friend)
+        {
+            thing = null;
+            friend = false;
+            Vector3 ahead = Vector3.ProjectOnPlane(look, Vector3.up).normalized;
+            float reach = InHand.Can.Reach;
+            int count = Physics.OverlapSphereNonAlloc(transform.position + Vector3.up * BlowFrom + ahead * (reach - BlowWide), BlowWide, around, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            float best = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider one = around[i];
+                if (one.transform.IsChildOf(transform)) continue;
+                if (one.GetComponentInParent<ISpared>() != null) friend = true;
+                var it = one.GetComponentInParent<ITakesAHit>();
+                if (it == null) continue;
+                float away = (one.bounds.center - transform.position).sqrMagnitude;
+                if (away >= best) continue;
+                best = away;
+                thing = it;
+            }
+            return thing != null || friend;
+        }
+
+        void Land()
+        {
+            landed = true;
+            if (InHand == null) return;
+            var can = InHand.Can;
+            Vector3 ahead = Vector3.ProjectOnPlane(look, Vector3.up).normalized;
+            Vector3 from = transform.position + Vector3.up * BlowFrom;
+            bool somebody = Struck(out ITakesAHit thing, out bool friend) && !friend && thing != null;
+            bool something = First(from, look, can.Reach, out RaycastHit hit) || First(from, Quaternion.AngleAxis(35f, transform.right) * ahead, can.Reach, out hit);
+            if (somebody) thing.Struck(new Blow(from + ahead * can.Reach, ahead, can.Power));
+            if (!somebody && !something) return;
+            if (something && hit.collider.GetComponentInParent<ISpared>() == null) Landed?.Invoke(InHand, hit);
+            if (InHand.Report != null) WorldSound.Make(new WorldSound(InHand.Report, Random.Range(0, InHand.Report.clips.Length), from + ahead * can.Reach, can.Carry));
+        }
+    }
+}

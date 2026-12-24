@@ -35,7 +35,7 @@ namespace Drawdown
         [SerializeField] SoundCue clatter;
         [SerializeField] AudioSource landing;
 
-        bool inHerPalm;
+        bool inHerPalm, keysWithinReach;
         float throwing = -1f, flying = -1f;
         int bounces;
         Vector3 aim, velocity, tumble;
@@ -59,7 +59,7 @@ namespace Drawdown
         /// <summary>0 while it hangs at her side, 1 once she holds it up to record or listen.</summary>
         public float Raise { get; private set; }
         public bool WithinReach =>
-            Holding || (!InFlight && Vector3.Distance(transform.position, recorder.transform.position) <= ReachDistance);
+            Stowed ? keysWithinReach : Holding || (!InFlight && Vector3.Distance(transform.position, recorder.transform.position) <= ReachDistance);
 
         public void Configure(TapeRecorder tapeRecorder, Transform handTransform)
         {
@@ -119,9 +119,11 @@ namespace Drawdown
         /// <summary>It lies beside her while she drives. Its keys still work there.</summary>
         public bool Stowed { get; private set; }
 
-        public void Stow(Transform place)
+        /// <param name="withinReach">Whether she can still press its keys there.</param>
+        public void Stow(Transform place, bool withinReach = true)
         {
             if (!Holding) return;
+            keysWithinReach = withinReach;
             throwing = -1f;
             Stowed = true;
             recorder.transform.SetParent(place, false);

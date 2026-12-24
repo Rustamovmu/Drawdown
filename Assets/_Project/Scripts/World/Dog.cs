@@ -4,7 +4,7 @@ namespace Drawdown
 {
     /// <summary>Bosun, the Farrows' dog. Barks at the road, and stops to listen when he hears himself on tape.</summary>
     [RequireComponent(typeof(AudioSource))]
-    public class Dog : MonoBehaviour
+    public class Dog : MonoBehaviour, ISpared
     {
         const float ListenSeconds = 2.4f;
         static readonly int BarkTrigger = Animator.StringToHash("Bark");

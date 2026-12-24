@@ -8,25 +8,28 @@ namespace Drawdown
     [DefaultExecutionOrder(-20)] // before the camera itself moves
     public class RideCamera : MonoBehaviour
     {
-        const float StepsBack = 3.4f;
+        const float StepsBack = 3.4f, QuicklyIn = 11f, Near = 2.5f;
         const float LooksBackAfter = 1.4f, SwingsBehind = 1.6f, Moving = 1.5f;
 
         [SerializeField] Rider rider;
 
         CinemachineOrbitalFollow orbit;
         Vehicle vehicle;
-        float onFoot, untouched, lastYaw, lastValue;
+        float untouched, lastYaw, lastValue;
+
+        /// <summary>How far behind her it stays while she walks.</summary>
+        public float OnFoot { get; set; }
 
         void Awake()
         {
             orbit = GetComponent<CinemachineOrbitalFollow>();
-            onFoot = orbit.Radius;
+            OnFoot = orbit.Radius;
         }
 
         void LateUpdate()
         {
             Vehicle now = rider.Riding;
-            orbit.Radius = Mathf.Lerp(orbit.Radius, now != null ? now.CameraDistance : onFoot, 1f - Mathf.Exp(-StepsBack * Time.deltaTime));
+            orbit.Radius = Mathf.Lerp(orbit.Radius, now != null ? now.CameraDistance : OnFoot, 1f - Mathf.Exp(-(now == null && OnFoot < Near ? QuicklyIn : StepsBack) * Time.deltaTime));
             if (now == null)
             {
                 vehicle = null;

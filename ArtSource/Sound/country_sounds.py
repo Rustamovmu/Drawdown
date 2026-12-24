@@ -1,9 +1,9 @@
-"""Cuts Wren's footsteps, the sounds of the forest and the music out of free recordings.
+"""Cuts Wren's footsteps, the sounds of the forest, the cars and the weapons, and the music out of free recordings.
 
-blender --background --factory-startup --python country_sounds.py -- <download folder> <Audio folder> [steps] [nature] [music] [vehicles]
+blender --background --factory-startup --python country_sounds.py -- <download folder> <Audio folder> [steps] [nature] [music] [vehicles] [weapons]
 (Blender, because it can read .flac and .mp3 and write .ogg.) Everything used is CC0:
 
-- steps/, nature/, cars/   the BigSoundBank, by Joseph Sardin; the number of each file is in its address, for example
+- steps/, nature/, cars/, guns/   the BigSoundBank, by Joseph Sardin; the number of each file is in its address, for example
                     https://bigsoundbank.com/search?q=1318
 - music/            80s Mysterywave (five separate tracks)   https://opengameart.org/content/80s-mysterywave-music
                     Echoes of the Past                       https://opengameart.org/node/179959
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_sounds import RATE, highpass, lowpass, save  # noqa: E402
 
 FROM, TO, *PARTS = sys.argv[sys.argv.index("--") + 1:]
-PARTS = PARTS or ["steps", "nature", "music", "vehicles"]
+PARTS = PARTS or ["steps", "nature", "music", "vehicles", "weapons"]
 
 
 def read(folder, name, mono=True, start=0.0, length=None):
@@ -206,3 +206,64 @@ if "vehicles" in PARTS:
         once("0534", start, 0.8, "EngineTake%d" % (i + 1), 40, 0.6)
     for i, start in enumerate((8.0, 11.0)):
         once("0140", start, 0.8, "FreewheelTake%d" % (i + 1), 500, 0.35)
+
+if "weapons" in PARTS:
+    def piece(source, start, length, name, low=60, loud=0.8, high=None, fall=0.3):
+        x = highpass(read("guns", source, start=start, length=length), low)
+        if high:
+            x = lowpass(x, high)
+        rise, away = int(0.002 * RATE), int(length * fall * RATE)
+        x[:rise] *= np.linspace(0, 1, rise)
+        x[-away:] *= np.linspace(1, 0, away)
+        x = x / np.abs(x).max() * loud
+        write_ogg("Weapons/" + name, x)
+        return x
+
+    def over_the_lake(x, seed, seconds=3.6, loud=0.34):
+        """The shot goes out over the water and comes back off the hills, duller each time."""
+        rng = np.random.default_rng(seed)
+        n = int(seconds * RATE)
+        t = np.arange(n) / RATE
+        air = rng.normal(size=n) * np.exp(-t * 2.3)
+        air = lowpass(highpass(air, 90), 1500)
+        air /= np.sqrt((air ** 2).sum())
+        body = x[:int(0.35 * RATE)]
+        size = 1 << int(np.ceil(np.log2(n + len(body))))
+        tail = np.fft.irfft(np.fft.rfft(air, size) * np.fft.rfft(body, size), size)[:n]
+        tail /= np.abs(tail).max()
+        y = np.zeros(n)
+        y[:min(n, len(x))] += x[:n]
+        y += tail * loud * np.minimum(1, t / 0.05)
+        for wait, share, dull in ((0.62, 0.30, 900), (1.27, 0.16, 550), (2.05, 0.08, 350)):
+            back = lowpass(body, dull) * share
+            k = int(wait * RATE)
+            y[k:k + len(back)] += back[:n - k]
+        y[-int(0.8 * RATE):] *= np.linspace(1, 0, int(0.8 * RATE))
+        return np.tanh(y * 1.25) / np.tanh(1.25) * 0.97
+
+    for name, takes in (("RifleShot", (("2853", 0, 1.1), ("2854", 0, 1.1), ("0397", 0.98, 1.6))), ("ShotgunShot", (("0532", 0.03, 1.1), ("0532", 1.28, 1.1), ("0532", 2.43, 1.05))), ("PistolShot", (("0438", 0, 1.3), ("2854", 0, 0.7)))):
+        for i, (source, start, length) in enumerate(takes):
+            x = read("guns", source, start=start, length=length)
+            loudest = int(np.argmax(np.abs(x) > 0.3 * np.abs(x).max()))
+            x = x[max(0, loudest - int(0.004 * RATE)):]
+            if name == "PistolShot" and i == 1:
+                x = highpass(x, 260)
+            k = int(0.25 * RATE)
+            x[-k:] *= np.linspace(1, 0, k)
+            write_ogg("Weapons/%s%d" % (name, i + 1), over_the_lake(x / np.abs(x).max(), 30 + i, loud=0.26 if name == "PistolShot" else 0.36))
+    piece("1984", 0.0, 1.6, "Bolt", 120, 0.6)
+    piece("1986", 0.0, 0.5, "Slide", 120, 0.6)
+    piece("1988", 0.0, 0.85, "Break", 90, 0.55)
+    for i, (source, start, length) in enumerate((("1989", 0.0, 0.33), ("1989", 0.33, 0.4))):
+        piece(source, start, length, "Load%d" % (i + 1), 150, 0.5)
+    piece("1992", 0.0, 0.28, "Dry", 200, 0.5)
+    for i, source in enumerate(("1362", "1367", "1368")):
+        piece(source, 0.0, 0.8, "Shell%d" % (i + 1), 300, 0.35)
+    for i, source in enumerate(("1795", "1797", "1799")):
+        x = read("guns", source)
+        peak = int(np.argmax(np.convolve(np.abs(x), np.ones(400) / 400, "same")))
+        piece(source, max(0, peak / RATE - 0.22), 0.55, "Swing%d" % (i + 1), 90, 0.6, fall=0.4)
+    for i, source in enumerate(("2452", "2454", "2456")):
+        x = read("guns", source)
+        peak = int(np.argmax(np.abs(x)))
+        piece(source, max(0, peak / RATE - 0.03), 0.5, "Hit%d" % (i + 1), 45, 0.85, high=5000, fall=0.7)

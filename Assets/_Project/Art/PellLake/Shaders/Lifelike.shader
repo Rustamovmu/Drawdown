@@ -1,4 +1,4 @@
-// People and cars. People wear photographs; a car says in its vertex alpha what each piece is made of (see ArtSource/Blender/vehicles.py).
+// People, cars and weapons. People wear photographs; a car says in its vertex alpha what each piece is made of (see ArtSource/Blender/vehicles.py).
 Shader "Drawdown/Lifelike"
 {
     Properties
@@ -8,6 +8,8 @@ Shader "Drawdown/Lifelike"
         [Normal] _BumpMap ("Bumps", 2D) = "bump" {}
         _Bumps ("How deep the bumps are", Range(0, 2)) = 1
         _Smoothness ("Smoothness", Range(0, 1)) = 0.2
+        [NoScaleOffset] _MadeMap ("Metal (red), roughness (green), open to the light (blue)", 2D) = "white" {}
+        [Toggle(_MADE)] _Made ("Use that picture", Float) = 0
         _Cutoff ("Leaves out what is thinner than", Range(0, 1)) = 0
         _Frays ("Fine strands", Range(0, 1)) = 0
         _Skin ("Light shines through a little", Range(0, 1)) = 0
@@ -38,6 +40,7 @@ Shader "Drawdown/Lifelike"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local_fragment _LACQUERED
+            #pragma shader_feature_local_fragment _MADE
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -55,6 +58,7 @@ Shader "Drawdown/Lifelike"
             SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap);
             SAMPLER(sampler_BumpMap);
+            TEXTURE2D(_MadeMap);
 
             struct Attributes
             {
@@ -109,6 +113,12 @@ Shader "Drawdown/Lifelike"
                 surface.albedo = picture.rgb * _Tint.rgb * input.paint;
                 surface.smoothness = _Smoothness;
                 surface.occlusion = 1;
+                #ifdef _MADE
+                    half3 madeOf = SAMPLE_TEXTURE2D(_MadeMap, sampler_BaseMap, input.uv).rgb;
+                    surface.metallic = madeOf.r;
+                    surface.smoothness = (1.0 - madeOf.g) * _Smoothness;
+                    surface.occlusion = madeOf.b;
+                #endif
                 half3 normal = normalize(input.normalWS) * (front ? 1.0 : -1.0);
                 if (_Kinds > 0.5)
                 {

@@ -8,7 +8,7 @@ namespace Drawdown
     /// Somebody who lives in Pell Lake. They go about their round, look up when Wren comes by, have a word with her,
     /// jump out of the way of cars, and run home when they hear a shot.
     /// </summary>
-    public class Townsperson : MonoBehaviour
+    public class Townsperson : MonoBehaviour, ISpared
     {
         /// <summary>People are on a layer of their own, so that neither wheels nor the camera bump into them.</summary>
         public const int Layer = 8;

@@ -31,7 +31,8 @@ namespace Drawdown.EditorTools
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
             var wren = body.AddComponent<WrenBody>();
-            RecorderSetup.Wire(wren, ("hips", animator.GetBoneTransform(HumanBodyBones.Hips)), ("neck", animator.GetBoneTransform(HumanBodyBones.Neck)), ("palm", Palm(animator, true)), ("leftPalm", Palm(animator, false)),
+            RecorderSetup.Wire(wren, ("hips", animator.GetBoneTransform(HumanBodyBones.Hips)), ("neck", animator.GetBoneTransform(HumanBodyBones.Neck)), ("head", animator.GetBoneTransform(HumanBodyBones.Head)),
+                ("back", new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest }.Select(animator.GetBoneTransform).Where(b => b != null).ToArray()), ("palm", Palm(animator, true)), ("leftPalm", Palm(animator, false)),
                 ("carrier", player.GetComponent<RecorderCarrier>()),
                 ("leftToe", animator.GetBoneTransform(HumanBodyBones.LeftToes)), ("rightToe", animator.GetBoneTransform(HumanBodyBones.RightToes)),
                 ("face", body.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.sharedMesh.blendShapeCount > 0)));
@@ -138,12 +139,15 @@ namespace Drawdown.EditorTools
             controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
             controller.AddParameter("Crouching", AnimatorControllerParameterType.Bool);
             controller.AddParameter("Fidget", AnimatorControllerParameterType.Int);
+            controller.AddParameter(new AnimatorControllerParameter { name = "Way", type = AnimatorControllerParameterType.Float, defaultFloat = 1f }); // -1 while she walks backwards
             controller.AddParameter("LookAround", AnimatorControllerParameterType.Trigger);
 
             // Each step was recorded at its own speed. Played a little faster or slower, it matches how fast she really travels.
             var standing = Blend(controller, "Standing", ("Wren", "Idle", 0f, 1f), ("Wren", "WalkSlow", 0.86f, 1f), ("Wren", "Walk", 1.25f, 1f),
                 ("Wren", "WalkFast", 1.7f, 1.7f / 1.48f), ("Wren", "Jog", 3f, 1f), ("Wren", "Run", 5f, 5f / 4.97f));
             var crouching = Blend(controller, "Crouching", ("Sneaking", "CrouchIdle", 0f, 1f), ("Sneaking", "CrouchWalk", 1f, 1.5f));
+            standing.speedParameterActive = crouching.speedParameterActive = true;
+            standing.speedParameter = crouching.speedParameter = "Way";
             crouching.iKOnFeet = true; // recorded on another body, so her feet need to be told where they were
             controller.layers[0].stateMachine.defaultState = standing;
             Go(standing, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));

@@ -13,6 +13,8 @@ namespace Drawdown
         const float Dimmest = 5f, Brightest = 44f, Shortest = 7f, Furthest = 17f;
         const float QuietestHum = 0.10f, LoudestHum = 0.7f;
         const float StepCarry = 22f;
+        const float ThrownBack = 7.5f, HangsBack = 0.45f, Springs = 70f, Settles = 7f, BendsBy = 46f; // when something hits it
+        const float Guttering = -0.09f, FlaresUp = 1.5f;
 
         static readonly int GaitValue = Animator.StringToHash("Gait");
         static readonly int PaceValue = Animator.StringToHash("Pace");
@@ -27,11 +29,16 @@ namespace Drawdown
         [SerializeField] AudioSource hum, feet, voice;
         [SerializeField] AudioClip notice, hunt, take;
         [SerializeField] AudioClip[] creaks = new AudioClip[0];
+        [Tooltip("From its waist up to its head.")]
+        [SerializeField] Transform[] back = new Transform[0];
 
         Animator moves;
         MaterialPropertyBlock paint;
         Color[] glow;
         float phase, seed, untilCreak = 4f, untilHuntCry, burning;
+        float bent, bends;
+        int blows;
+        bool reeled;
         Lamplighter.Mood last;
 
         void Awake()
@@ -44,7 +51,13 @@ namespace Drawdown
             for (int i = 0; i < materials.Length; i++)
                 glow[i] = materials[i].IsKeywordEnabled("_EMISSION") ? materials[i].GetColor(Emission) : Color.black;
             burning = mind.Nearness;
+            blows = mind.Blows;
         }
+
+        /// <summary>How far a blow has bent it back: 0 when it stands as it always does.</summary>
+        public float Bent => bent;
+        /// <summary>How bright its lamp is now, from 0 to about 1.</summary>
+        public float Burning => burning;
 
         void Update()
         {
@@ -54,8 +67,32 @@ namespace Drawdown
 
         void LateUpdate()
         {
+            Reel(Time.deltaTime);
             Burn();
             Tread();
+        }
+
+        /// <summary>A blow throws its shoulders back, and they swing before they come up again.</summary>
+        void Reel(float deltaTime)
+        {
+            if (blows != mind.Blows)
+            {
+                blows = mind.Blows;
+                bends = Mathf.Max(bends, ThrownBack);
+                burning = Guttering;
+                if (creaks.Length > 0) voice.PlayOneShot(creaks[Random.Range(0, creaks.Length)]);
+            }
+            float rest = mind.State == Lamplighter.Mood.Reeling ? HangsBack : 0f;
+            for (float left = Mathf.Min(deltaTime, 0.1f); left > 0f; left -= 0.01f)
+            {
+                float step = Mathf.Min(left, 0.01f);
+                bends += ((rest - bent) * Springs - bends * Settles) * step;
+                bent += bends * step;
+            }
+            if (Mathf.Abs(bent) < 0.002f || back.Length == 0) return;
+            Vector3 axis = Vector3.Cross(Vector3.up, mind.Pushed == Vector3.zero ? -mind.transform.forward : mind.Pushed);
+            var turn = Quaternion.AngleAxis(bent * BendsBy / back.Length, axis);
+            foreach (Transform bone in back) bone.rotation = turn * bone.rotation;
         }
 
         void Walk()
@@ -89,11 +126,16 @@ namespace Drawdown
         {
             float near = mind.Nearness;
             if (mind.State == Lamplighter.Mood.Taking) near = 1.35f;
+            bool reeling = mind.State == Lamplighter.Mood.Reeling;
+            if (reeling) near = Guttering;
+            else if (reeled) burning = FlaresUp; // it has caught itself
+            reeled = reeling;
             burning = Mathf.Lerp(burning, near, 1f - Mathf.Exp(-4f * Time.deltaTime));
 
             float t = Time.time;
             float flicker = 0.86f + 0.28f * Mathf.PerlinNoise(t * 5.1f, seed) - 0.12f * Mathf.PerlinNoise(seed, t * 17f);
-            float level = Mathf.LerpUnclamped(Dimmest, Brightest, burning) * flicker;
+            if (reeling) flicker *= Mathf.PerlinNoise(t * 14f, seed) > 0.42f ? 1f : 0.25f;
+            float level = Mathf.Max(0f, Mathf.LerpUnclamped(Dimmest, Brightest, burning)) * flicker;
             flame.intensity = level;
             flame.range = Mathf.LerpUnclamped(Shortest, Furthest, burning);
             hum.volume = Mathf.Lerp(QuietestHum, LoudestHum, burning);
@@ -116,6 +158,7 @@ namespace Drawdown
             if (mood != last)
             {
                 if (mood == Lamplighter.Mood.Taking) voice.PlayOneShot(take);
+                else if (mood == Lamplighter.Mood.Reeling) voice.PlayOneShot(notice);
                 else if (mood == Lamplighter.Mood.Hunting && untilHuntCry <= 0f)
                 {
                     voice.PlayOneShot(hunt);

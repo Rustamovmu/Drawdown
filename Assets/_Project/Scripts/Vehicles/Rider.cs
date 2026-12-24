@@ -63,6 +63,7 @@ namespace Drawdown
 
         void Enter(Vehicle vehicle)
         {
+            if (TryGetComponent(out Armed armed)) armed.PutAway();
             Riding = vehicle;
             Near = null;
             motor.Rest();

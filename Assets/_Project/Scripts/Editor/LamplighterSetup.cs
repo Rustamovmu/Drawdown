@@ -65,9 +65,30 @@ namespace Drawdown.EditorTools
             RecorderSetup.Wire(model.AddComponent<LamplighterBody>(), ("mind", mind), ("body", body), ("flame", flame), ("step", step), ("hum", hum),
                 ("feet", RecorderSetup.Source("Feet", it.transform, 6f, 60f, 0.9f)), ("voice", RecorderSetup.Source("Voice", lantern, 7f, 75f, 0.9f)),
                 ("notice", RecorderSetup.Sound("Lamplighter/Notice")), ("hunt", RecorderSetup.Sound("Lamplighter/Hunt")), ("take", RecorderSetup.Sound("Lamplighter/Take")),
+                ("back", new[] { "Spine", "Spine1", "Spine2", "Neck" }.Select(b => Bone(model, "Bip01 " + b)).ToArray()),
                 ("creaks", Enumerable.Range(1, 3).Select(i => RecorderSetup.Sound("Lamplighter/Creak" + i)).ToArray()));
 
+            CanBeHit(it.transform, model);
             AddWaking(parent, mind, wren, lakebed);
+        }
+
+        /// <summary>Its trunk and its legs, for bullets and bats. Nothing else bumps into them.</summary>
+        static void CanBeHit(Transform it, GameObject model)
+        {
+            Transform waist = Bone(model, "Bip01 Spine"), head = Bone(model, "Bip01 Head");
+            Between("Trunk", Bone(model, "Bip01 Spine1"), waist.position, head.position + it.up * 0.15f, 0.30f);
+            Between("Legs", it, it.position + it.up * 0.1f, waist.position, 0.30f);
+        }
+
+        internal static void Between(string name, Transform parent, Vector3 from, Vector3 to, float radius)
+        {
+            var part = new GameObject(name) { layer = Townsperson.Layer }.AddComponent<CapsuleCollider>();
+            part.transform.SetPositionAndRotation((from + to) * 0.5f, Quaternion.FromToRotation(Vector3.up, to - from));
+            part.transform.SetParent(parent, true);
+            part.isTrigger = true;
+            float size = Mathf.Abs(part.transform.lossyScale.y);
+            part.height = (Vector3.Distance(from, to) + radius) / size;
+            part.radius = radius / size;
         }
 
         // ---- where it can walk ----

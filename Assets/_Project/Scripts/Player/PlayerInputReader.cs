@@ -12,13 +12,16 @@ namespace Drawdown
         [SerializeField] CinemachineOrbitalFollow orbit;
         [SerializeField] float mouseDegreesPerPixel = 0.12f;
         [SerializeField] float stickDegreesPerSecond = 160f;
+        [SerializeField, Tooltip("Share of the usual speed while she aims.")] float whileAiming = 0.55f;
 
         PlayerMotor motor;
         RecorderCarrier carrier;
         Rider rider;
+        Armed armed;
+        Transform view;
         InputActionMap map;
         InputAction move, look, run, crouch, interact, brake;
-        InputAction record, play, putDown, throwIt, nextTape, previousTape;
+        InputAction record, play, putDown, throwIt, nextTape, previousTape, attack, aim, draw;
         bool crouching;
 
         public void Configure(InputActionAsset inputActions, CinemachineOrbitalFollow orbitCamera)
@@ -32,6 +35,7 @@ namespace Drawdown
             motor = GetComponent<PlayerMotor>();
             carrier = GetComponent<RecorderCarrier>();
             rider = GetComponent<Rider>();
+            armed = GetComponent<Armed>();
             map = actions.FindActionMap("Player", throwIfNotFound: true);
             move = map.FindAction("Move", throwIfNotFound: true);
             look = map.FindAction("Look", throwIfNotFound: true);
@@ -45,6 +49,9 @@ namespace Drawdown
             throwIt = map.FindAction("Throw", throwIfNotFound: true);
             nextTape = map.FindAction("Next", throwIfNotFound: true);
             previousTape = map.FindAction("Previous", throwIfNotFound: true);
+            attack = map.FindAction("Attack", throwIfNotFound: true);
+            aim = map.FindAction("Aim", throwIfNotFound: true);
+            draw = map.FindAction("Draw", throwIfNotFound: true);
         }
 
         void OnEnable()
@@ -62,7 +69,8 @@ namespace Drawdown
         void Update()
         {
             Turn();
-            if (rider != null && interact.WasPressedThisFrame()) rider.GetInOrOut();
+            // What lies at her feet comes before the car next to it.
+            if (interact.WasPressedThisFrame() && !(armed != null && armed.Take()) && rider != null) rider.GetInOrOut();
             Vehicle vehicle = rider != null ? rider.Riding : null;
             if (vehicle != null)
             {
@@ -72,7 +80,20 @@ namespace Drawdown
             }
             if (crouch.WasPressedThisFrame()) crouching = !crouching;
             motor.Tick(move.ReadValue<Vector2>(), run.IsPressed(), crouching, orbit.HorizontalAxis.Value, Time.deltaTime);
+            if (armed != null) UseWeapon();
             if (carrier != null) UseRecorder(carrier.Recorder);
+        }
+
+        void UseWeapon()
+        {
+            if (view == null && Camera.main != null) view = Camera.main.transform;
+            if (view != null) armed.Point(aim.IsPressed(), view.position, view.forward);
+            if (draw.WasPressedThisFrame()) armed.PutAwayOrDraw();
+            if (armed.InHand == null) return;
+            if (attack.WasPressedThisFrame()) armed.Trigger();
+            if (record.WasPressedThisFrame()) armed.Reload();
+            if (nextTape.WasPressedThisFrame()) armed.Change(1);
+            if (previousTape.WasPressedThisFrame()) armed.Change(-1);
         }
 
         void Drive(Vehicle vehicle)
@@ -102,6 +123,7 @@ namespace Drawdown
             Vector2 delta = look.ReadValue<Vector2>();
             bool fromPointer = look.activeControl != null && look.activeControl.device is Pointer;
             delta *= fromPointer ? mouseDegreesPerPixel : stickDegreesPerSecond * Time.deltaTime;
+            if (armed != null && armed.Aiming) delta *= whileAiming;
 
             InputAxis yaw = orbit.HorizontalAxis;
             yaw.Value = yaw.ClampValue(yaw.Value + delta.x);

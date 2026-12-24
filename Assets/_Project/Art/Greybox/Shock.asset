@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-112719797221126283
+--- !u!114 &-9003213825155142968
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,9 +41,9 @@ MonoBehaviour:
   m_Name: Shock
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: -112719797221126283}
-  - {fileID: 925246669484802982}
---- !u!114 &925246669484802982
+  - {fileID: -9003213825155142968}
+  - {fileID: 2612037761609674841}
+--- !u!114 &2612037761609674841
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

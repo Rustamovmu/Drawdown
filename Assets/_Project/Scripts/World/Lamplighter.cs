@@ -9,9 +9,9 @@ namespace Drawdown
     /// The Lamplighter's mind. It is blind: it goes to where a sound was made, never to where Wren is,
     /// and it cannot tell a sound from a recording of one. Only touching her tells it that she is there.
     /// </summary>
-    public class Lamplighter : MonoBehaviour
+    public class Lamplighter : MonoBehaviour, ITakesAHit
     {
-        public enum Mood { Patrolling, Listening, Investigating, Hunting, Searching, Taking }
+        public enum Mood { Patrolling, Listening, Investigating, Hunting, Searching, Taking, Reeling }
 
         const float PatrolSpeed = 1f, LookSpeed = 1.5f, HuntSpeed = 3.7f;   // she walks at 1.7 and runs at 5
         const float Quietest = 0.04f, Alarming = 0.4f;                      // loudness, 0 to 1
@@ -21,6 +21,8 @@ namespace Drawdown
         const float ArmsLength = 1.35f, Touch = 0.8f, SameFloor = 2f;
         const float Stuck = 1.5f;
         const float MapReach = 40f;
+        const float LongestReel = 6f, OneBlow = 0.15f;                      // seconds; pellets closer together than this are one blow
+        const float LearnsBy = 0.68f, LeastEffect = 0.22f, ForgetsBlows = 0.012f;
 
         [SerializeField] Transform prey;
         [SerializeField] SoundCue ownStep;
@@ -33,6 +35,8 @@ namespace Drawdown
         Vector3 pathGoal;
         int corner, nextLamp;
         float dt, inMood, atLamp, attention, stillFor, sated, pace;
+        float reels, sinceBlow = 99f, effect = 1f, share;
+        Vector3 pushed;
 
         /// <summary>Raised the moment it lays its hands on her.</summary>
         public event Action Caught;
@@ -85,7 +89,9 @@ namespace Drawdown
             mind.AddState(Mood.Searching, onEnter: _ => Begin(), onLogic: _ => Slow());
             mind.AddState(Mood.Taking, onEnter: _ => { Begin(); Caught?.Invoke(); }, onLogic: _ => Reach(),
                 onExit: _ => sated = Sated);
+            mind.AddState(Mood.Reeling, onEnter: _ => Begin(), onLogic: _ => Reel());
 
+            mind.AddTransition(Mood.Reeling, Mood.Hunting, _ => inMood > reels);
             mind.AddTransition(Mood.Listening, Mood.Investigating, _ => inMood > ListensFor);
             mind.AddTransition(Mood.Investigating, Mood.Searching, _ => AtGoal || stillFor > Stuck);
             mind.AddTransition(Mood.Hunting, Mood.Searching, _ => AtGoal || stillFor > Stuck);
@@ -106,6 +112,8 @@ namespace Drawdown
             dt = deltaTime;
             inMood += dt;
             sated -= dt;
+            sinceBlow += dt;
+            effect = Mathf.Min(1f, effect + ForgetsBlows * dt);
             attention = Mathf.Max(0f, attention - Forgets * dt);
 
             Vector3 before = transform.position;
@@ -123,7 +131,7 @@ namespace Drawdown
 
         bool CanTouchHer()
         {
-            if (prey == null || State == Mood.Taking || sated > 0f) return false;
+            if (prey == null || State == Mood.Taking || State == Mood.Reeling || sated > 0f) return false;
             Vector3 way = prey.position - transform.position;
             return Mathf.Abs(way.y) < SameFloor && Flat(way).magnitude < (State == Mood.Hunting ? ArmsLength : Touch);
         }
@@ -137,6 +145,38 @@ namespace Drawdown
             pace = 0f;
             float apart = Mathf.MoveTowards(way.magnitude, ArmsLength, 1.6f * dt) - way.magnitude;
             Step(-way.normalized * apart);
+        }
+
+        // ---- blows ----
+
+        /// <summary>How often it has been hit. A cloud of pellets is one blow.</summary>
+        public int Blows { get; private set; }
+        /// <summary>Which way the last blow pushed it.</summary>
+        public Vector3 Pushed => pushed;
+
+        /// <summary>It cannot be killed. It can be stopped for a moment, and each time for a shorter one.</summary>
+        public void Struck(Blow blow)
+        {
+            if (State == Mood.Taking) return;
+            if (sinceBlow > OneBlow)
+            {
+                Blows++;
+                share = effect;
+                effect = Mathf.Max(LeastEffect, effect * LearnsBy);
+                reels = State == Mood.Reeling ? inMood : 0f;
+                if (State != Mood.Hunting && State != Mood.Reeling) Goal = transform.position - Flat(blow.Way).normalized * 6f; // it can tell where that came from
+            }
+            sinceBlow = 0f;
+            reels = Mathf.Min(reels + blow.Power * share, (State == Mood.Reeling ? inMood : 0f) + LongestReel);
+            pushed = Flat(blow.Way).normalized;
+            Turn(Mood.Reeling);
+        }
+
+        void Reel()
+        {
+            pace = 0f;
+            float falls = Mathf.Max(0f, 0.5f - inMood) * 1.6f;
+            if (falls > 0f) Step(pushed * (falls * dt));
         }
 
         // ---- ears ----
@@ -157,6 +197,7 @@ namespace Drawdown
 
             attention = loudness;
             Goal = sound.Position;
+            if (State == Mood.Reeling) return; // it goes there as soon as it can stand
             if (loudness >= Alarming || State == Mood.Hunting) Turn(Mood.Hunting);
             else if (State == Mood.Patrolling) Turn(Mood.Listening);
             else if (State == Mood.Searching) Turn(Mood.Investigating);

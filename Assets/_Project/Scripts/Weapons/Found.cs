@@ -1,0 +1,36 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Drawdown
+{
+    /// <summary>A weapon or a box of rounds that somebody left somewhere in Pell Lake.</summary>
+    public class Found : MonoBehaviour
+    {
+        /// <summary>Everything that still lies about.</summary>
+        public static readonly List<Found> All = new List<Found>();
+
+        [SerializeField] Weapon.Kind kind;
+        [SerializeField] int rounds;
+        [SerializeField] bool onlyRounds;
+
+        public Weapon.Kind Is => kind;
+        public int Rounds => rounds;
+        public bool OnlyRounds => onlyRounds;
+
+        /// <summary>What Wren would call it.</summary>
+        public string Label => onlyRounds ? rounds + " " + Weapon.Of(kind).Rounds : "THE " + Weapon.Of(kind).Label;
+
+        public void Configure(Weapon.Kind which, int howMany, bool justTheRounds = false)
+        {
+            kind = which;
+            rounds = howMany;
+            onlyRounds = justTheRounds;
+        }
+
+        void OnEnable() => All.Add(this);
+        void OnDisable() => All.Remove(this);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Forget() => All.Clear();
+    }
+}
