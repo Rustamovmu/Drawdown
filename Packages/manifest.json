@@ -2,6 +2,7 @@
   "dependencies": {
     "com.coplaydev.unity-mcp": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#v10.3.0",
     "com.cqf.urpvolumetricfog": "https://github.com/CristianQiu/Unity-URP-Volumetric-Light.git#0.5.91",
+    "com.inspiaaa.unityhfsm": "https://github.com/Inspiaaa/UnityHFSM.git#v2.3.0",
     "com.unity.ai.navigation": "2.0.17",
     "com.unity.cinemachine": "3.1.8",
     "com.unity.ide.visualstudio": "2.0.31",

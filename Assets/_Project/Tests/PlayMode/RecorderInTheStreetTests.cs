@@ -44,6 +44,7 @@ namespace Drawdown.Tests
             dog = Object.FindFirstObjectByType<Dog>();
             Assert.IsNotNull(recorder, "no recorder in the street scene");
             Assert.IsNotNull(dog, "no dog in the street scene");
+            Object.FindFirstObjectByType<Lamplighter>().gameObject.SetActive(false);
             heard.Clear();
             WorldSound.Made += heard.Add;
         }

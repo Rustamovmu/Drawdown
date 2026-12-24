@@ -4,6 +4,7 @@
     "references": [
         "Unity.InputSystem",
         "Unity.Cinemachine",
+        "UnityHFSM",
         "OpenIK.Runtime",
         "com.unity.animations.springbone",
         "UnityEngine.UI"

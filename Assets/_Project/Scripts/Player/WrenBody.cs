@@ -24,6 +24,7 @@ namespace Drawdown
         const float HeadTurnSpeed = 3.2f;
         const float QuietestSound = 0.05f;
         const float OwnReach = 1.2f;        // sounds nearer than this come from her own hands
+        const float QuickestSteps = 0.2f;   // seconds between two landings of the same shoe
         const int HandLayer = 1;
 
         static readonly int SpeedValue = Animator.StringToHash("Speed");
@@ -46,6 +47,7 @@ namespace Drawdown
             public bool Pinned;
             public Vector3 PinnedAt, Shift;
             public float Lift;
+            public float LandedAt;
             public Vector3 Slope = Vector3.up;
             public Vector3 Ankle;
             public Quaternion Turn;
@@ -61,6 +63,7 @@ namespace Drawdown
 
         Animator moves;
         PlayerMotor motor;
+        Footsteps steps;
         Foot[] feet;
         int leftLid, rightLid;
         float sink, grip, attention, listenLeft, low;
@@ -71,6 +74,7 @@ namespace Drawdown
         {
             moves = GetComponent<Animator>();
             motor = GetComponentInParent<PlayerMotor>();
+            steps = GetComponentInParent<Footsteps>();
             feet = new[] { new Foot { Limb = leftLeg, Toe = leftToe }, new Foot { Limb = rightLeg, Toe = rightToe } };
             foreach (Foot foot in feet) foot.ToeHeight = foot.Toe.position.y - transform.position.y;
             shoulder = transform.InverseTransformPoint(rightArm.start.position);
@@ -145,7 +149,11 @@ namespace Drawdown
         {
             Vector3 toe = foot.Toe.position;
             bool down = toe.y - transform.position.y < foot.ToeHeight + ToeDown;
-            if (down && !foot.Pinned) foot.PinnedAt = toe + foot.Shift;
+            if (down && !foot.Pinned)
+            {
+                foot.PinnedAt = toe + foot.Shift;
+                Land(foot);
+            }
             foot.Pinned = down;
             if (down)
             {
@@ -159,6 +167,13 @@ namespace Drawdown
                 foot.Pinned = false;
             }
             foot.Shift = Vector3.Lerp(foot.Shift, Vector3.zero, 1f - Mathf.Exp(-LetGo * deltaTime));
+        }
+
+        void Land(Foot foot)
+        {
+            if (steps == null || Time.time - foot.LandedAt < QuickestSteps) return;
+            foot.LandedAt = Time.time;
+            steps.Land(foot.PinnedAt);
         }
 
         /// <summary>Knees and elbows keep bending the way they were recorded; the hint only decides for a straight limb.</summary>

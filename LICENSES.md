@@ -13,3 +13,9 @@ Add a line on the day something is added. No license means we do not use it. If 
 | Universal Animation Library (Standard) by Quaternius: crouching, reaching, picking up | downloaded 2026-12-24 | CC0 1.0 | https://opengameart.org/content/universal-animation-library | 2026-12-24 | Yes |
 | Unity-Chan Spring Bone: hair and satchel swing. Kept in `Packages/com.unity.springbone` with its editor code marked editor-only, because the original stops the Mac build | 1.1.0-preview, commit 9415071 | MIT | https://github.com/unity3d-jp/UnityChanSpringBone | 2026-12-24 | Yes |
 | OpenIK for Unity: feet on the ground, hand on the recorder | 0.9.2 | MIT | https://github.com/WouterApts/openik-unity | 2026-12-24 | Yes |
+| UnityHFSM: the Lamplighter's state machine | 2.3.0 | MIT | https://github.com/Inspiaaa/UnityHFSM | 2026-12-24 | Yes |
+| Microsoft Rocketbox: five male motions, changed for the Lamplighter | downloaded 2026-12-24 | MIT | https://github.com/microsoft/Microsoft-Rocketbox | 2026-12-24 | Yes |
+| Lantern 01 from Poly Haven: the Lamplighter's head, thinned and repainted | downloaded 2026-12-24 | CC0 1.0 | https://polyhaven.com/a/Lantern_01 | 2026-12-24 | Yes |
+| Different steps on wood, stone, leaves, gravel and mud, by TinyWorlds: footsteps | downloaded 2026-12-24 | CC0 1.0 | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | 2026-12-24 | Yes, mixed |
+| Various Sound Effects, by laleksic: creaks, knocks and glass | downloaded 2026-12-24 | CC0 1.0 | https://opengameart.org/node/143670 | 2026-12-24 | Yes, mixed |
+| Rope 0554, by Joseph Sardin (BigSoundBank): the Lamplighter's joints | downloaded 2026-12-24 | CC0 1.0 | https://bigsoundbank.com/rope_s0554.html | 2026-12-24 | Yes, mixed |

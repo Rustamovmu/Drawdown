@@ -20,6 +20,7 @@ namespace Drawdown
         public Stance Stance { get; private set; } = Stance.Standing;
         public float Speed { get; private set; }
         public float NoiseRadius { get; private set; }
+        public Surface Underfoot { get; private set; } = Surface.Road;
 
         void Awake()
         {
@@ -50,7 +51,8 @@ namespace Drawdown
             Vector3 moved = transform.position - before;
             moved.y = 0f;
             Speed = moved.magnitude / deltaTime;
-            NoiseRadius = controller.isGrounded ? NoiseModel.Radius(Speed, Stance, SurfaceUnderfoot()) : 0f;
+            Underfoot = SurfaceUnderfoot();
+            NoiseRadius = controller.isGrounded ? NoiseModel.Radius(Speed, Stance, Underfoot) : 0f;
 
             if (direction.sqrMagnitude > 0.001f)
             {

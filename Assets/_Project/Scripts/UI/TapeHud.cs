@@ -18,8 +18,8 @@ namespace Drawdown
         [SerializeField] RectTransform[] packs = new RectTransform[2];
         [SerializeField] RectTransform needle;
         [SerializeField] Image lamp;
-        [SerializeField] HandLettering[] keys = new HandLettering[3];
-        [SerializeField] HandLettering[] hints = new HandLettering[3];
+        [SerializeField] HandLettering[] keys = new HandLettering[4];
+        [SerializeField] HandLettering[] hints = new HandLettering[4];
         [SerializeField] Color lampOn = Color.white, lampOff = Color.black;
 
         void LateUpdate()
@@ -76,6 +76,7 @@ namespace Drawdown
                     break;
             }
             Show(2, "G", place);
+            Show(3, carrier.Holding ? "Q" : "", carrier.Holding ? "THROW" : "");
         }
 
         void Show(int row, string key, string hint)

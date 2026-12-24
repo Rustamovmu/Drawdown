@@ -12,7 +12,6 @@ namespace Drawdown.EditorTools
     {
         const string Audio = "Assets/_Project/Audio";
         const string Pictures = "Assets/_Project/Art/UI";
-        const string BarkPath = Audio + "/Recordings/DogBark.asset";
         const string ControllerPath = "Assets/_Project/Art/PellLake/Dog.controller";
 
         static readonly Color Bone = new Color32(0xE4, 0xDE, 0xCF, 0xFF);
@@ -41,20 +40,22 @@ namespace Drawdown.EditorTools
             shape.height = 1.05f;
 
             Place3D(bosun.AddComponent<AudioSource>(), nearest: 5f, furthest: 70f);
-            bosun.AddComponent<Dog>().Configure(Bark());
+            bosun.AddComponent<Dog>().Configure(Cue("DogBark", "DOG BARK", 30f, "Recordings/DogBark1", "Recordings/DogBark2", "Recordings/DogBark3"));
         }
 
-        static SoundCue Bark()
+        /// <summary>A sound that can be recorded: what Wren writes on the tape, how far it carries, and its takes.</summary>
+        internal static SoundCue Cue(string name, string label, float carry, params string[] takes)
         {
-            var cue = AssetDatabase.LoadAssetAtPath<SoundCue>(BarkPath);
+            string path = Audio + "/Recordings/" + name + ".asset";
+            var cue = AssetDatabase.LoadAssetAtPath<SoundCue>(path);
             if (cue == null)
             {
                 cue = ScriptableObject.CreateInstance<SoundCue>();
-                AssetDatabase.CreateAsset(cue, BarkPath);
+                AssetDatabase.CreateAsset(cue, path);
             }
-            cue.label = "DOG BARK";
-            cue.carry = 30f;
-            cue.clips = new[] { 1, 2, 3 }.Select(i => Sound("Recordings/DogBark" + i)).ToArray();
+            cue.label = label;
+            cue.carry = carry;
+            cue.clips = takes.Select(Sound).ToArray();
             EditorUtility.SetDirty(cue);
             return cue;
         }
@@ -137,7 +138,16 @@ namespace Drawdown.EditorTools
 
             var carrier = player.AddComponent<RecorderCarrier>();
             carrier.Configure(recorder, hand);
+            carrier.Clatters(Cue("RecorderLanding", "CLATTER", 14f, "SFX/RecorderLand1", "SFX/RecorderLand2"), Source("Landing", root.transform, 4f, 40f, 0.8f));
+            AddFootsteps(player);
             AddScreenTape(carrier);
+        }
+
+        static void AddFootsteps(GameObject player)
+        {
+            var takes = System.Enum.GetNames(typeof(Surface)).SelectMany(s => Enumerable.Range(1, Footsteps.TakesPerSurface).Select(i => "Steps/" + s + i));
+            var shoes = Source("Shoes", player.transform, 3f, 25f, 0.5f);
+            player.AddComponent<Footsteps>().Configure(Cue("Footsteps", "FOOTSTEPS", 11f, takes.ToArray()), shoes);
         }
 
         static Transform Model(string model, Transform parent, Vector3 position)
@@ -149,7 +159,7 @@ namespace Drawdown.EditorTools
             return part.transform;
         }
 
-        static AudioSource Source(string name, Transform parent, float nearest, float furthest, float volume)
+        internal static AudioSource Source(string name, Transform parent, float nearest, float furthest, float volume)
         {
             var source = new GameObject(name).AddComponent<AudioSource>();
             source.transform.SetParent(parent, false);
@@ -167,11 +177,11 @@ namespace Drawdown.EditorTools
             source.maxDistance = furthest;
         }
 
-        static AudioClip Sound(string name)
+        internal static AudioClip Sound(string name)
         {
             string path = Audio + "/" + name + ".wav";
             var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
-            if (clip == null) throw new FileNotFoundException("Run ArtSource/Sound/make_sounds.py first", path);
+            if (clip == null) throw new FileNotFoundException("Run the scripts in ArtSource/Sound first", path);
             return clip;
         }
 
@@ -212,9 +222,9 @@ namespace Drawdown.EditorTools
             needle.gameObject.AddComponent<Image>().color = new Color(0.16f, 0.14f, 0.13f);
             var lamp = Picture("Lamp", meter, "Lamp", new Vector2(-84f, 0f), 30f);
 
-            var keys = new HandLettering[3];
-            var hints = new HandLettering[3];
-            for (int row = 0; row < 3; row++)
+            var keys = new HandLettering[4];
+            var hints = new HandLettering[4];
+            for (int row = 0; row < 4; row++)
             {
                 float y = 82f - row * 30f;
                 keys[row] = Lettering("Key " + (row + 1), tape, new Vector2(-160f, y - 40f), new Vector2(20f, 17f), Mustard, 0.5f, 1.15f);
@@ -229,7 +239,7 @@ namespace Drawdown.EditorTools
             hud.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        static RectTransform Panel(string name, Transform parent, Vector2 position, Vector2 size)
+        internal static RectTransform Panel(string name, Transform parent, Vector2 position, Vector2 size)
         {
             var panel = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
             panel.SetParent(parent, false);
@@ -248,7 +258,7 @@ namespace Drawdown.EditorTools
             return panel;
         }
 
-        static HandLettering Lettering(string name, Transform parent, Vector2 position, Vector2 size, Color colour, float align, float pen)
+        internal static HandLettering Lettering(string name, Transform parent, Vector2 position, Vector2 size, Color colour, float align, float pen)
         {
             var words = Panel(name, parent, position, size).gameObject.AddComponent<HandLettering>();
             words.Style(align, pen);

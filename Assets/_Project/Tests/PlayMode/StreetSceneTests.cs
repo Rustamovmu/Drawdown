@@ -21,6 +21,7 @@ namespace Drawdown.Tests
             yield return null;
             motor = Object.FindFirstObjectByType<PlayerMotor>();
             Assert.IsNotNull(motor, "no player in the street scene");
+            Object.FindFirstObjectByType<Lamplighter>().gameObject.SetActive(false); // these runs are about the ground
         }
 
         [UnityTearDown]

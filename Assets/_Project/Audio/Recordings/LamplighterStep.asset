@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: LamplighterStep
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: THE TALL ONE
+  clips:
+  - {fileID: 8300000, guid: 81df1083697364327b386c269a0bd1dc, type: 3}
+  - {fileID: 8300000, guid: 41ae556c48e544da88dcd571c832633a, type: 3}
+  - {fileID: 8300000, guid: ea7869e00cc8d48cfa19cdded51d139c, type: 3}
+  carry: 22

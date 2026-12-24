@@ -29,6 +29,12 @@ namespace Drawdown.EditorTools
         static readonly Color Amber = new Color(1f, 0.62f, 0.28f);
         static readonly Color Green = new Color(0.45f, 1f, 0.72f);
 
+        public static readonly Vector3[] OldPellLamps =
+        {
+            new Vector3(4f, 0f, 142f), new Vector3(-3f, -0.5f, 153f), new Vector3(5f, -0.15f, 165f),
+            new Vector3(-1f, -0.7f, 177f), new Vector3(0f, -0.3f, 190f), new Vector3(-9f, -0.55f, 191f)
+        };
+
         public static float GroundY(float z) => -z * Mathf.Tan(SlopeDegrees * Mathf.Deg2Rad);
         public static float LakebedY => GroundY(StreetLength) - BankDrop;
 
@@ -53,6 +59,7 @@ namespace Drawdown.EditorTools
             var wren = BuildPlayer();
             RecorderSetup.AddRecorder(wren);
             WrenSetup.AddBody(wren);
+            LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -151,11 +158,7 @@ namespace Drawdown.EditorTools
             PointLight(parent, "Nave light", new Vector3(-14f, LakebedY + 1f, 203.4f), Green, 10f, 9f);
 
             // Lamps along what used to be the main street, leading from the shore to the chapel door.
-            var lamps = new[]
-            {
-                new Vector3(4f, 0f, 142f), new Vector3(-3f, -0.5f, 153f), new Vector3(5f, -0.15f, 165f),
-                new Vector3(-1f, -0.7f, 177f), new Vector3(0f, -0.3f, 190f), new Vector3(-9f, -0.55f, 191f)
-            };
+            var lamps = OldPellLamps;
             for (int i = 0; i < lamps.Length; i++)
             {
                 float yaw = i * 137f;

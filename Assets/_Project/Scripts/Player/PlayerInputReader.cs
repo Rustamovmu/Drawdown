@@ -17,7 +17,7 @@ namespace Drawdown
         RecorderCarrier carrier;
         InputActionMap map;
         InputAction move, look, run, crouch;
-        InputAction record, play, putDown, nextTape, previousTape;
+        InputAction record, play, putDown, throwIt, nextTape, previousTape;
         bool crouching;
 
         public void Configure(InputActionAsset inputActions, CinemachineOrbitalFollow orbitCamera)
@@ -38,6 +38,7 @@ namespace Drawdown
             record = map.FindAction("Record", throwIfNotFound: true);
             play = map.FindAction("Play", throwIfNotFound: true);
             putDown = map.FindAction("PutDown", throwIfNotFound: true);
+            throwIt = map.FindAction("Throw", throwIfNotFound: true);
             nextTape = map.FindAction("Next", throwIfNotFound: true);
             previousTape = map.FindAction("Previous", throwIfNotFound: true);
         }
@@ -73,6 +74,7 @@ namespace Drawdown
             if (nextTape.WasPressedThisFrame()) recorder.ChangeTape(1);
             if (previousTape.WasPressedThisFrame()) recorder.ChangeTape(-1);
             if (putDown.WasPressedThisFrame()) carrier.PutDownOrPickUp();
+            if (throwIt.WasPressedThisFrame()) carrier.Throw(Quaternion.Euler(0f, orbit.HorizontalAxis.Value, 0f) * Vector3.forward);
         }
 
         void Turn()

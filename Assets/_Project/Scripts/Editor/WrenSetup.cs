@@ -105,7 +105,7 @@ namespace Drawdown.EditorTools
             animator.gameObject.AddComponent<Slipstream>();
         }
 
-        static void Spring(Transform bone, float stiffness, float drag, Vector3 outside, float outwards, float inwards, float sideways, params SpringSphereCollider[] restsOn)
+        internal static void Spring(Transform bone, float stiffness, float drag, Vector3 outside, float outwards, float inwards, float sideways, params SpringSphereCollider[] restsOn)
         {
             Transform next = bone.Cast<Transform>().First(t => t.GetComponent<SpringBonePivot>() == null);
             Vector3 along = (next.position - bone.position).normalized;
@@ -182,7 +182,7 @@ namespace Drawdown.EditorTools
             return state;
         }
 
-        static void Go(AnimatorState from, AnimatorState to, float seconds, params (AnimatorConditionMode mode, string name, float value)[] when)
+        internal static void Go(AnimatorState from, AnimatorState to, float seconds, params (AnimatorConditionMode mode, string name, float value)[] when)
         {
             var way = from.AddTransition(to);
             way.hasExitTime = false;
