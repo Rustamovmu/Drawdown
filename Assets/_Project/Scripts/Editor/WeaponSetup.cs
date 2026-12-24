@@ -60,7 +60,7 @@ namespace Drawdown.EditorTools
             Tape(parent, hers, Room("Lake cabin", 1.90f, 0.42f, 1.8f));
         }
 
-        static void Tape(Transform parent, Wounds hers, Vector3 above)
+        internal static void Tape(Transform parent, Wounds hers, Vector3 above)
         {
             RaycastHit hit = Under(above);
             var it = new GameObject("A bandage");
@@ -97,7 +97,7 @@ namespace Drawdown.EditorTools
             return best;
         }
 
-        static void Lying(Transform parent, Weapon.Kind kind, int rounds, Vector3 above, float yaw)
+        internal static void Lying(Transform parent, Weapon.Kind kind, int rounds, Vector3 above, float yaw)
         {
             RaycastHit hit = Under(above);
             var it = Thing(parent, kind, rounds, false);
@@ -124,7 +124,7 @@ namespace Drawdown.EditorTools
             it.transform.SetPositionAndRotation(hit.point - way * new Vector3(0f, -0.080f, 0.285f), way);
         }
 
-        static void Box(Transform parent, Weapon.Kind kind, int rounds, Vector3 above, float yaw)
+        internal static void Box(Transform parent, Weapon.Kind kind, int rounds, Vector3 above, float yaw)
         {
             RaycastHit hit = Under(above);
             var it = Thing(parent, kind, rounds, true);

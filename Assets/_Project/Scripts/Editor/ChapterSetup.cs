@@ -70,9 +70,9 @@ namespace Drawdown.EditorTools
             return hits[0];
         }
 
-        internal static GameObject Model(string name, Transform parent, Town town)
+        internal static GameObject Model(string name, Transform parent, Town town, string folder = Art)
         {
-            string path = Art + "/" + name + ".fbx";
+            string path = folder + "/" + name + ".fbx";
             var importer = (ModelImporter)AssetImporter.GetAtPath(path) ?? throw new FileNotFoundException("Run ArtSource/Blender/story_props.py first", path);
             if (importer.materialImportMode != ModelImporterMaterialImportMode.None || importer.importAnimation)
             {
@@ -82,16 +82,16 @@ namespace Drawdown.EditorTools
                 importer.addCollider = false;
                 importer.SaveAndReimport();
             }
-            var paint = PellLakeArt.MaterialAt(Art + "/" + name + ".mat", Shader.Find("Drawdown/Lifelike"));
-            paint.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/" + name + ".jpg"));
-            paint.SetTexture("_BumpMap", Bumps(name));
-            var made = (TextureImporter)AssetImporter.GetAtPath(Art + "/" + name + "_Made.jpg");
+            var paint = PellLakeArt.MaterialAt(folder + "/" + name + ".mat", Shader.Find("Drawdown/Lifelike"));
+            paint.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/" + name + ".jpg"));
+            paint.SetTexture("_BumpMap", Bumps(name, folder));
+            var made = (TextureImporter)AssetImporter.GetAtPath(folder + "/" + name + "_Made.jpg");
             if (made.sRGBTexture)
             {
                 made.sRGBTexture = false;
                 made.SaveAndReimport();
             }
-            paint.SetTexture("_MadeMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/" + name + "_Made.jpg"));
+            paint.SetTexture("_MadeMap", AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/" + name + "_Made.jpg"));
             paint.SetFloat("_Made", 1f);
             paint.EnableKeyword("_MADE");
             paint.SetFloat("_Smoothness", 1f);
@@ -99,23 +99,24 @@ namespace Drawdown.EditorTools
             EditorUtility.SetDirty(paint);
 
             var it = new GameObject(name);
-            it.transform.SetParent(parent, false);
             var shape = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path), it.transform);
-            var bounds = new Bounds();
-            foreach (var part in shape.GetComponentsInChildren<MeshRenderer>())
+            var parts = shape.GetComponentsInChildren<MeshRenderer>();
+            var bounds = parts[0].bounds; // measured before it goes anywhere, so that the world's numbers are also its own
+            foreach (var part in parts)
             {
                 part.sharedMaterials = part.sharedMaterials.Select(_ => paint).ToArray();
-                bounds = part.bounds;
+                bounds.Encapsulate(part.bounds);
             }
+            it.transform.SetParent(parent, false);
             var solid = it.AddComponent<BoxCollider>();
             solid.center = bounds.center;
-            solid.size = Vector3.Min(bounds.size, new Vector3(0.7f, 0.6f, 0.4f)); // nobody bumps into an aerial
+            solid.size = folder == Art ? Vector3.Min(bounds.size, new Vector3(0.7f, 0.6f, 0.4f)) : bounds.size; // nobody bumps into an aerial
             return it;
         }
 
-        static Texture2D Bumps(string name)
+        static Texture2D Bumps(string name, string folder = Art)
         {
-            string path = Art + "/" + name + "_Normal.jpg";
+            string path = folder + "/" + name + "_Normal.jpg";
             var how = (TextureImporter)AssetImporter.GetAtPath(path);
             if (how.textureType != TextureImporterType.NormalMap)
             {

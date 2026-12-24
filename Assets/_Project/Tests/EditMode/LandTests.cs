@@ -26,13 +26,68 @@ namespace Drawdown.Tests
         }
 
         [Test]
-        public void ThereIsMuchMoreOfItThanBefore()
+        public void ItIsTwelveHundredMetresAcross()
         {
-            Assert.GreaterOrEqual(Land.East - Land.West, 560f);
-            Assert.GreaterOrEqual(Land.North - Land.South, 560f);
-            float length = Land.Roads.Sum(r => r.Length);
-            Assert.Greater(length, 900f, "there is hardly any road to drive on");
-            Assert.GreaterOrEqual(Land.Plots.Length, 9, "there is hardly anywhere to go");
+            Assert.GreaterOrEqual(Land.East - Land.West, 1200f);
+            Assert.GreaterOrEqual(Land.North - Land.South, 1200f);
+            Assert.Greater(Land.Roads.Sum(r => r.Length), 4900f, "there is hardly any road to drive on");
+            Assert.GreaterOrEqual(Land.Plots.Length, 35, "there is hardly anywhere to go");
+            foreach (string name in new[] { "Cinema", "Arcade", "Hardware", "Drugstore", "Launderette", "Water Authority", "Hospital", "Church", "Motel", "Sawmill", "Camp lodge", "Fairground", "Farmhouse", "Barn", "Cemetery" })
+                Assert.DoesNotThrow(() => Land.Plot.Named(name), "there is no " + name);
+        }
+
+        static Land.Road Road(string name) => Land.Roads.First(r => r.Name == name);
+
+        static float Away(Vector3 a, float x, float z) => new Vector2(a.x - x, a.z - z).magnitude;
+
+        [Test]
+        public void TheRingRoadGoesOverTheDamAndRoundTheLake()
+        {
+            Land.Road dam = Road("Dam road"), north = Road("North shore road"), county = Road("County road");
+            Assert.Less(Away(dam.Points.Last(), Land.DamX, Land.DamSouth - 8f), 4f, "the dam road does not reach the dam");
+            Assert.AreEqual(Land.DamCrest, dam.Points.Last().y, 0.12f, "there is a step up to the dam");
+            Assert.Less(Away(north.Points[0], Land.DamX, Land.DamNorth + 8f), 4f, "the north shore road does not start at the dam");
+            Assert.AreEqual(Land.DamCrest, north.Points[0].y, 0.12f, "there is a step down from the dam");
+            Assert.Less(county.Points.Min(p => Vector3.Distance(p, north.Points.Last())), 4f, "the ring is not closed");
+            foreach (var p in north.Points.Where(p => p.x < 130f)) Assert.Less(Land.Inshore(p.x, p.z), -12f, $"it runs through the lake at {p}");
+        }
+
+        [Test]
+        public void MainStreetIsLevelAndGoesOnFromTheOldStreet()
+        {
+            var main = Road("Main Street");
+            Assert.Less(Away(main.Points[0], 0f, -34f), 3f);
+            Assert.Greater(main.Length, 220f);
+            Assert.Less(main.Points.Max(p => p.y) - main.Points.Min(p => p.y), 0.25f, "the shops would stand on steps");
+            foreach (var p in main.Points) Assert.AreEqual(0f, p.x, 0.01f, "it is not straight");
+        }
+
+        [Test]
+        public void NobodyCanSeeOverTheEdge()
+        {
+            // The hills go up towards the end of the map, except where the county road leaves it.
+            float edge = 0f, inside = 0f;
+            int n = 0;
+            for (float t = 0.05f; t < 1f; t += 0.05f)
+                foreach (var (from, to) in new[] { (new Vector2(Land.West, Land.South), new Vector2(Land.East, Land.South)), (new Vector2(Land.West, Land.North), new Vector2(Land.East, Land.North)), (new Vector2(Land.West, Land.South), new Vector2(Land.West, Land.North)), (new Vector2(Land.East, Land.South), new Vector2(Land.East, Land.North)) })
+                {
+                    Vector2 at = Vector2.Lerp(from, to, t), middle = new Vector2(0f, 30f), inwards = (middle - at).normalized;
+                    if (Land.RoadEdge(at.x, at.y) < 60f || at.x > 590f && Mathf.Abs(at.y - 192f) < 120f) continue;
+                    edge += Land.Height(at.x + inwards.x * 6f, at.y + inwards.y * 6f);
+                    inside += Land.Height(at.x + inwards.x * 80f, at.y + inwards.y * 80f);
+                    n++;
+                }
+            Assert.Greater((edge - inside) / n, 9f, "one looks straight over the edge of the world");
+        }
+
+        [Test]
+        public void AskingForTheHeightIsQuick()
+        {
+            // The ground has 230,000 points and is made when the game starts.
+            Land.Height(0f, 0f);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 40000; i++) Land.Height(-590f + i * 7.3f % 1180f, -560f + i * 3.1f % 1180f);
+            Assert.Less(clock.ElapsedMilliseconds, 400, "the game would take long to start");
         }
 
         [Test]
@@ -54,10 +109,11 @@ namespace Drawdown.Tests
         [Test]
         public void TheRoadsMeet()
         {
-            var county = Land.Roads.First(r => r.Name == "County road");
-            Assert.Less(county.Points.Min(p => new Vector2(p.x, p.z + 34f).magnitude), 3f, "the street does not reach the county road");
-            foreach (var road in Land.Roads.Where(r => r != county))
-                Assert.Less(county.Points.Min(p => Vector3.Distance(p, road.Points[0])), 4f, road.Name + " starts nowhere");
+            Assert.Less(Road("County road").Points.Min(p => new Vector2(p.x, p.z + 34f).magnitude), 3f, "the street does not reach the county road");
+            foreach (var road in Land.Roads.Where(r => r.Name != "County road" && r.Name != "North shore road"))
+                Assert.Less(Land.Roads.Where(r => r != road).SelectMany(r => r.Points).Min(p => Vector3.Distance(p, road.Points[0])), 4f, road.Name + " starts nowhere");
+            foreach (string through in new[] { "Ridge road", "Chapel Street", "School lane" })
+                Assert.Less(Land.Roads.Where(r => r != Road(through)).SelectMany(r => r.Points).Min(p => Vector3.Distance(p, Road(through).Points.Last())), 4f, through + " leads nowhere");
         }
 
         [Test]

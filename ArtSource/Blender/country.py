@@ -146,7 +146,7 @@ class House:
         for s in (-1, 1):
             m.box(leaf.pt(w - 0.11, 1.0, s * 0.05), (0.06, 0.06, 0.06), MUSTARD)
 
-    def walls(self, skin, colour, inside=PLASTER, panel="sheet", trim=BONE, rise=0.0, ridge="x", low=None, split=0.95, corners=True, stone=True, foot=True):
+    def walls(self, skin, colour, inside=PLASTER, panel="sheet", trim=BONE, rise=0.0, ridge="x", low=None, split=0.95, corners=True, stone=True, foot=True, lined=ENAMELLED):
         """Call after the openings. `skin` is clapboard, battens, bricks, blocks or panels."""
         m, B, H = self.m, self.B, self.H
         ends = ("left", "right") if ridge == "x" else ("front", "back")
@@ -170,7 +170,7 @@ class House:
                 blocks(m, f, L, H, low or colour, colour, holes, split)
                 sheet(m, f, L, 0, H, mix(colour, BLACK, 0.4), holes, CONCRETE, -0.004)
             else:
-                kind = BRICKS if skin == "bricks" else ENAMELLED
+                kind = {"bricks": BRICKS, "redbrick": REDBRICK, "blockwork": BLOCKWORK, "stucco": STUCCO, "tin": TIN}.get(skin, ENAMELLED)
                 if low:
                     sheet(m, f, L, 0, split, low, [h for h in holes], kind, 0.012, 0.9 if kind == ENAMELLED else 1.3, 0.05)
                     sheet(m, f, L, split, H, colour, holes, kind, 0.0, 0.9 if kind == ENAMELLED else 1.3, 0.05)
@@ -182,7 +182,10 @@ class House:
                 m.stones(Frame(f.o - Vector((0, 0, B)), f.u), L, B)
             elif foot:
                 sheet(m, Frame(f.o - Vector((0, 0, B)), f.u), L, -0.6, B, CONC, (), CONCRETE, 0.03)
-            (boards if panel == "boards" else sheet)(m, i, L - 2 * T, 0, H, inside, self.inner(side))
+            if panel == "boards":
+                boards(m, i, L - 2 * T, 0, H, inside, self.inner(side))
+            else:
+                sheet(m, i, L - 2 * T, 0, H, inside, self.inner(side), lined)
             with m.made_of(WOOD):  # skirting, between the doorways
                 a = 0.0
                 for a0, a1, z0, _ in sorted(self.inner(side)) + [(L - 2 * T, 0, 0, 0)]:
@@ -1103,6 +1106,9 @@ def pump_station():
     return m.finish(sag=0.0), 19.0, 2.4
 
 
+GALLERY, GALLERY_DOORS = -12.2, (-31.5, 31.5)  # the floor of the galleries in the dam, and the two ways in from the lakebed: see dam_tunnels in places.py
+
+
 def dam():
     """Pell Lake Dam, 1931. The crest is at z = 0 and the front looks down the gorge."""
     m = Model("Dam", 149)
@@ -1126,9 +1132,19 @@ def dam():
                 for k in range(3):
                     c, d = a + (b - a) * k / 3, a + (b - a) * (k + 1) / 3
                     m.poly([(c, -y1, z1), (d, -y1, z1), (d, -y0, z0), (c, -y0, z0)], m.jit(stain, 0.05))
-                    m.poly([(d, 2.4, z1), (c, 2.4, z1), (c, 2.4, z0), (d, 2.4, z0)], m.jit(mix(shade, WEED, 0.35 if z0 < -2 else 0.05), 0.05))
-                m.poly([(a, -y1, z1), (a, -y0, z0), (a, 2.4, z0), (a, 2.4, z1)], TAR)
-                m.poly([(b, -y0, z0), (b, -y1, z1), (b, 2.4, z1), (b, 2.4, z0)], TAR)
+                    lake = m.jit(mix(shade, WEED, 0.35 if z0 < -2 else 0.05), 0.05)
+                    hole = next((x for x in GALLERY_DOORS if c < x - 0.75 and x + 0.75 < d and z1 < GALLERY < z0), None)
+                    parts = [(c, d, z1, z0)] if hole is None else [(c, hole - 0.75, z1, z0), (hole + 0.75, d, z1, z0), (hole - 0.75, hole + 0.75, z1, GALLERY), (hole - 0.75, hole + 0.75, GALLERY + 2.2, z0)]
+                    for x0, x1, low, high in parts:
+                        if high - low > 0.02:
+                            m.poly([(x1, 2.4, low), (x0, 2.4, low), (x0, 2.4, high), (x1, 2.4, high)], lake)
+                # Dark between the piers, so that nobody sees through the joints. Deep down it stays open in the middle, where the galleries run.
+                for x in (a, b):
+                    if z0 > -5.0:
+                        m.poly([(x, -y1, z1), (x, -y0, z0), (x, 2.4, z0), (x, 2.4, z1)], TAR)
+                    else:
+                        m.poly([(x, -y1, z1), (x, -y0, z0), (x, -5.5, z0), (x, -5.5, z1)], TAR)
+                        m.poly([(x, 0.0, z1), (x, 0.0, z0), (x, 2.4, z0), (x, 2.4, z1)], TAR)
             m.poly([(a, -fy[0], top), (b, -fy[0], top), (b, 2.4, top), (a, 2.4, top)], m.jit(CON, 0.05))
             if gate:  # steel gates between piers, shut much too late
                 m.box((a + 0.45, -0.6, -1.6), (0.9, 4.6, 3.3), m.jit(CON, 0.05))

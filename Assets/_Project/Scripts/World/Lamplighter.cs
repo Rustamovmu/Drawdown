@@ -145,7 +145,7 @@ namespace Drawdown
         {
             if (prey == null || State == Mood.Taking || State == Mood.Reeling || State == Mood.Dark || sated > 0f) return false;
             Vector3 way = prey.position - transform.position;
-            return Mathf.Abs(way.y) < SameFloor && Flat(way).magnitude < (State == Mood.Hunting ? ArmsLength : Touch);
+            return Mathf.Abs(way.y) < SameFloor && Flat(way).magnitude < (State == Mood.Hunting ? ArmsLength : Touch) && !Door.Between(transform.position, prey.position);
         }
 
         /// <summary>Holds her at the length of its arms.</summary>
@@ -283,7 +283,7 @@ namespace Drawdown
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(way), degreesPerSecond * dt);
         }
 
-        void Step(Vector3 move) => transform.position = Footpath.OnGround(transform.position + move, ground);
+        void Step(Vector3 move) => transform.position = Footpath.OnGround(Door.Holds(transform.position, transform.position + move, dt), ground);
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
     }

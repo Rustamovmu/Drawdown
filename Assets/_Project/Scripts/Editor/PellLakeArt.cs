@@ -11,6 +11,7 @@ namespace Drawdown.EditorTools
         const string Root = "Assets/_Project/Art/PellLake";
         static readonly Color Amber = new Color(1f, 0.38f, 0.10f);
         static readonly Color OldPellGreen = new Color(0.17f, 1f, 0.48f);
+        static readonly Color RedNeon = new Color(1.5f, 0.10f, 0.05f), BlueNeon = new Color(0.10f, 0.32f, 1.7f); // only on signs in Main Street
 
         public static GameObject Place(string model, Transform parent, Vector3 position, float yaw, Surface surface = Surface.Road)
         {
@@ -78,9 +79,9 @@ namespace Drawdown.EditorTools
             importer.SaveAndReimport();
         }
 
-        static readonly string[] Paints = { "Painted", "Glow", "OldGlow", "Glass" };
+        static readonly string[] Paints = { "Painted", "Glow", "OldGlow", "Glass", "NeonRed", "NeonBlue" };
 
-        /// <summary>One of the four materials the Blender models use, as it is in one town. It is only drawn there.</summary>
+        /// <summary>One of the materials the Blender models use, as it is in one town. It is only drawn there.</summary>
         public static Material Paint(string kind, Town town)
         {
             var material = LoadOrCreate((town == Town.LowTown ? "Low" : town == Town.Both ? "Any" : "") + kind, Shader.Find("Drawdown/Painted"));
@@ -88,7 +89,7 @@ namespace Drawdown.EditorTools
             material.SetFloat("_World", (float)town);
             bool paint = kind == "Painted", glass = kind == "Glass";
             material.SetColor("_Tint", paint ? new Color(1.12f, 1.12f, 1.12f) : glass ? new Color(0.05f, 0.07f, 0.08f) : Color.black);
-            material.SetColor("_Emission", kind == "Glow" ? Amber * 1.15f : kind == "OldGlow" ? OldPellGreen * (town == Town.LowTown ? 1.8f : 1f) : Color.black);
+            material.SetColor("_Emission", kind == "Glow" ? Amber * 1.15f : kind == "OldGlow" ? OldPellGreen * (town == Town.LowTown ? 1.8f : 1f) : kind == "NeonRed" ? RedNeon : kind == "NeonBlue" ? BlueNeon : Color.black);
             material.SetFloat("_Smoothness", glass ? 0.9f : paint ? town == Town.LowTown ? 0.42f : 0.12f : 0.1f); // it was raining
             material.SetFloat("_Paint", paint ? 1f : 0f);
             material.SetFloat("_Brush", paint ? 0.10f : 0f);
@@ -101,7 +102,7 @@ namespace Drawdown.EditorTools
         }
 
         /// <summary>How many scanned surfaces are packed on top of each other: the list in ArtSource/Materials/make_surfaces.py.</summary>
-        public const int ScannedSurfaces = 10;
+        public const int ScannedSurfaces = 15;
 
         /// <summary>The scanned surfaces, one below the other in a tall picture, read as a stack of separate ones.</summary>
         public static Texture2DArray Scans(string set, string part, int layers) => Stack(Root + "/Surfaces/" + set + part + ".jpg", part == "Colour", layers);

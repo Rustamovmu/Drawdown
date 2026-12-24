@@ -31,6 +31,12 @@ namespace Drawdown
         void Struck(Blow blow);
     }
 
+    /// <summary>Glass, or a door: it feels nothing, but it gives way.</summary>
+    public interface IBreaks
+    {
+        void Struck(Blow blow);
+    }
+
     /// <summary>Wren will not point anything at this, whatever the player does.</summary>
     public interface ISpared { }
 }

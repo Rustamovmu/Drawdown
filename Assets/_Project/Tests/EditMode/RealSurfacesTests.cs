@@ -43,7 +43,7 @@ namespace Drawdown.Tests
         [TestCase("Assets/_Project/Art/Greybox/Grass.mat", "_Ground", 8)]
         [TestCase("Assets/_Project/Art/Greybox/Gravel.mat", "_Ground", 8)]
         [TestCase("Assets/_Project/Art/Greybox/Mud.mat", "_Ground", 8)]
-        [TestCase("Assets/_Project/Art/PellLake/Painted.mat", "_Surface", 10)]
+        [TestCase("Assets/_Project/Art/PellLake/Painted.mat", "_Surface", 15)]
         public void EveryMaterialHasItsPhotos(string path, string set, int layers)
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);

@@ -12,6 +12,7 @@ namespace Drawdown
         const float Steep = 0.5f, Flat = 0.7f;              // how much of a slope still counts as a wall, and as a floor
         const float DeepestDrop = 3f, StepsIn = 0.42f, Thickest = 0.6f;
         const float LeastRoom = 0.32f;                      // over the edge, or she cannot get her body through
+        const float Rail = 0.08f;                           // a sash has one on its sill, and she lifts her knee over it
         static readonly float[] Heights = { 0.55f, 0.95f, 1.35f };
         static readonly Collider[] touched = new Collider[12];
 
@@ -48,7 +49,8 @@ namespace Drawdown
             if (!Top(over, feet.y, mask, out float top)) return false;
             Vector3 sees = new Vector3(feet.x, top + LeastRoom * 0.5f + 0.02f, feet.z);
             float through = Vector3.ProjectOnPlane(wall.point - feet, Vector3.up).magnitude + StepsIn;
-            if (Physics.SphereCast(sees, LeastRoom * 0.45f, into, out _, through, mask, QueryTriggerInteraction.Ignore)) return false;
+            if (Physics.SphereCast(sees, LeastRoom * 0.45f, into, out _, through, mask, QueryTriggerInteraction.Ignore) &&
+                Physics.SphereCast(sees + Vector3.up * Rail, LeastRoom * 0.45f, into, out _, through, mask, QueryTriggerInteraction.Ignore)) return false;
 
             found.Ahead = into;
             found.Edge = new Vector3(wall.point.x, top, wall.point.z);

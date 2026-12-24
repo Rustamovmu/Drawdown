@@ -18,6 +18,7 @@ namespace Drawdown
         const float Furthest = 220f;
         const float BlowLands = 0.24f, StabLands = 0.16f, BlowWide = 0.55f, BlowFrom = 1.15f;
         const float NoticesPeople = 45f;
+        const int MostGlass = 3;
         const float StrikesWithin = 0.8f, LetsItDown = 0.3f; // seconds
 
         [SerializeField] Weapon[] rack = new Weapon[0];
@@ -284,14 +285,32 @@ namespace Drawdown
             {
                 Vector2 off = Random.insideUnitCircle * can.Spread;
                 Vector3 way = Quaternion.LookRotation(straight) * Quaternion.Euler(off.y, off.x, 0f) * Vector3.forward;
-                if (!First(Sight, way, can.Reach, out RaycastHit hit)) continue;
-                if (hit.collider.GetComponentInParent<ISpared>() != null) continue; // it goes past them
-                float fades = 1f / (1f + Mathf.Pow(hit.distance / can.Fades, 2f));
-                hit.collider.GetComponentInParent<ITakesAHit>()?.Struck(new Blow(hit.point, way, can.Power * fades));
-                Landed?.Invoke(InHand, hit);
+                Fly(way, can);
             }
             WorldSound.Make(new WorldSound(InHand.Report, take, transform.position + Vector3.up * Shoulder + transform.forward * 0.6f, can.Carry));
             return true;
+        }
+
+        /// <summary>One bullet or pellet. Glass on its way breaks, and it goes on behind it.</summary>
+        void Fly(Vector3 way, Weapon.Nature can)
+        {
+            Vector3 from = Sight;
+            float gone = 0f;
+            for (int glass = 0; glass <= MostGlass; glass++)
+            {
+                if (!First(from, way, can.Reach - gone, out RaycastHit hit)) return;
+                if (hit.collider.GetComponentInParent<ISpared>() != null) return; // it goes past them
+                gone += hit.distance;
+                float fades = 1f / (1f + Mathf.Pow(gone / can.Fades, 2f));
+                var blow = new Blow(hit.point, way, can.Power * fades);
+                var alive = hit.collider.GetComponentInParent<ITakesAHit>();
+                var gives = alive != null ? null : hit.collider.GetComponentInParent<IBreaks>();
+                alive?.Struck(blow);
+                gives?.Struck(blow);
+                Landed?.Invoke(InHand, hit);
+                if (!(gives is Pane pane) || !pane.Broken) return;
+                from = hit.point + way * 0.02f;
+            }
         }
 
         bool CanStrike => !Lowered && !Loading && pause <= 0f && Raise >= Raised;
@@ -366,6 +385,7 @@ namespace Drawdown
             bool something = First(from, look, can.Reach, out RaycastHit hit) || First(from, Quaternion.AngleAxis(35f, transform.right) * ahead, can.Reach, out hit);
             if (somebody) thing.Struck(new Blow(from + ahead * can.Reach, ahead, can.Power, InHand.With));
             if (!somebody && !something) return;
+            if (something && !somebody) hit.collider.GetComponentInParent<IBreaks>()?.Struck(new Blow(hit.point, ahead, can.Power, InHand.With));
             if (something && hit.collider.GetComponentInParent<ISpared>() == null) Landed?.Invoke(InHand, hit);
             if (InHand.Report != null) WorldSound.Make(new WorldSound(InHand.Report, Random.Range(0, InHand.Report.clips.Length), from + ahead * can.Reach, can.Carry));
         }

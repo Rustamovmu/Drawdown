@@ -12,7 +12,13 @@ namespace Drawdown
 
         public Usable Near { get; private set; }
 
-        void Awake() => rider = GetComponent<Rider>();
+        PlayerMotor motor;
+
+        void Awake()
+        {
+            rider = GetComponent<Rider>();
+            motor = GetComponent<PlayerMotor>();
+        }
 
         void Update()
         {
@@ -35,7 +41,7 @@ namespace Drawdown
         public bool Use()
         {
             if (Near == null || !Near.Open) return false;
-            Near.Use();
+            Near.Use(motor.Stance == Stance.Crouching);
             return true;
         }
     }

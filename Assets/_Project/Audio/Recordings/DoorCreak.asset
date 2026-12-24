@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: DoorCreak
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: A DOOR
+  clips:
+  - {fileID: 8300000, guid: 322bb9905df0a45eeb27dcb58b425f9d, type: 3}
+  - {fileID: 8300000, guid: 15ba2fb6a9bbc4199b35ce8012788d1c, type: 3}
+  - {fileID: 8300000, guid: 2e81075a07f824889a9d3532c8268e0a, type: 3}
+  carry: 9
+  town: 0

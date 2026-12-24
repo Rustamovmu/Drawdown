@@ -2,6 +2,7 @@
 
 blender --background --factory-startup --python build.py -- <model> <project folder> <preview folder>
 """
+import json
 import math
 import os
 import sys
@@ -16,9 +17,12 @@ import country  # noqa: E402
 import dog  # noqa: E402
 import houses  # noqa: E402
 import landmarks  # noqa: E402
+import main_street  # noqa: E402
 import low_town  # noqa: E402
 import old_pell  # noqa: E402
 import parts  # noqa: E402
+import places  # noqa: E402
+import places_kit  # noqa: E402
 import recorder  # noqa: E402
 
 
@@ -281,7 +285,7 @@ def streetlamp():
 
 
 MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS, **low_town.MODELS,
-          **dog.MODELS, **recorder.MODELS, **country.MODELS}
+          **dog.MODELS, **recorder.MODELS, **country.MODELS, **main_street.MODELS, **places.MODELS}
 
 
 def preview(path, distance, height):
@@ -348,6 +352,9 @@ def main():
     size = [round(d, 2) for d in ob.dimensions]
     forget_where(blend)
     forget_where(fbx)
+    if ob.name in places_kit.NOTES:  # where its doors, panes and lamps are
+        with open(fbx[:-4] + ".json", "w") as f:
+            json.dump(places_kit.NOTES[ob.name], f, indent=0, sort_keys=True)
     print("[Drawdown] %s: %d triangles, size %s m, fbx %d KB" % (ob.name, tris, size, os.path.getsize(fbx) // 1024))
 
 

@@ -17,6 +17,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: NeonBlue
+    second: {fileID: 2100000, guid: c42ce009e93d24bb099b17cc7a3e95df, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NeonRed
+    second: {fileID: 2100000, guid: 69d50a23ed0e341509708b1d028f38e8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: OldGlow
     second: {fileID: 2100000, guid: 51828ad60f3214b04ad7b7f873045daa, type: 2}
   - first:

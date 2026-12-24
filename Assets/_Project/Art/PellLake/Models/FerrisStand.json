@@ -1,0 +1,23 @@
+{
+"lamps": [
+{
+"bad": true,
+"kind": "lamp",
+"range": 8,
+"strength": 4,
+"x": 0.0,
+"y": -2.6,
+"z": 2.6
+}
+],
+"turns": [
+{
+"kind": "wheel",
+"name": "FerrisWheel",
+"speed": 1.6,
+"x": 0.0,
+"y": 0.0,
+"z": 11.2
+}
+]
+}

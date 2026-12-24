@@ -24,11 +24,13 @@ WET, DRY, STONE, MUD = rgb("5A4636"), rgb("8C7558"), rgb("77736A"), rgb("4A3D32"
 RED, ENAMEL, STEEL, BLACK = rgb("B5402E"), rgb("E4DECF"), rgb("5E6262"), rgb("1E1C1B")
 BRICK, CURTAIN = rgb("85503C"), rgb("A8743C")
 SILT, WEED, LAKEBED = rgb("6E6A58"), rgb("3E4A34"), rgb("40362B")
-PAINTED, GLOW, GLASS, OLDGLOW = 0, 1, 2, 3
+PAINTED, GLOW, GLASS, OLDGLOW, NEONRED, NEONBLUE = 0, 1, 2, 3, 4, 5
 
 # What a piece is made of: the layer it takes from the scanned surfaces (see ArtSource/Materials/make_surfaces.py).
 WOOD, BARE, SHINGLE, BRICKS, ROCK, CONCRETE, ENAMELLED, RUSTED, CLOTH, SOIL, PLAIN = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15
-ACROSS = {SHINGLE: 0.55, BRICKS: 0.6, ROCK: 0.9, CONCRETE: 1.8, ENAMELLED: 1.1, RUSTED: 0.9, CLOTH: 0.45, SOIL: 1.4}  # metres per picture
+TILES, TIN, STUCCO, REDBRICK, BLOCKWORK = 10, 11, 12, 13, 14
+ACROSS = {SHINGLE: 0.55, BRICKS: 0.6, ROCK: 0.9, CONCRETE: 1.8, ENAMELLED: 1.1, RUSTED: 0.9, CLOTH: 0.45, SOIL: 1.4,
+          TILES: 1.7, TIN: 2.0, STUCCO: 2.4, REDBRICK: 2.6, BLOCKWORK: 2.0}  # metres per picture
 # Where single planks lie in the two photos of wood, from the top, so every board gets a real board.
 PLANKS = {WOOD: [(224, 571), (571, 916), (916, 1253), (1253, 1587), (1587, 1924)],
           BARE: [(80, 220), (220, 368), (368, 517), (517, 656), (656, 808), (808, 947), (947, 1104), (1104, 1250), (1250, 1404),
@@ -470,11 +472,14 @@ class Model:
                     out.append(max(0, v * (0.9 + 0.2 * blotch) * light))
                 layer.data[k].color = (*out, kind / 15)
                 k += 1
-        for name in ("Painted", "Glow", "Glass", "OldGlow"):
+        for name in ("Painted", "Glow", "Glass", "OldGlow", "NeonRed", "NeonBlue"):
             mesh.materials.append(material(name))
         ob = bpy.data.objects.new(self.name, mesh)
         bpy.context.scene.collection.objects.link(ob)
         return ob
+
+
+GLOWS = {"Glow": "FFB45C", "OldGlow": "73FFB8", "NeonRed": "FF3A22", "NeonBlue": "4A80FF"}
 
 
 def material(name):
@@ -490,9 +495,9 @@ def material(name):
         paint.layer_name = "Col"
         links.new(paint.outputs["Color"], shader.inputs["Base Color"])
         shader.inputs["Roughness"].default_value = 0.85
-    elif name in ("Glow", "OldGlow"):
+    elif name in GLOWS:
         shader.inputs["Base Color"].default_value = (0, 0, 0, 1)
-        shader.inputs["Emission Color"].default_value = (*rgb("FFB45C" if name == "Glow" else "73FFB8"), 1)
+        shader.inputs["Emission Color"].default_value = (*rgb(GLOWS[name]), 1)
         shader.inputs["Emission Strength"].default_value = 1.6
     else:
         shader.inputs["Base Color"].default_value = (0.02, 0.03, 0.035, 1)

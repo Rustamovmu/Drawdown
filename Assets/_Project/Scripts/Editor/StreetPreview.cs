@@ -42,6 +42,7 @@ namespace Drawdown.EditorTools
             float yard = GreyboxStreetBuilder.GroundY(16f) + 0.32f;
             Shot(folder, "24_bosun", new Vector3(4.6f, yard + 1.25f, 11.4f), new Vector3(8f, yard + 0.55f, 13f));
             Country(folder);
+            Places(folder);
             LowTown(folder);
             foreach (var one in UnityEngine.Object.FindObjectsByType<Vehicle>(FindObjectsSortMode.InstanceID))
             {
@@ -70,15 +71,66 @@ namespace Drawdown.EditorTools
             Before(folder, "87_marsh_house", "Marsh house", new Vector2(-8f, 14f), 1.8f);
             Before(folder, "88_kline_house", "Kline house", new Vector2(9f, 15f), 2f);
             Before(folder, "89_lake_cabin", "Lake cabin", new Vector2(8f, 12f), 1.6f);
-            Outside(folder, "90_water_tower", new Vector2(-30f, -78f), new Vector2(-46f, -104f), 12f);
+            Outside(folder, "90_water_tower", new Vector2(-42f, -86f), new Vector2(-64f, -108f), 12f);
             Inside(folder, "91_in_the_diner", "Diner", new Vector3(5.2f, 1.75f, 2.25f), new Vector3(-3f, 1.4f, 3f));
             Inside(folder, "92_in_the_cabin", "Holt cabin", new Vector3(-2.6f, 2.15f, -1f), new Vector3(2.2f, 1.5f, 3.4f));
             Inside(folder, "93_at_the_sheriffs", "Sheriff", new Vector3(4.6f, 2f, -1f), new Vector3(-3.6f, 1.4f, 4f));
             Inside(folder, "94_in_the_shop", "Filling station", new Vector3(-0.5f, 1.8f, 3f), new Vector3(-4.2f, 1.2f, 7.8f));
             Shot(folder, "95_the_dam", new Vector3(Land.DamX + 62f, Land.DamCrest + 12f, 176f), new Vector3(Land.DamX, Land.DamCrest - 9f, 200f));
             Shot(folder, "96_on_the_dam", new Vector3(Land.DamX, Land.DamCrest + 1.7f, 124f), new Vector3(Land.DamX - 1.2f, Land.DamCrest + 1.2f, 190f));
-            Outside(folder, "97_welcome", new Vector2(-196f, -52f), new Vector2(-178f, -60f), 1.6f);
+            Outside(folder, "97_welcome", new Vector2(-442f, -73f), new Vector2(-429f, -78f), 1.6f);
             Shot(folder, "77_from_the_air", new Vector3(-150f, 95f, -190f), new Vector3(10f, -20f, 60f));
+        }
+
+        static void Places(string folder)
+        {
+            Outside(folder, "120_main_street", new Vector2(1f, -56f), new Vector2(-1f, -130f), 5f);
+            Outside(folder, "121_main_street_back", new Vector2(-1.5f, -152f), new Vector2(1f, -80f), 4f);
+            Outside(folder, "122_cinema", new Vector2(4.5f, -99f), new Vector2(-12f, -109f), 4f);
+            Outside(folder, "123_hotel", new Vector2(-4f, -128f), new Vector2(14f, -146f), 5f);
+            Outside(folder, "124_crossing", new Vector2(-1.5f, -147f), new Vector2(3f, -172f), 3f);
+            Outside(folder, "125_shops", new Vector2(4f, -68f), new Vector2(-12f, -84f), 3f);
+            Outside(folder, "126_drugstore", new Vector2(-4f, -86f), new Vector2(12f, -98f), 3f);
+            Before(folder, "127_green", "Green", new Vector2(-12f, 15f), 2.4f);
+            Before(folder, "128_church", "Church", new Vector2(9f, 24f), 7f);
+            Before(folder, "129_houses", "House A", new Vector2(9f, 17f), 3f);
+            Before(folder, "130_hospital", "Hospital", new Vector2(14f, 32f), 4f);
+            Before(folder, "131_motel", "Motel", new Vector2(-19f, 22f), 2.5f);
+            Before(folder, "132_fair", "Fairground", new Vector2(4f, 31f), 6f);
+            Before(folder, "133_big_wheel", "Fairground", new Vector2(-6f, 26f), 7f);
+            Before(folder, "134_carousel", "Fairground", new Vector2(6f, 14f), 2f);
+            Before(folder, "135_farm", "Farmhouse", new Vector2(9f, 17f), 3f);
+            Before(folder, "136_barn", "Barn", new Vector2(9f, 21f), 4f);
+            Before(folder, "137_sawmill", "Sawmill", new Vector2(-4f, 22f), 3f);
+            Before(folder, "138_cemetery", "Cemetery", new Vector2(4f, 23f), 1.4f);
+            Before(folder, "139_camp_lodge", "Camp lodge", new Vector2(9f, 16f), 2.6f);
+            Before(folder, "140_cabins", "Cabin 1", new Vector2(6f, 10f), 1.8f);
+            Shot(folder, "141_dam_doors", new Vector3(Land.DamX - 14f, Land.Drawn(Land.DamX - 14f, 176f) + 1.75f, 176f), new Vector3(Land.DamX, -10.4f, 162f));
+            Inside(folder, "150_in_the_cinema", "Cinema", new Vector3(5.5f, 1.8f, 7.6f), new Vector3(-2f, 2.6f, -12f), 0.1f);
+            Inside(folder, "151_in_the_foyer", "Cinema", new Vector3(5.6f, 1.8f, 12.2f), new Vector3(-4f, 1.3f, 8.4f), 0.1f);
+            Inside(folder, "152_in_the_arcade", "Arcade", new Vector3(0f, 1.8f, 6.4f), new Vector3(1f, 1.2f, -4f), 0.1f);
+            Inside(folder, "153_records", "Records", new Vector3(-1.2f, 1.75f, 5f), new Vector3(-5f, 1.3f, -3f), 0.1f);
+            Inside(folder, "154_barber", "Records", new Vector3(1.4f, 1.75f, 4.8f), new Vector3(6f, 1.2f, -1f), 0.1f);
+            Inside(folder, "155_hardware", "Hardware", new Vector3(0f, 1.75f, 6.6f), new Vector3(1f, 1.2f, -4f), 0.1f);
+            Inside(folder, "156_drugstore", "Drugstore", new Vector3(-0.6f, 1.75f, 5.6f), new Vector3(1f, 1.2f, -5f), 0.1f);
+            Inside(folder, "157_launderette", "Launderette", new Vector3(0f, 1.75f, 3.2f), new Vector3(0f, 1.2f, -5f), 0.1f);
+            Inside(folder, "158_authority", "Water Authority", new Vector3(0.6f, 1.8f, 6f), new Vector3(-1f, 1.2f, -4f), 0.1f);
+            Inside(folder, "159_hospital_hall", "Hospital", new Vector3(3.6f, 2.1f, 8.6f), new Vector3(-3f, 1.6f, 0f));
+            Inside(folder, "160_hospital_corridor", "Hospital", new Vector3(18f, 2.1f, 0.4f), new Vector3(-10f, 1.6f, 0f));
+            Inside(folder, "161_ward", "Hospital", new Vector3(-15.4f, 2.0f, -0.8f), new Vector3(-20f, 1.0f, -8f));
+            Inside(folder, "162_in_house_a", "House A", new Vector3(0.6f, 2.2f, 1.8f), new Vector3(-4f, 1.4f, -1.4f));
+            Inside(folder, "163_motel_room", "Motel", new Vector3(-6.6f, 1.9f, 4f), new Vector3(-3.6f, 0.9f, 9f));
+            Inside(folder, "164_church", "Church", new Vector3(0f, 2.2f, 6f), new Vector3(0f, 2.2f, -8f));
+            Inside(folder, "165_sawmill", "Sawmill", new Vector3(-9f, 1.8f, 11f), new Vector3(4f, 1f, 7f));
+            Inside(folder, "166_lodge", "Camp lodge", new Vector3(0f, 2.1f, 3f), new Vector3(3f, 1.4f, -4f));
+            Shot(folder, "167_in_the_dam", new Vector3(Land.DamX + 4.6f, -9.5f, 199f), new Vector3(Land.DamX + 1.6f, -10.2f, 180f));
+            Shot(folder, "168_gallery", new Vector3(Land.DamX + 1.7f, -9.6f, 180f), new Vector3(Land.DamX + 1.8f, -10f, 156f));
+            Outside(folder, "169_corn", new Vector2(-434f, -148f), new Vector2(-470f, -154f), 2f);
+            Outside(folder, "170_scarecrow", new Vector2(-462f, -152f), new Vector2(-467f, -154f), 1.8f);
+            Shot(folder, "171_farm_from_above", new Vector3(-420f, 48f, -88f), new Vector3(-490f, 14f, -150f));
+            Shot(folder, "172_town_from_above", new Vector3(70f, 62f, -28f), new Vector3(-10f, 0f, -150f));
+            Inside(folder, "173_nurse", "Hospital", new Vector3(1.6f, 2f, -6f), new Vector3(0f, 1.4f, -1f));
+            Inside(folder, "174_hollis", "Hardware", new Vector3(1.6f, 1.8f, -4.4f), new Vector3(3.8f, 1.2f, -6.1f), 0.1f);
         }
 
         /// <summary>A building from its own front yard. x is to the right of whoever comes out of the door, y is metres in front of the middle of the plot.</summary>
@@ -90,11 +142,11 @@ namespace Drawdown.EditorTools
         }
 
         /// <summary>A view in a room, measured on the Blender model: x along the front, y up, z into the house.</summary>
-        static void Inside(string folder, string name, string plotName, Vector3 from, Vector3 to)
+        static void Inside(string folder, string name, string plotName, Vector3 from, Vector3 to, float raise = 0f)
         {
             var plot = Land.Plot.Named(plotName);
             var turn = Quaternion.Euler(0f, plot.Yaw, 0f);
-            var middle = new Vector3(plot.Centre.x, plot.Height, plot.Centre.y);
+            var middle = new Vector3(plot.Centre.x, plot.Height + raise, plot.Centre.y);
             Shot(folder, name, middle + turn * new Vector3(-from.x, from.y, -from.z), middle + turn * new Vector3(-to.x, to.y, -to.z));
         }
 
@@ -114,6 +166,7 @@ namespace Drawdown.EditorTools
                 GreyboxStreetBuilder.ConfigureCamera(camera);
                 camera.transform.position = from;
                 camera.transform.LookAt(to);
+                foreach (var pieces in UnityEngine.Object.FindObjectsByType<Pieces>(FindObjectsSortMode.None)) pieces.Look(from, true); // as in the game
                 var target = new RenderTexture(1920, 1080, 24) { antiAliasing = 4 };
                 camera.targetTexture = target;
                 var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
@@ -141,6 +194,11 @@ namespace Drawdown.EditorTools
             ("the shore", new Vector3(5.5f, -3.4f, 84f), new Vector3(2f, -7f, 150f)),
             ("deep in the forest", new Vector3(-190f, Land.Drawn(-190f, -150f) + 1.75f, -150f), new Vector3(-204f, Land.Drawn(-204f, -174f) + 2f, -174f)),
             ("along the county road", new Vector3(-58f, Land.Drawn(-58f, -36f) + 1.75f, -36f), new Vector3(-120f, Land.Drawn(-120f, -48f) + 3f, -48f)),
+            ("down Main Street", new Vector3(1f, Land.Drawn(1f, -58f) + 1.75f, -58f), new Vector3(0f, Land.Drawn(0f, -150f) + 3f, -150f)),
+            ("up Main Street", new Vector3(-1f, Land.Drawn(-1f, -168f) + 1.75f, -168f), new Vector3(0f, Land.Drawn(0f, -80f) + 3f, -80f)),
+            ("at the corn", new Vector3(-434f, Land.Drawn(-434f, -148f) + 1.75f, -148f), new Vector3(-470f, Land.Drawn(-470f, -154f) + 2f, -154f)),
+            ("in the corn", new Vector3(-448f, Land.Drawn(-448f, -140f) + 1.75f, -140f), new Vector3(-490f, Land.Drawn(-490f, -165f) + 2f, -165f)),
+            ("at the hospital", new Vector3(0f, Land.Drawn(0f, -262f) + 1.75f, -262f), new Vector3(6f, Land.Drawn(6f, -316f) + 3f, -316f)),
         };
 
         static void LowTown(string folder)

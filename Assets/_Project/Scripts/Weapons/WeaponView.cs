@@ -90,7 +90,7 @@ namespace Drawdown
                 Puff(dust, hit.point + hit.normal * 0.03f, hit.normal * Random.Range(0.4f, 2.2f) + Random.insideUnitSphere * 0.5f, Random.Range(0.07f, 0.24f) * size, Random.Range(0.4f, 1.2f), 1);
             if (!soft && !weapon.Can.Swings)
                 for (int i = 0; i < 5; i++) Puff(sparks, hit.point, hit.normal * Random.Range(1f, 4f) + Random.insideUnitSphere * 2f, 0.018f, Random.Range(0.1f, 0.35f), 1);
-            if (weapon.Can.Swings || alive || soft || hit.rigidbody != null) return;
+            if (weapon.Can.Swings || alive || soft || hit.rigidbody != null || hit.collider.GetComponentInParent<Pane>() != null) return;
             Mark(hit);
         }
 

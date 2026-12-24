@@ -1,0 +1,176 @@
+{
+"doors": [
+{
+"ajar": false,
+"ax": 1.0,
+"ay": 0.0,
+"h": 2.16,
+"kind": "DoorGlass",
+"locked": false,
+"nx": 0.0,
+"ny": -1.0,
+"w": 1.04,
+"x": -0.52,
+"y": -7.765,
+"z": 0.04
+},
+{
+"ajar": false,
+"ax": -1.0,
+"ay": 0.0,
+"h": 2.12,
+"kind": "DoorSteel",
+"locked": false,
+"nx": 0.0,
+"ny": 1.0,
+"w": 1.04,
+"x": 3.87,
+"y": 7.765,
+"z": 0.04
+}
+],
+"lamps": [
+{
+"bad": false,
+"kind": "blue",
+"range": 9,
+"strength": 6,
+"x": 0.0,
+"y": -9.25,
+"z": 3.0
+},
+{
+"bad": true,
+"kind": "red",
+"range": 7,
+"strength": 4,
+"x": 3.2,
+"y": -9.25,
+"z": 4.2
+},
+{
+"bad": false,
+"kind": "blue",
+"range": 5.5,
+"strength": 4,
+"x": -4.0,
+"y": -3.4,
+"z": 1.94
+},
+{
+"bad": true,
+"kind": "red",
+"range": 5.5,
+"strength": 4,
+"x": 4.0,
+"y": -1.0,
+"z": 1.94
+},
+{
+"bad": false,
+"kind": "blue",
+"range": 5.5,
+"strength": 4,
+"x": 0.0,
+"y": 1.6,
+"z": 1.94
+},
+{
+"bad": true,
+"kind": "screen",
+"range": 5.5,
+"strength": 4,
+"x": -3.6,
+"y": 3.2,
+"z": 1.94
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 5.5,
+"strength": 4,
+"x": 0.0,
+"y": 5.4,
+"z": 1.94
+}
+],
+"loot": [
+{
+"name": "Bat",
+"turn": 90.0,
+"x": 0.2,
+"y": 6.25,
+"z": 0.09
+}
+],
+"panes": [
+{
+"ax": 1.0,
+"ay": 0.0,
+"h": 2.1,
+"strong": false,
+"w": 2.05,
+"x": -4.2,
+"y": -7.765,
+"z": 1.61
+},
+{
+"ax": 1.0,
+"ay": 0.0,
+"h": 2.1,
+"strong": false,
+"w": 2.05,
+"x": -2.1,
+"y": -7.765,
+"z": 1.61
+},
+{
+"ax": 1.0,
+"ay": 0.0,
+"h": 2.1,
+"strong": false,
+"w": 2.05,
+"x": 2.1,
+"y": -7.765,
+"z": 1.61
+},
+{
+"ax": 1.0,
+"ay": 0.0,
+"h": 2.1,
+"strong": false,
+"w": 2.05,
+"x": 4.2,
+"y": -7.765,
+"z": 1.61
+},
+{
+"ax": 0.0,
+"ay": 1.0,
+"h": 0.75,
+"strong": false,
+"w": 1.0,
+"x": 5.89,
+"y": 3.55,
+"z": 2.115
+}
+],
+"things": [
+{
+"name": "CashRegister",
+"size": 1.0,
+"turn": 0.0,
+"x": 1.1,
+"y": 5.65,
+"z": 1.08
+},
+{
+"name": "Carton",
+"size": 1.0,
+"turn": 12.0,
+"x": 5.3,
+"y": 7.1,
+"z": 0.04
+}
+]
+}

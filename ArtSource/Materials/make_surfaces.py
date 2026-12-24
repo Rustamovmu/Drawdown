@@ -14,7 +14,8 @@ from PIL import Image
 SIZE = 1024
 # The order is the number each piece of a model carries (see kit.py).
 LAYERS = ["blue_painted_planks", "weathered_plank_siding", "plastered_wall_05", "concrete_wall_006", "rock_boulder_dry",
-          "concrete_wall_009", "green_metal_rust", "rusty_metal_02", "hessian_380", "brown_mud_03"]
+          "concrete_wall_009", "green_metal_rust", "rusty_metal_02", "hessian_380", "brown_mud_03",
+          "floor_tiles_06", "corrugated_iron_02", "painted_plaster_wall", "brick_wall_006", "concrete_block_wall"]  # there is no room for more: 15 means plain
 DEEPEST = 4.0  # the brightest a spot can be, compared with the middle of its photo
 
 

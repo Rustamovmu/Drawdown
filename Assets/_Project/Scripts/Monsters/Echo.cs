@@ -336,7 +336,7 @@ namespace Drawdown
         /// <summary>Backwards. She only ever sees it from behind.</summary>
         void Step(float goes)
         {
-            transform.position = Footpath.OnGround(transform.position - transform.forward * goes, ground, true);
+            transform.position = Footpath.OnGround(Door.Holds(transform.position, transform.position - transform.forward * goes, dt), ground, true);
             Haste = Mathf.InverseLerp(WalksAt, RunsAt, Speed);
             Stride = Mathf.Repeat(Stride - goes / Round(Haste), 1f);
         }
@@ -354,7 +354,7 @@ namespace Drawdown
         {
             if (sated > 0f) return false;
             Vector3 there = prey.position - transform.position;
-            return Mathf.Abs(there.y) < SameFloor && Footpath.Flat(there).magnitude < ArmsLength;
+            return Mathf.Abs(there.y) < SameFloor && Footpath.Flat(there).magnitude < ArmsLength && !Door.Between(transform.position, prey.position);
         }
 
         // ---- it has her ----
@@ -443,7 +443,7 @@ namespace Drawdown
         void Lie()
         {
             Speed = Mathf.MoveTowards(Speed, 0f, FallsBack * 2f * dt);
-            if (Speed > 0f) transform.position = Footpath.OnGround(transform.position + Pushed * (Speed * dt), ground, true);
+            if (Speed > 0f) transform.position = Footpath.OnGround(Door.Holds(transform.position, transform.position + Pushed * (Speed * dt), 0f), ground, true);
             if (left > 0f) return;
             Speed = 0f;
             Now = Mood.Calling;

@@ -1,0 +1,216 @@
+{
+"doors": [
+{
+"ajar": false,
+"ax": 1.0,
+"ay": 0.0,
+"h": 2.12,
+"kind": "DoorGlass",
+"locked": false,
+"nx": 0.0,
+"ny": -1.0,
+"w": 1.04,
+"x": -3.99,
+"y": -13.315,
+"z": 0.04
+},
+{
+"ajar": false,
+"ax": -1.0,
+"ay": 0.0,
+"h": 2.12,
+"kind": "DoorGlass",
+"locked": false,
+"nx": 0.0,
+"ny": -1.0,
+"w": 1.04,
+"x": -1.91,
+"y": -13.315,
+"z": 0.04
+},
+{
+"ajar": false,
+"ax": 1.0,
+"ay": 0.0,
+"h": 2.12,
+"kind": "DoorGlass",
+"locked": true,
+"nx": 0.0,
+"ny": -1.0,
+"w": 1.04,
+"x": 1.91,
+"y": -13.315,
+"z": 0.04
+},
+{
+"ajar": false,
+"ax": -1.0,
+"ay": 0.0,
+"h": 2.12,
+"kind": "DoorGlass",
+"locked": true,
+"nx": 0.0,
+"ny": -1.0,
+"w": 1.04,
+"x": 3.99,
+"y": -13.315,
+"z": 0.04
+},
+{
+"ajar": false,
+"ax": 0.0,
+"ay": -1.0,
+"h": 2.12,
+"kind": "DoorSteel",
+"locked": false,
+"nx": -1.0,
+"ny": 0.0,
+"w": 1.04,
+"x": -8.865,
+"y": 10.52,
+"z": 0.04
+}
+],
+"lamps": [
+{
+"bad": false,
+"kind": "lamp",
+"range": 9,
+"strength": 9,
+"x": -4.35,
+"y": -14.9,
+"z": 2.8
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 9,
+"strength": 9,
+"x": 0.05,
+"y": -14.9,
+"z": 2.8
+},
+{
+"bad": true,
+"kind": "lamp",
+"range": 9,
+"strength": 9,
+"x": 4.35,
+"y": -14.9,
+"z": 2.8
+},
+{
+"bad": true,
+"kind": "red",
+"range": 11,
+"strength": 7,
+"x": 0.0,
+"y": -15.4,
+"z": 7.0
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 7,
+"strength": 3.5,
+"x": 2.4,
+"y": -10.4,
+"z": 5.64
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 4,
+"strength": 2.5,
+"x": 0.4,
+"y": -9.2,
+"z": 1.74
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 8,
+"strength": 5,
+"x": 4.6,
+"y": -10.3,
+"z": 2.44
+},
+{
+"bad": true,
+"kind": "screen",
+"range": 13,
+"strength": 7,
+"x": 0.0,
+"y": 9.83,
+"z": 3.44
+},
+{
+"bad": false,
+"kind": "red",
+"range": 4,
+"strength": 2,
+"x": -8.18,
+"y": 10.03,
+"z": 2.44
+}
+],
+"loot": [
+{
+"name": "Cartridges",
+"turn": 20.0,
+"x": 4.3,
+"y": -12.53,
+"z": 4.04
+}
+],
+"things": [
+{
+"name": "Projector",
+"size": 1.0,
+"turn": 180.0,
+"x": -1.2,
+"y": -8.3,
+"z": 4.1
+},
+{
+"name": "Projector",
+"size": 1.0,
+"turn": 180.0,
+"x": 1.2,
+"y": -8.3,
+"z": 4.1
+},
+{
+"name": "Chair",
+"size": 1.0,
+"turn": -155.0,
+"x": 2.9,
+"y": -9.0,
+"z": 3.24
+},
+{
+"name": "Desk",
+"size": 1.0,
+"turn": 180.0,
+"x": 4.6,
+"y": -12.53,
+"z": 3.24
+},
+{
+"name": "CashRegister",
+"size": 1.0,
+"turn": 0.0,
+"x": 1.6,
+"y": -8.55,
+"z": 1.11
+},
+{
+"name": "TrashCan",
+"size": 1.0,
+"turn": 20.0,
+"x": 7.9,
+"y": -8.1,
+"z": 0.04
+}
+]
+}

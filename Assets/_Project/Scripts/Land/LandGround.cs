@@ -59,16 +59,25 @@ namespace Drawdown
             int wide = Mathf.RoundToInt((Land.East - Land.West) / Land.Net) + 1, deep = Mathf.RoundToInt((Land.North - Land.South) / Land.Net) + 1;
             // One extra row all round, so that the light runs on over the seams.
             var heights = new float[wide + 2, deep + 2];
-            for (int i = 0; i < wide + 2; i++)
-                for (int k = 0; k < deep + 2; k++) heights[i, k] = Land.Height(Land.West + (i - 1) * Land.Net, Land.South + (k - 1) * Land.Net);
+            var kinds = new Color32[wide, deep];
+            Land.Height(0f, 0f); // the roads are laid once, before everybody asks at the same time
+            System.Threading.Tasks.Parallel.For(0, wide + 2, i =>
+            {
+                for (int k = 0; k < deep + 2; k++)
+                {
+                    float x = Land.West + (i - 1) * Land.Net, z = Land.South + (k - 1) * Land.Net;
+                    heights[i, k] = Land.Height(x, z);
+                    if (i > 0 && k > 0 && i <= wide && k <= deep) kinds[i - 1, k - 1] = Kind(x, z);
+                }
+            });
 
             for (int i = 0; i < wide - 1; i += Cells)
-                for (int k = 0; k < deep - 1; k += Cells) Piece(heights, i, k, Mathf.Min(Cells, wide - 1 - i), Mathf.Min(Cells, deep - 1 - k));
+                for (int k = 0; k < deep - 1; k += Cells) Piece(heights, kinds, i, k, Mathf.Min(Cells, wide - 1 - i), Mathf.Min(Cells, deep - 1 - k));
             foreach (var road in Land.Roads) Ribbon(road);
             Lake();
         }
 
-        void Piece(float[,] heights, int i0, int k0, int wide, int deep)
+        void Piece(float[,] heights, Color32[,] kindsHere, int i0, int k0, int wide, int deep)
         {
             var points = new List<Vector3>();
             var normals = new List<Vector3>();
@@ -81,7 +90,7 @@ namespace Drawdown
                     float x = Land.West + (a - 1) * Land.Net, z = Land.South + (b - 1) * Land.Net;
                     points.Add(new Vector3(x, heights[a, b], z));
                     normals.Add(new Vector3(heights[a - 1, b] - heights[a + 1, b], 2f * Land.Net, heights[a, b - 1] - heights[a, b + 1]).normalized);
-                    kinds.Add(Kind(x, z));
+                    kinds.Add(kindsHere[a - 1, b - 1]);
                 }
             for (int k = 0; k < deep; k++)
                 for (int i = 0; i < wide; i++)
@@ -102,7 +111,7 @@ namespace Drawdown
         static Color32 Kind(float x, float z)
         {
             float inshore = Land.Inshore(x, z), edge = Land.RoadEdge(x, z), gravel = 1f - Land.Smooth(0.4f, 2.6f, edge);
-            foreach (var plot in Land.Plots)
+            foreach (var plot in Land.PlotsNear(x, z))
                 gravel = Mathf.Max(gravel, plot.Gravel ? 1f - Land.Smooth(-0.5f, 2.5f, plot.Outside(x, z)) : 0f);
             float mud = x > Land.DamX + 3f ? 0f : Land.Smooth(-3f, 5f, inshore);
             return new Color(mud, gravel, Forest.Thickness(x, z), 1f);
@@ -115,6 +124,7 @@ namespace Drawdown
             var along = new List<Vector2>();
             var triangles = new List<int>();
             const int Across = 5;
+            float lift = RoadLift - (road.Surface == Surface.Road ? 0f : 0.02f); // where they meet, the tarmac lies on top
             float metres = 0f, half = road.Width * 0.5f;
             for (int i = 0; i < road.Points.Length; i++)
             {
@@ -126,7 +136,7 @@ namespace Drawdown
                     float off = (k / (Across - 1f) * 2f - 1f) * half;
                     Vector3 p = here + side * off;
                     // Higher in the middle, so that the rain runs off.
-                    p.y = Land.Drawn(p.x, p.z) + RoadLift + 0.05f * (1f - off * off / (half * half));
+                    p.y = Land.Drawn(p.x, p.z) + lift + 0.05f * (1f - off * off / (half * half));
                     points.Add(p);
                     normals.Add(Vector3.up);
                     along.Add(new Vector2(off, off / half));

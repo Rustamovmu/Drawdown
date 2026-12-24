@@ -54,7 +54,10 @@ namespace Drawdown.EditorTools
             BuildGround(Group("Ground"));
             BuildBuildings(Today("Buildings"));
             BuildStreetlamps(Today("Streetlamps"));
-            CountrySetup.Add(Today("Out of town"));
+            var country = Today("Out of town");
+            CountrySetup.Add(country);
+            PlacesSetup.Add(Today("Places"));
+            PlacesSetup.AlsoSleeps(country);
             BuildShore(Group("Shore"));
             var forest = ForestArt.Add(Group("Forest"));
             BuildOldPell(Today("Old Pell"));
@@ -76,6 +79,7 @@ namespace Drawdown.EditorTools
             var left = Today("Things people left");
             WeaponSetup.Leave(left);
             WeaponSetup.LeaveBandages(left, wren.GetComponent<Wounds>());
+            PlacesSetup.Leave(wren.GetComponent<Wounds>());
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
             MonsterSetup.Add(Today("What lives here"), wren);
             FearSetup.Streets(Today("The streets"), wren);
@@ -89,6 +93,7 @@ namespace Drawdown.EditorTools
             EchoSetup.Connect();
             ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
+            PlacesSetup.Finish();
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -214,9 +219,10 @@ namespace Drawdown.EditorTools
             Wall(parent, new Vector3(0f, 0f, Land.North - margin), new Vector3(wide, 160f, 1f));
             Wall(parent, new Vector3(Land.West + margin, 0f, middle), new Vector3(1f, 160f, deep));
             Wall(parent, new Vector3(Land.East - margin, 0f, middle), new Vector3(1f, 160f, deep));
-            // Nobody falls into the gorge behind the dam.
-            Wall(parent, new Vector3((Land.DamX + 5f + Land.East) * 0.5f, 0f, Land.DamSouth - 6f), new Vector3(Land.East - Land.DamX - 5f, 60f, 1f));
-            Wall(parent, new Vector3((Land.DamX + 5f + Land.East) * 0.5f, 0f, Land.DamNorth + 6f), new Vector3(Land.East - Land.DamX - 5f, 60f, 1f));
+            // Nobody falls into the gorge behind the dam. It closes towards the edge of the map.
+            const float ends = 532f, begins = Land.DamX + 5f;
+            foreach (float z in new[] { Land.DamSouth - 6f, Land.DamNorth + 6f }) Wall(parent, new Vector3((begins + ends) * 0.5f, 0f, z), new Vector3(ends - begins, 90f, 1f));
+            Wall(parent, new Vector3(ends, 0f, (Land.DamSouth + Land.DamNorth) * 0.5f), new Vector3(1f, 90f, Land.DamNorth - Land.DamSouth + 12f));
             Wall(parent, new Vector3(Land.DamX + 4.2f, 0f, (Land.DamSouth + Land.DamNorth) * 0.5f), new Vector3(0.6f, 60f, Land.DamNorth - Land.DamSouth + 12f));
         }
 

@@ -77,19 +77,9 @@ namespace Drawdown.EditorTools
             var county = Land.Roads.First(r => r.Name == "County road");
             var damRoad = Land.Roads.First(r => r.Name == "Dam road");
 
-            var insulators = new[] { -1.05f, -0.55f, 0.55f, 1.05f };
-            var anchors = new List<Vector3[]>();
-            for (float d = 12f; d < county.Length - 8f; d += 34f)
-            {
-                var (at, along) = On(county, d);
-                Vector3 right = new Vector3(along.z, 0f, -along.x);
-                Vector3 foot = Stand(at + right * (county.Width * 0.5f + 2.9f));
-                if (Mathf.Abs(foot.x) < 9f) foot = Stand(foot + along * 14f);
-                float yaw = Mathf.Atan2(right.x, right.z) * Mathf.Rad2Deg;
-                PellLakeArt.Place("PowerPole", parent, foot, yaw);
-                anchors.Add(insulators.Select(i => foot + Quaternion.Euler(0f, yaw, 0f) * new Vector3(-0.15f, 8.84f, i)).ToArray());
-            }
-            PellLakeArt.StringWires(parent, anchors, "CountyLines");
+            Poles(parent, county, 12f, 0f, 1f, "CountyLines");
+            Poles(parent, Land.Roads.First(r => r.Name == "Ridge road"), 18f, 14f, 1f, "RidgeLines");
+            Poles(parent, Land.Roads.First(r => r.Name == "North shore road"), 40f, 20f, -1f, "ShoreLines");
 
             // The dam road runs along the drop for its last stretch.
             for (float d = damRoad.Length - 78f; d < damRoad.Length - 12f; d += 4f)
@@ -99,10 +89,20 @@ namespace Drawdown.EditorTools
                 PellLakeArt.Place("GuardRail", parent, Stand(at + left * (damRoad.Width * 0.5f + 0.8f)), Mathf.Atan2(-left.x, -left.z) * Mathf.Rad2Deg);
             }
 
-            Sign(parent, "WelcomeSign", county, 118f, 5.2f, 1f);
-            Sign(parent, "WelcomeSign", county, county.Length - 60f, 5.2f, -1f);
-            Sign(parent, "SignBend", county, 72f, 1.7f, 1f);
-            Sign(parent, "SignBend", county, county.Length - 118f, 1.7f, -1f);
+            float At(Land.Road road, float x, float z) => Nearest(road, new Vector2(x, z));
+            Sign(parent, "WelcomeSign", county, At(county, -430f, -70f), 5.2f, 1f);
+            Sign(parent, "WelcomeSign", county, At(county, 536f, -80f), 5.2f, -1f);
+            Sign(parent, "SignBend", county, At(county, -230f, -50f), 1.7f, 1f);
+            Sign(parent, "SignBend", county, At(county, 186f, -50f), 1.7f, -1f);
+            Sign(parent, "SignTown", county, At(county, -46f, -36f), 2.2f, 1f);
+            Sign(parent, "SignFair", county, At(county, 262f, -60f), 2.2f, 1f);
+            var shore = Land.Roads.First(r => r.Name == "North shore road");
+            var ridge = Land.Roads.First(r => r.Name == "Ridge road");
+            Sign(parent, "SignCamp", shore, At(shore, 28f, 344f), 2.2f, 1f);
+            Sign(parent, "SignHospital", ridge, At(ridge, -58f, -276f), 1.8f, 1f);
+            Sign(parent, "SignHospital", ridge, At(ridge, 58f, -276f), 1.8f, -1f);
+            Sign(parent, "SignStop", ridge, At(ridge, -420f, -45f), 1.7f, -1f);
+            Sign(parent, "SignStop", ridge, ridge.Length - 6f, 1.7f, 1f);
             Sign(parent, "SignDamRoad", county, Nearest(county, new Vector2(131f, -56f)), 1.9f, 1f);
             Sign(parent, "SignStop", damRoad, 7f, 1.7f, -1f);
             PellLakeArt.Place("SignStop", parent, new Vector3(-6.3f, GreyboxStreetBuilder.GroundY(-27.5f), -27.5f), 0f);
@@ -119,6 +119,33 @@ namespace Drawdown.EditorTools
             }
         }
 
+        /// <summary>Along one side of a road (1 is on the right), with the wires between them. Birds like them.</summary>
+        static void Poles(Transform parent, Land.Road road, float from, float leaves, float side, string name)
+        {
+            var insulators = new[] { -1.05f, -0.55f, 0.55f, 1.05f };
+            var anchors = new List<Vector3[]>();
+            for (float d = from; d < road.Length - 8f - leaves; d += 34f)
+            {
+                var (at, along) = On(road, d);
+                Vector3 beside = new Vector3(along.z, 0f, -along.x) * side;
+                Vector3 foot = Stand(at + beside * (road.Width * 0.5f + 2.9f));
+                for (int tries = 0; tries < 4 && InTheWay(foot, road); tries++) foot = Stand(foot + along * 7f);
+                float yaw = Mathf.Atan2(beside.x, beside.z) * Mathf.Rad2Deg;
+                PellLakeArt.Place("PowerPole", parent, foot, yaw);
+                anchors.Add(insulators.Select(i => foot + Quaternion.Euler(0f, yaw, 0f) * new Vector3(-0.15f, 8.84f, i)).ToArray());
+            }
+            PellLakeArt.StringWires(parent, anchors, name);
+        }
+
+        /// <summary>On another road, or in a yard.</summary>
+        static bool InTheWay(Vector3 foot, Land.Road mine)
+        {
+            var at = new Vector2(foot.x, foot.z);
+            foreach (var road in Land.Roads)
+                if (road != mine && road.Points.Any(p => Vector2.Distance(new Vector2(p.x, p.z), at) < road.Width * 0.5f + 2f)) return true;
+            return Mathf.Abs(at.x) < 9f && at.y > -34f || Land.Plots.Any(p => p.Outside(at.x, at.y) < 0.6f);
+        }
+
         /// <summary>A sign for whoever drives along the road (way 1) or back along it (way -1), on their right.</summary>
         static void Sign(Transform parent, string model, Land.Road road, float distance, float beside, float way)
         {
@@ -130,7 +157,7 @@ namespace Drawdown.EditorTools
 
         static Vector3 Stand(Vector3 at) => new Vector3(at.x, Land.Drawn(at.x, at.z), at.z);
 
-        static (Vector3 at, Vector3 along) On(Land.Road road, float distance)
+        internal static (Vector3 at, Vector3 along) On(Land.Road road, float distance)
         {
             for (int i = 1; i < road.Points.Length; i++)
             {
@@ -147,7 +174,7 @@ namespace Drawdown.EditorTools
             return (road.Points[0], Vector3.forward);
         }
 
-        static float Nearest(Land.Road road, Vector2 to)
+        internal static float Nearest(Land.Road road, Vector2 to)
         {
             float best = float.MaxValue, at = 0f, gone = 0f;
             for (int i = 0; i < road.Points.Length; i++)

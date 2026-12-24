@@ -1,0 +1,73 @@
+{
+"keeper": [
+{
+"x": 4.0,
+"y": -22.0,
+"z": 0.0
+}
+],
+"lamps": [
+{
+"bad": false,
+"kind": "lamp",
+"range": 3.0,
+"strength": 1.2,
+"x": -2.57,
+"y": -14.505,
+"z": 0.35
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 3.0,
+"strength": 1.2,
+"x": 15.792,
+"y": 2.296,
+"z": 0.35
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 3.0,
+"strength": 1.2,
+"x": -8.839,
+"y": 6.489,
+"z": 0.35
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 3.0,
+"strength": 1.2,
+"x": -2.604,
+"y": 14.888,
+"z": 0.35
+}
+],
+"things": [
+{
+"name": "IronGate",
+"size": 1.0,
+"turn": 0.0,
+"x": 0.0,
+"y": -20.0,
+"z": 0.02
+},
+{
+"name": "GothicStatue",
+"size": 1.0,
+"turn": 20.0,
+"x": -9.4,
+"y": 2.0,
+"z": 0.0
+},
+{
+"name": "GothicStatue",
+"size": 1.0,
+"turn": -40.0,
+"x": 14.2,
+"y": -8.6,
+"z": 0.0
+}
+]
+}

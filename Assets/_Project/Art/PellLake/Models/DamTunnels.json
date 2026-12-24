@@ -1,0 +1,245 @@
+{
+"doors": [
+{
+"ajar": true,
+"ax": -1.0,
+"ay": 0.0,
+"h": 2.2,
+"kind": "DoorSteel",
+"locked": false,
+"nx": 0.0,
+"ny": 1.0,
+"w": 1.42,
+"x": -30.79,
+"y": 2.07,
+"z": 0.0
+},
+{
+"ajar": false,
+"ax": -1.0,
+"ay": 0.0,
+"h": 2.2,
+"kind": "DoorSteel",
+"locked": false,
+"nx": 0.0,
+"ny": 1.0,
+"w": 1.42,
+"x": 32.21,
+"y": 2.07,
+"z": 0.0
+}
+],
+"lamps": [
+{
+"bad": true,
+"kind": "lamp",
+"range": 6,
+"strength": 2.5,
+"x": -31.5,
+"y": 3.0,
+"z": 2.7
+},
+{
+"bad": true,
+"kind": "lamp",
+"range": 6,
+"strength": 2.5,
+"x": 31.5,
+"y": 3.0,
+"z": 2.7
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 4,
+"strength": 2.0,
+"x": 7.8,
+"y": -1.96,
+"z": 1.5
+},
+{
+"bad": true,
+"kind": "lamp",
+"range": 5.5,
+"strength": 2.6,
+"x": -26.5,
+"y": -1.15,
+"z": 1.95
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 5.5,
+"strength": 2.6,
+"x": -12.0,
+"y": -1.15,
+"z": 1.95
+},
+{
+"bad": true,
+"kind": "lamp",
+"range": 5.5,
+"strength": 2.6,
+"x": 14.0,
+"y": -1.15,
+"z": 1.95
+},
+{
+"bad": true,
+"kind": "lamp",
+"range": 5.5,
+"strength": 2.6,
+"x": 27.5,
+"y": -1.15,
+"z": 1.95
+},
+{
+"bad": true,
+"kind": "lamp",
+"range": 8,
+"strength": 4,
+"x": 0.0,
+"y": -1.8,
+"z": 3.4
+},
+{
+"bad": false,
+"kind": "old",
+"range": 5.5,
+"strength": 3.0,
+"x": 0.0,
+"y": -4.4,
+"z": 0.4
+},
+{
+"bad": true,
+"kind": "lamp",
+"range": 3.5,
+"strength": 1.6,
+"x": 23.6,
+"y": -4.2,
+"z": 0.7
+}
+],
+"loot": [
+{
+"name": "Shells",
+"turn": 0.0,
+"x": 24.9,
+"y": -3.6,
+"z": 0.03
+},
+{
+"name": "Bandage",
+"turn": 0.0,
+"x": -22.4,
+"y": -4.65,
+"z": 0.72
+},
+{
+"name": "Cartridges",
+"turn": 0.0,
+"x": -21.0,
+"y": -4.65,
+"z": 0.72
+}
+],
+"things": [
+{
+"name": "SteelShelves",
+"size": 1.0,
+"turn": 0.0,
+"x": -22.6,
+"y": -4.7,
+"z": 0.0
+},
+{
+"name": "SteelShelves",
+"size": 1.0,
+"turn": 0.0,
+"x": -21.3,
+"y": -4.7,
+"z": 0.0
+},
+{
+"name": "Drum",
+"size": 1.0,
+"turn": 0.0,
+"x": -19.2,
+"y": -4.5,
+"z": 0.0
+},
+{
+"name": "ToolChest",
+"size": 1.0,
+"turn": 80.0,
+"x": -23.0,
+"y": -3.7,
+"z": 0.0
+},
+{
+"name": "Sconce",
+"size": 0.8,
+"turn": 0.0,
+"x": -35.0,
+"y": -0.7,
+"z": 1.75
+},
+{
+"name": "Sconce",
+"size": 0.8,
+"turn": 0.0,
+"x": -26.5,
+"y": -0.7,
+"z": 1.75
+},
+{
+"name": "Sconce",
+"size": 0.8,
+"turn": 0.0,
+"x": -16.0,
+"y": -0.7,
+"z": 1.75
+},
+{
+"name": "Sconce",
+"size": 0.8,
+"turn": 0.0,
+"x": -12.0,
+"y": -0.7,
+"z": 1.75
+},
+{
+"name": "Sconce",
+"size": 0.8,
+"turn": 0.0,
+"x": 14.0,
+"y": -0.7,
+"z": 1.75
+},
+{
+"name": "Sconce",
+"size": 0.8,
+"turn": 0.0,
+"x": 19.0,
+"y": -0.7,
+"z": 1.75
+},
+{
+"name": "Sconce",
+"size": 0.8,
+"turn": 0.0,
+"x": 27.5,
+"y": -0.7,
+"z": 1.75
+},
+{
+"name": "Sconce",
+"size": 0.8,
+"turn": 0.0,
+"x": 35.5,
+"y": -0.7,
+"z": 1.75
+}
+]
+}

@@ -139,7 +139,7 @@ namespace Drawdown
             {
                 down -= dt;
                 Speed = Mathf.MoveTowards(Speed, 0f, FallsBack * 2f * dt);
-                if (Speed > 0f) transform.position = Footpath.OnGround(transform.position + pushed * (Speed * dt), ground, knowsTheStreets);
+                if (Speed > 0f) transform.position = Footpath.OnGround(Door.Holds(transform.position, transform.position + pushed * (Speed * dt), 0f), ground, knowsTheStreets);
                 if (!Down) Speed = 0f;
                 return;
             }
@@ -208,7 +208,7 @@ namespace Drawdown
                 Vector3 apart = Footpath.Flat(to - other.transform.position);
                 if (apart.sqrMagnitude < Elbows * Elbows && apart.sqrMagnitude > 0.0001f) to += apart.normalized * ((Elbows - apart.magnitude) * Mathf.Min(1f, 6f * dt));
             }
-            transform.position = Footpath.OnGround(to, ground, knowsTheStreets);
+            transform.position = Footpath.OnGround(Door.Holds(transform.position, to, dt), ground, knowsTheStreets);
             Haste = Mathf.InverseLerp(WalksAt, HurriesAt, Speed);
             Stride = Mathf.Repeat(Stride + goes / Mathf.Lerp(WalkStride, HurryStride, Haste), 1f);
         }
@@ -223,7 +223,7 @@ namespace Drawdown
         {
             if (prey == null || sated > 0f) return false;
             Vector3 there = prey.position - transform.position;
-            return Mathf.Abs(there.y) < SameFloor && Footpath.Flat(there).magnitude < ArmsLength;
+            return Mathf.Abs(there.y) < SameFloor && Footpath.Flat(there).magnitude < ArmsLength && !Door.Between(transform.position, prey.position);
         }
 
         void Hear(WorldSound sound)

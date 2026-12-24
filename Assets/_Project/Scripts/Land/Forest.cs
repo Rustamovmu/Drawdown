@@ -124,7 +124,8 @@ namespace Drawdown
             float room = Mathf.Min(Land.RoadEdge(x, z) - 4.5f, -Land.Inshore(x, z) - 7f);
             if (x > Land.DamX - 6f && z > Land.DamSouth - 12f && z < Land.DamNorth + 12f) room = Mathf.Min(room, x - Land.DamX - 24f);
             if (z > -34f && z < 104f) room = Mathf.Min(room, Mathf.Abs(x) - 25f);
-            foreach (var plot in Land.Plots) room = Mathf.Min(room, plot.Outside(x, z) - 4f);
+            foreach (var plot in Land.PlotsNear(x, z)) room = Mathf.Min(room, plot.Outside(x, z) - 4f);
+            room = Mathf.Min(room, Land.FromCorn(x, z) - 3f);
             room = Mathf.Min(room, Haunts.Outside(x, z));
             if (room <= 0f) return 0f;
             float clearing = Land.Smooth(0.30f, 0.44f, Mathf.PerlinNoise(x / 47f + 13.1f, z / 47f + 57.7f));
@@ -207,9 +208,11 @@ namespace Drawdown
         {
             if (Land.RoadEdge(x, z) < 0.7f || Land.Inshore(x, z) > -1.5f && x < Land.DamX + 4f) return true;
             if (Mathf.Abs(x) < 23f && z > -31f && z < 104f) return true;
+            if (Mathf.Abs(x) < 10f && z > -205f && z < -40f) return true; // the pavements of Main Street
             if (x > Land.DamX - 8f && x < Land.DamX + 18f && z > Land.DamSouth - 10f && z < Land.DamNorth + 10f) return true;
-            foreach (var plot in Land.Plots)
+            foreach (var plot in Land.PlotsNear(x, z))
                 if (plot.Outside(x, z) < 0.4f) return true;
+            if (Land.FromCorn(x, z) < 0.5f) return true;
             return false;
         }
 

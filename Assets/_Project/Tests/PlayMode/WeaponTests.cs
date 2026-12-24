@@ -115,6 +115,24 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void AShotGoesThroughGlassAndBreaksIt()
+        {
+            var target = At(new Vector3(0f, 1.3f, 30f));
+            var glass = Box(new Vector3(0f, 1.3f, 8f), new Vector3(2f, 2f, 0.02f));
+            var window = Spawn("Window");
+            window.transform.position = glass.transform.position;
+            glass.transform.SetParent(window.transform, true);
+            var pane = window.AddComponent<Pane>();
+            pane.Configure(glass, 2f, 2f, false);
+            Give(Weapon.Kind.Rifle, 5);
+            Aim(Vector3.forward);
+            Assert.IsTrue(wren.Trigger());
+            Assert.IsTrue(pane.Broken);
+            Assert.AreEqual(1, target.Blows.Count, "the glass stopped it");
+            foreach (var pieces in Object.FindObjectsByType<Splinters>(FindObjectsSortMode.None)) Object.DestroyImmediate(pieces.gameObject);
+        }
+
+        [Test]
         public void DoesNotShootThroughWalls()
         {
             var target = At(new Vector3(0f, 1.3f, 30f));

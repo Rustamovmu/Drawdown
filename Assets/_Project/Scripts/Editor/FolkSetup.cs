@@ -41,6 +41,18 @@ namespace Drawdown.EditorTools
                 "WHEN THE MUSIC STOPS I CAN HEAR A BELL. YOU TOO?", "TRY THE PIE. I DARE YOU.");
             emmett.Live("EMMETT", emmett.Round, emmett.Refuge, emmett.Lines, true, 0.47f);
 
+// On Main Street.
+            Person(parent, "Hollis", "HOLLIS", false, new[] { Shop("Hardware", 3.5f, -6.1f, 180f, Doing.Wait, 26f), Shop("Hardware", 4.6f, -6.1f, 150f, Doing.LookAround, 12f) }, Shop("Hardware", 4.9f, -6.1f, 180f).at,
+                "THREE PADLOCKS SOLD SINCE NOON. I HAD FOUR.", "YOUR FOLKS ASKED ME FOR ROPE. ALL OF IT.");
+            Person(parent, "Joe", "JOE", false, new[] { Shop("Records", 3.0f, -2.2f, 90f, Doing.Wait, 22f), Shop("Records", 2.6f, -4.6f, 0f, Doing.LookAround, 14f) }, Shop("Records", 2.6f, 3.6f, 0f).at,
+                "HAIR KEEPS COMING OUT WET. EVEN MINE.", "SIT DOWN, WREN. NO? NOBODY SITS TODAY.");
+            Person(parent, "Vera", "VERA", true, new[] { Street(-7.4f, -106f, 90f, Doing.Wait, 30f), Street(-7.6f, -101.2f, 60f, Doing.TouchFace, 9f) }, Street(-7.6f, -98.6f, 90f).at,
+                "SAME PICTURE FIVE WEEKS. THE ENDING CHANGED.", "SOMEBODY SITS IN ROW THREE. HE NEVER PAYS.");
+            Person(parent, "Rick", "RICK", false, new[] { Street(-7.7f, -127.5f, 80f, Doing.Wait, 20f), Street(-7.5f, -129.6f, 110f, Doing.Breathe, 12f) }, Street(-7.8f, -130.4f, 90f).at,
+                "MACHINE SIX PLAYS BY ITSELF. IT IS WINNING.", "HIGH SCORES ALL SAY 1954. FUNNY, KIDS.");
+            Person(parent, "Connie", "NURSE CONNIE", true, new[] { Room("Hospital", 0.6f, -1.05f, 0.31f, 0f, Doing.Wait, 26f), Room("Hospital", -1.6f, -1.05f, 0.31f, 10f, Doing.LookAround, 12f) }, Room("Hospital", 1.8f, -1.05f, 0.31f, 0f).at,
+                "THEY COME IN DROWNED. THE LAKE IS A MILE OFF.", "WARD TWO HUMS AT NIGHT. DON'T HUM BACK.");
+
             parent.GetComponent<BelongsTo>().minds = parent.GetComponentsInChildren<Townsperson>().Cast<Behaviour>().ToArray();
         }
 
@@ -76,6 +88,9 @@ namespace Drawdown.EditorTools
         // ---- places ----
 
         static Stop Street(float x, float z, float yaw, Doing doing = Doing.Idle, float seconds = 10f) => Here(new Vector2(x, z), yaw, doing, seconds);
+
+        /// <summary>In a shop in Main Street, measured on the Blender model.</summary>
+        static Stop Shop(string plotName, float x, float y, float yaw, Doing doing = Doing.Idle, float seconds = 10f) => Room(plotName, x, y, 0.14f, yaw, doing, seconds);
 
         /// <summary>In front of a building: x to the right of whoever comes out of the door, z metres in front of the middle of the plot.</summary>
         static Stop Yard(string plotName, float x, float z, float yaw, Doing doing = Doing.Idle, float seconds = 10f)

@@ -1,0 +1,13 @@
+{
+"lamps": [
+{
+"bad": false,
+"kind": "tube",
+"range": 4.5,
+"strength": 3,
+"x": 0.0,
+"y": -0.2,
+"z": 1.95
+}
+]
+}

@@ -59,7 +59,7 @@ namespace Drawdown.EditorTools
         public static void Streets(Transform parent, GameObject wren)
         {
             wren.SetActive(false); // she is not a wall
-            var map = LamplighterSetup.DrawMap(parent, new Bounds(new Vector3(0f, 0f, 38f), new Vector3(124f, 40f, 172f)), "Assets/_Project/Scenes/Streets_NavMesh.asset", Footpath.Streets, 1 << Townsperson.Layer);
+            var map = LamplighterSetup.DrawMap(parent, new Bounds(new Vector3(4f, 0f, -110f), new Vector3(196f, 44f, 470f)), "Assets/_Project/Scenes/Streets_NavMesh.asset", Footpath.Streets, 1 << Townsperson.Layer, true);
             map.name = "Where one can walk in town";
             wren.SetActive(true);
             parent.GetComponent<BelongsTo>().minds = new Behaviour[] { map };

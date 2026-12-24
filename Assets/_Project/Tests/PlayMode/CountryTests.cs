@@ -42,11 +42,39 @@ namespace Drawdown.Tests
         {
             Physics.SyncTransforms();
             foreach (var road in Land.Roads)
-                foreach (var point in road.Points.Where(p => Mathf.Abs(p.x) < 294f))
+                foreach (var point in road.Points.Where(p => p.x > Land.West + 6f && p.x < Land.East - 6f && p.z > Land.South + 6f && p.z < Land.North - 6f))
                 {
                     Assert.IsTrue(Physics.Raycast(point + Vector3.up * 3f, Vector3.down, out var hit, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), $"{road.Name} has a hole at {point}");
                     Assert.AreEqual(point.y, hit.point.y, 0.3f, $"{road.Name} at {point} is covered by {hit.collider.name}");
                 }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ACarGetsAlongEveryRoad()
+        {
+            Physics.SyncTransforms();
+            var half = new Vector3(0.95f, 0.45f, 1.5f); // as wide as a car, and above what its wheels roll over
+            var stuck = new System.Collections.Generic.List<string>();
+            foreach (var road in Land.Roads)
+                for (int i = 1; i < road.Points.Length - 1; i++)
+                {
+                    Vector3 point = road.Points[i], along = (road.Points[i + 1] - road.Points[i - 1]).normalized;
+                    if (Mathf.Abs(point.x) > 560f) continue; // the road ends at a barrier out there
+                    var turn = Quaternion.LookRotation(along);
+                    float room = road.Width * 0.5f - half.x;
+                    string what = null;
+                    bool free = false;
+                    foreach (float aside in new[] { 0f, -0.5f, 0.5f, -1f, 1f })
+                    {
+                        var there = Physics.OverlapBox(point + turn * new Vector3(aside * room, 0.95f, 0f), half, turn, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                            .FirstOrDefault(c => c.GetComponentInParent<Vehicle>() == null && !c.transform.IsChildOf(motor.transform));
+                        if (there == null) free = true;
+                        else what = there.name;
+                    }
+                    if (!free) stuck.Add($"{road.Name} at {point} {what}");
+                }
+            CollectionAssert.IsEmpty(stuck, string.Join("\n", stuck));
             yield return null;
         }
 
@@ -85,7 +113,7 @@ namespace Drawdown.Tests
         public IEnumerator TheForestIsBigAndKeepsOutOfTheWay()
         {
             var trees = forest.AllTrees.ToArray();
-            Assert.Greater(trees.Length, 3500, "that is not a forest");
+            Assert.Greater(trees.Length, 14000, "that is not a forest");
             foreach (var tree in trees)
             {
                 float x = tree.At.x, z = tree.At.z;
@@ -142,7 +170,7 @@ namespace Drawdown.Tests
         [UnityTest]
         public IEnumerator SheCannotLeaveTheMap()
         {
-            foreach (var (from, yaw) in new[] { (new Vector2(-285f, -30f), -90f), (new Vector2(285f, -46f), 90f), (new Vector2(0f, -255f), 180f), (new Vector2(170f, 110f), 0f) })
+            foreach (var (from, yaw) in new[] { (new Vector2(-585f, -96f), -90f), (new Vector2(585f, -92f), 90f), (new Vector2(0f, -555f), 180f), (new Vector2(30f, 615f), 0f), (new Vector2(170f, 110f), 0f) })
             {
                 Put(new Vector3(from.x, Land.Drawn(from.x, from.y) + 0.3f, from.y));
                 for (int i = 0; i < 12 * 60; i++) motor.Tick(Vector2.up, true, false, yaw, Step);

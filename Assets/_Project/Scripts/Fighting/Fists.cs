@@ -148,7 +148,9 @@ namespace Drawdown
             bool something = Reach(now, ahead, out Collider hit, out bool friend, out Vector3 at);
             if (friend || !something) return;
             var alive = hit.GetComponentInParent<ITakesAHit>();
-            alive?.Struck(new Blow(at, ahead, can.Power, Means.Fist, can.Push));
+            var blow = new Blow(at, ahead, can.Power, Means.Fist, can.Push);
+            if (alive != null) alive.Struck(blow);
+            else hit.GetComponentInParent<IBreaks>()?.Struck(blow);
             Rigidbody body = hit.attachedRigidbody;
             if (body != null && !body.isKinematic && !hit.isTrigger) body.AddForceAtPosition((ahead + Vector3.up * 0.25f) * (Shoves * can.Power), at, ForceMode.Impulse);
             Landed?.Invoke(now, at, alive != null);

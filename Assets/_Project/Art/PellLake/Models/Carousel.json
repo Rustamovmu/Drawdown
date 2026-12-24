@@ -1,0 +1,129 @@
+{
+"lamps": [
+{
+"bad": false,
+"kind": "lamp",
+"range": 6.5,
+"strength": 4,
+"x": 3.4,
+"y": 0.0,
+"z": 3.1
+},
+{
+"bad": true,
+"kind": "lamp",
+"range": 6.5,
+"strength": 4,
+"x": -1.7,
+"y": 2.944,
+"z": 3.1
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 6.5,
+"strength": 4,
+"x": -1.7,
+"y": -2.944,
+"z": 3.1
+}
+],
+"things": [
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": 90.0,
+"x": 4.1,
+"y": 0.0,
+"z": 0.76
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": 120.0,
+"x": 2.208,
+"y": 1.275,
+"z": 0.881
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": 150.0,
+"x": 2.05,
+"y": 3.551,
+"z": 0.638
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": 180.0,
+"x": 0.0,
+"y": 2.55,
+"z": 0.762
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": -150.0,
+"x": -2.05,
+"y": 3.551,
+"z": 0.88
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": -120.0,
+"x": -2.208,
+"y": 1.275,
+"z": 0.637
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": -90.0,
+"x": -4.1,
+"y": 0.0,
+"z": 0.765
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": -60.0,
+"x": -2.208,
+"y": -1.275,
+"z": 0.878
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": -30.0,
+"x": -2.05,
+"y": -3.551,
+"z": 0.636
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": -0.0,
+"x": -0.0,
+"y": -2.55,
+"z": 0.767
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": 30.0,
+"x": 2.05,
+"y": -3.551,
+"z": 0.877
+},
+{
+"name": "CarouselHorse",
+"size": 1.0,
+"turn": 60.0,
+"x": 2.208,
+"y": -1.275,
+"z": 0.635
+}
+]
+}

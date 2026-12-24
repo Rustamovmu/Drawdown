@@ -21,6 +21,13 @@ namespace Drawdown.EditorTools
             Car("Pickup", "Pickup", parent, Yard("Filling station", 4.6f, 10.5f), Land.Plot.Named("Filling station").Yaw + 90f);
             Car("Saloon", "Rosa's car", parent, Yard("Diner", -7.5f, 11f), Land.Plot.Named("Diner").Yaw + 176f);
             Car("Pickup", "Holt's pickup", parent, Yard("Holt cabin", -7f, 8f), Land.Plot.Named("Holt cabin").Yaw - 12f);
+Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
+            Car("Estate", "Bank car", parent, new Vector2(3.8f, -112f), 180f);
+            Car("Pickup", "Hollis's pickup", parent, new Vector2(3.8f, -79f), 181f);
+            Car("Estate", "Hospital car", parent, Yard("Hospital", -17f, 19f), Land.Plot.Named("Hospital").Yaw + 184f);
+            Car("Saloon", "Room five", parent, Yard("Motel", 10f, 6.5f), Land.Plot.Named("Motel").Yaw + 172f);
+            Car("Pickup", "Farm pickup", parent, Yard("Barn", -9f, 14f), Land.Plot.Named("Barn").Yaw + 64f);
+            Bicycle("Arcade bicycle", parent, new Vector2(-8.05f, -121.4f), 4f);
             Bicycle("Wren's bicycle", parent, new Vector2(-6.4f, 45f), 12f);
             Bicycle("School bicycle", parent, Yard("School", -3f, 11f), Land.Plot.Named("School").Yaw + 80f);
 

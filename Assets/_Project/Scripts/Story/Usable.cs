@@ -14,11 +14,17 @@ namespace Drawdown
         /// <summary>What the screen offers her, such as TALK TO ODELL. Nothing while it is not the moment for it.</summary>
         public string Words { get; set; } = "";
         public bool Open => Words != "";
-        public float Reach => reach;
+        public float Reach { get => reach; set => reach = value; }
+        /// <summary>She takes her time over it.</summary>
+        public bool Quietly { get; private set; }
 
         public event Action Used;
 
-        public void Use() => Used?.Invoke();
+        public void Use(bool quietly = false)
+        {
+            Quietly = quietly;
+            Used?.Invoke();
+        }
 
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);

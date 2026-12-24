@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Unity.AI.Navigation;
 using Unity.Animations.SpringBones;
@@ -100,7 +101,23 @@ namespace Drawdown.EditorTools
 
         // ---- where it can walk ----
 
-        internal static NavMeshSurface DrawMap(Transform parent, Bounds within, string path, int number = 0, int without = 0)
+        /// <summary>For somebody thin enough for a doorway. Shut doors and whole windows are left out: a door is a matter of time, not a wall.</summary>
+        static NavMeshData ThroughDoors(NavMeshSurface surface, Bounds within, int number, int without)
+        {
+            var away = Object.FindObjectsByType<Door>(FindObjectsInactive.Include, FindObjectsSortMode.None).Select(d => d.transform)
+                .Concat(Object.FindObjectsByType<Pane>(FindObjectsInactive.Include, FindObjectsSortMode.None).Select(p => p.transform));
+            var marked = away.Select(t => new NavMeshBuildMarkup { root = t, ignoreFromBuild = true }).ToList();
+            var walls = new List<NavMeshBuildSource>();
+            NavMeshBuilder.CollectSources(within, ~without, NavMeshCollectGeometry.PhysicsColliders, number, marked, walls);
+            var body = NavMesh.GetSettingsByID(0);
+            body.agentRadius = 0.3f;
+            body.agentClimb = 0.4f;
+            body.overrideVoxelSize = true;
+            body.voxelSize = 0.12f;
+            return NavMeshBuilder.BuildNavMeshData(body, walls, within, Vector3.zero, Quaternion.identity);
+        }
+
+        internal static NavMeshSurface DrawMap(Transform parent, Bounds within, string path, int number = 0, int without = 0, bool throughDoors = false)
         {
             var surface = new GameObject("Where it can walk").AddComponent<NavMeshSurface>();
             surface.transform.SetParent(parent, false);
@@ -111,7 +128,8 @@ namespace Drawdown.EditorTools
             surface.defaultArea = number;
             surface.layerMask = ~without;
             Physics.SyncTransforms();
-            surface.BuildNavMesh();
+            if (throughDoors) surface.navMeshData = ThroughDoors(surface, within, number, without);
+            else surface.BuildNavMesh();
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(surface.navMeshData, path);
             return surface;

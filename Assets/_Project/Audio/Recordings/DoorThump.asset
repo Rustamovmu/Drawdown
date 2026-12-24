@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: DoorThump
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: SOMETHING AT THE DOOR
+  clips:
+  - {fileID: 8300000, guid: 229d66d29e81f4e4fba75cabf0fb0f95, type: 3}
+  - {fileID: 8300000, guid: 942a83f91b439424082b07371dd8d152, type: 3}
+  - {fileID: 8300000, guid: 182910af6ddb34b1cb0fb4e9634912d6, type: 3}
+  carry: 22
+  town: 0

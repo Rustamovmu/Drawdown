@@ -1,0 +1,13 @@
+{
+"lamps": [
+{
+"bad": true,
+"kind": "lamp",
+"range": 8,
+"strength": 6,
+"x": 0.0,
+"y": 0.0,
+"z": 2.9
+}
+]
+}

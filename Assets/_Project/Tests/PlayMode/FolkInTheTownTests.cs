@@ -38,9 +38,9 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
-        public IEnumerator TwelvePeopleLiveHereAndStandOnTheGround()
+        public IEnumerator SeventeenPeopleLiveHereAndStandOnTheGround()
         {
-            CollectionAssert.AreEquivalent(new[] { "Ada", "Bram", "Dell", "Emmett", "Hale", "Holt", "June", "Lyle", "Odell", "Pete", "Rosa", "Sheriff" }, everyone.Select(e => e.name));
+            CollectionAssert.AreEquivalent(new[] { "Ada", "Bram", "Connie", "Dell", "Emmett", "Hale", "Hollis", "Holt", "Joe", "June", "Lyle", "Odell", "Pete", "Rick", "Rosa", "Sheriff", "Vera" }, everyone.Select(e => e.name));
             yield return Wait(1.5f);
             foreach (var one in everyone)
             {
