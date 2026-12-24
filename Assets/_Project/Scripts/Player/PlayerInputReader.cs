@@ -14,7 +14,11 @@ namespace Drawdown
         [SerializeField] float stickDegreesPerSecond = 160f;
         [SerializeField, Tooltip("Share of the usual speed while she aims.")] float whileAiming = 0.55f;
 
+        /// <summary>What the player prefers: 1 is what it was made for.</summary>
+        public static float LookSpeed { get; set; } = 1f;
+
         PlayerMotor motor;
+        Handy handy;
         RecorderCarrier carrier;
         Rider rider;
         Armed armed;
@@ -23,6 +27,14 @@ namespace Drawdown
         InputAction move, look, run, crouch, interact, brake;
         InputAction record, play, putDown, throwIt, nextTape, previousTape, attack, aim, draw;
         bool crouching;
+
+        /// <summary>Puts the camera behind her when she is set down somewhere.</summary>
+        public void LookAlong(float yaw)
+        {
+            InputAxis axis = orbit.HorizontalAxis;
+            axis.Value = Mathf.DeltaAngle(0f, yaw);
+            orbit.HorizontalAxis = axis;
+        }
 
         public void Configure(InputActionAsset inputActions, CinemachineOrbitalFollow orbitCamera)
         {
@@ -33,6 +45,7 @@ namespace Drawdown
         void Awake()
         {
             motor = GetComponent<PlayerMotor>();
+            handy = GetComponent<Handy>();
             carrier = GetComponent<RecorderCarrier>();
             rider = GetComponent<Rider>();
             armed = GetComponent<Armed>();
@@ -69,8 +82,8 @@ namespace Drawdown
         void Update()
         {
             Turn();
-            // What lies at her feet comes before the car next to it.
-            if (interact.WasPressedThisFrame() && !(armed != null && armed.Take()) && rider != null) rider.GetInOrOut();
+            // The story comes first, and what lies at her feet before the car next to it.
+            if (interact.WasPressedThisFrame() && !(handy != null && handy.Use()) && !(armed != null && armed.Take()) && rider != null) rider.GetInOrOut();
             Vehicle vehicle = rider != null ? rider.Riding : null;
             if (vehicle != null)
             {
@@ -123,6 +136,7 @@ namespace Drawdown
             Vector2 delta = look.ReadValue<Vector2>();
             bool fromPointer = look.activeControl != null && look.activeControl.device is Pointer;
             delta *= fromPointer ? mouseDegreesPerPixel : stickDegreesPerSecond * Time.deltaTime;
+            delta *= LookSpeed;
             if (armed != null && armed.Aiming) delta *= whileAiming;
 
             InputAxis yaw = orbit.HorizontalAxis;

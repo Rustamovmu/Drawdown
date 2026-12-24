@@ -1,0 +1,573 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Yarn.Unity;
+using Aim = Drawdown.Story.Aim;
+using Fact = Drawdown.Story.Fact;
+using Object = UnityEngine.Object;
+
+namespace Drawdown
+{
+    /// <summary>
+    /// The first chapter, from the title to the last lamp. It watches what Wren does, remembers what matters,
+    /// and lets people call her, talk to her and wait for her. Without it the town is still there, only without a story.
+    /// </summary>
+    [DefaultExecutionOrder(20)] // after her weapon has decided which way she faces
+    public class Chapter : MonoBehaviour
+    {
+        public enum Part { Title, Playing, Ending, Card }
+
+        const float FadesIn = 1.2f, FirstCall = 3.5f, BetweenCalls = 1.6f;
+        const float TapeRuns = 6.4f;
+
+        /// <summary>Off for looking at the town alone.</summary>
+        public static bool Wanted { get; set; } = true;
+
+        [Header("Who and where")]
+        [SerializeField] PlayerMotor wren;
+        [SerializeField] TapeRecorder recorder;
+        [SerializeField] Crossing crossing;
+        [SerializeField] WakeOnTheShore wake;
+        [SerializeField] Score score;
+        [SerializeField] Townsperson odell, ada;
+        [SerializeField] Usable odellTalks, adaTalks, notice;
+        [SerializeField] Broadcast station, cottage;
+        [SerializeField] Toll chapel;
+        [SerializeField] SoundCue bell, tune, paper;
+        [Tooltip("Every sound a saved tape may have on it.")]
+        [SerializeField] SoundCue[] sounds = new SoundCue[0];
+        [Tooltip("Where the first steps out on the mud are.")]
+        [SerializeField] Transform mud;
+        [Tooltip("Where she stands again after a break: at the start, at the radio station, and where the road is thin.")]
+        [SerializeField] Transform[] returns = new Transform[3];
+
+        [Header("Talking")]
+        [SerializeField] DialogueRunner overTheAir;
+        [SerializeField] DialogueRunner facing;
+        [SerializeField] Talk air, face;
+        [SerializeField] FaceToFace shoulders;
+
+        [Header("On the screen")]
+        [SerializeField] CanvasGroup game;
+        [SerializeField] CanvasGroup title, page, black, card, veil;
+        [SerializeField] GoalHud goal;
+        [SerializeField] SpeechHud heard;
+        [SerializeField] Menu menu;
+        [SerializeField] CinemachineCamera titleView;
+        [SerializeField] Ending ending;
+        [SerializeField] AudioSource hands;
+        [SerializeField] AudioClip unfold, tear;
+
+        readonly Queue<string> calls = new Queue<string>();
+        PlayerInputReader input;
+        Armed armed;
+        WrenBody body;
+        MenuKeys keys;
+        Fact happened;
+        List<string> taken = new List<string>();
+        float untilCall, blackGoal;
+        bool saidMud, paused, reading;
+        int began = -1; // the frame in which the key opened a talk or the notice; the same press must not answer it
+
+        public Part Now { get; private set; } = Part.Title;
+        public Aim Next { get; private set; }
+        public Fact Happened => happened;
+        public bool Paused => paused;
+        public bool Reading => reading;
+        /// <summary>She stands in front of somebody and talks.</summary>
+        public bool Talking { get; private set; }
+        public Menu Menu => menu;
+        public Talk Face => face;
+        public Talk Air => air;
+        public GoalHud Goal => goal;
+        public Crossing Crossing => crossing;
+
+        void Awake()
+        {
+            if (!Wanted)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+            input = wren.GetComponent<PlayerInputReader>();
+            armed = wren.GetComponent<Armed>();
+            body = wren.GetComponentInChildren<WrenBody>();
+            keys = new MenuKeys();
+            Look = PlayerPrefs.GetInt("look", 5);
+            Loud = PlayerPrefs.GetInt("sound", 10);
+            title.alpha = page.alpha = card.alpha = 0f;
+            page.gameObject.SetActive(false);
+            crossing.Sleeping = true;
+
+            facing.AddCommandHandler("happened", (Action<string>)(fact => Happen((Fact)Enum.Parse(typeof(Fact), fact))));
+            // As lambdas: a method of a component would want to be told, in the script, whose method it is.
+            facing.AddCommandHandler("give", (Action)(() => GiveTune()));
+            facing.AddCommandHandler("listen", (Func<IEnumerator>)(() => LetHerListen()));
+            odellTalks.Used += () => TalkTo(odell, Next == Aim.MeetOdell ? "Odell" : "Odell" + Next);
+            adaTalks.Used += () => TalkTo(ada, "Ada");
+            notice.Used += Read;
+            crossing.Crossed += Arrive;
+            armed.Took += found => taken.Add(Found.KeyOf(found));
+            face.Speaks += Speaking;
+        }
+
+        void OnDestroy()
+        {
+            if (keys == null) return; // it never began
+            keys.Dispose();
+            // The commands belong to the whole game, not to this street: the next evening brings its own.
+            foreach (string command in new[] { "happened", "give", "listen" }) facing.RemoveCommandHandler(command);
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+        }
+
+        void Start() => ShowTitle();
+
+        void ShowTitle()
+        {
+            Now = Part.Title;
+            titleView.gameObject.SetActive(true);
+            title.alpha = 1f;
+            black.alpha = 1f;
+            blackGoal = 0f;
+            SavedGame saved = SavedGame.Load();
+            var rows = new List<Menu.Row>();
+            if (saved != null) rows.Add(new Menu.Row("GO ON", () => Continue(saved)));
+            rows.Add(new Menu.Row(saved != null ? "START AGAIN" : "START", Begin));
+            rows.Add(new Menu.Row("QUIT", Quit));
+            menu.Open(rows.ToArray());
+        }
+
+        public void Begin()
+        {
+            SavedGame.Forget();
+            happened = 0;
+            untilCall = FirstCall;
+            Play();
+            Call("Called");
+        }
+
+        public void Continue(SavedGame saved)
+        {
+            happened = saved.happened;
+            for (int i = 0; i < saved.tapes.Length && i < TapeRecorder.TapeCount; i++)
+                recorder.Insert(i, SavedGame.Unpack(saved.tapes[i], name => sounds.FirstOrDefault(s => s.name == name)));
+            recorder.ChangeTape(saved.selected - recorder.Selected);
+            foreach (SavedGame.Arm arm in saved.weapons)
+            {
+                Weapon weapon = Array.Find(armed.Rack, w => w.Is == arm.kind);
+                if (weapon == null) continue;
+                weapon.Receive(0);
+                weapon.Find(arm.loaded, arm.spare);
+            }
+            taken = saved.taken.ToList();
+            foreach (Found found in Found.All.Where(f => taken.Contains(Found.KeyOf(f))).ToArray()) found.gameObject.SetActive(false);
+            crossing.Sleeping = !happened.HasFlag(Fact.HasTheBell);
+            saidMud = happened.HasFlag(Fact.HasTheBell);
+            Transform where = returns[happened.HasFlag(Fact.HasTheNotice) ? 2 : happened.HasFlag(Fact.MetOdell) ? 1 : 0];
+            Put(wren.transform, where.position, where.rotation);
+            input.LookAlong(where.eulerAngles.y);
+            if (happened.HasFlag(Fact.ToldAda)) ending.LeaveTheLampsGreen();
+            untilCall = FirstCall;
+            Play();
+            if (happened == 0) Call("Called");
+        }
+
+        void Play()
+        {
+            Now = Part.Playing;
+            menu.Close();
+            black.alpha = 1f;
+            blackGoal = 0f;
+            titleView.gameObject.SetActive(false);
+            title.alpha = 0f;
+            Forget();
+        }
+
+        /// <summary>The camera does not fly from the lake to her: the picture is dark, so it can simply be there.</summary>
+        static void Forget()
+        {
+            foreach (CinemachineBrain brain in Object.FindObjectsByType<CinemachineBrain>(FindObjectsSortMode.None)) brain.ResetState();
+        }
+
+        // ---- every frame ----
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            black.alpha = Mathf.MoveTowards(black.alpha, blackGoal, Drawdown.Menu.Passing / FadesIn);
+            menu.Tick(keys);
+            Hold(dt);
+            bool screen = Now == Part.Playing && !Talking && !paused && !reading;
+            veil.alpha = Mathf.MoveTowards(veil.alpha, paused ? 1f : 0f, Drawdown.Menu.Passing * 5f);
+            game.alpha = Mathf.MoveTowards(game.alpha, screen || wake.Happening ? 1f : 0f, Drawdown.Menu.Passing * 4f);
+            goal.Asked = keys.Goal && screen;
+            goal.Quiet = Talking || reading || paused;
+            heard.Quiet = Talking || air.Speaker != "";
+            Cursor.visible = menu.IsOpen;
+            Listen();
+            if (Now != Part.Playing) return;
+
+            if (keys.Back && !reading) Pause(!paused);
+            if (paused) return;
+            if (reading)
+            {
+                if (Time.frameCount > began && (keys.Choose || keys.Click || keys.Back)) TakeIt();
+                return;
+            }
+            if (Talking && Time.frameCount > began) Answer();
+            Follow();
+            Ring(dt);
+        }
+
+        /// <summary>While something else has her attention she stands where she is, with her feet on the ground.</summary>
+        void Hold(float dt)
+        {
+            bool free = Now == Part.Playing && !paused && !reading && !Talking && !wake.Happening;
+            if (input.enabled != free) input.enabled = free;
+            if (free || wake.Happening) return;
+            if (Talking) wren.Facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(Partner.position - wren.transform.position, Vector3.up)).eulerAngles.y;
+            var rider = wren.GetComponent<Rider>();
+            if (rider == null || rider.Riding == null) wren.Tick(Vector2.zero, false, false, 0f, dt);
+        }
+
+        Transform Partner { get; set; }
+
+        void Answer()
+        {
+            if (keys.UpOrDown != 0) face.Select(keys.UpOrDown);
+            if (keys.Number >= 0) face.Pick(keys.Number);
+            else if (keys.Choose || keys.Click) face.Next();
+        }
+
+        /// <summary>Works out what comes next from what she has and where she is.</summary>
+        void Follow()
+        {
+            bool here = crossing.Here == Town.LowTown;
+            if (!here && happened.HasFlag(Fact.MetOdell) && !happened.HasFlag(Fact.HasTheBell) && HasOnTape(bell))
+            {
+                crossing.Sleeping = false;
+                Happen(Fact.HasTheBell);
+                calls.Clear();
+                Call("BellOnTape");
+            }
+            Next = Story.Next(happened, here, HasOnTape(cue => cue.town == Town.LowTown), HasOnTape(cue => cue.town == Town.PellLake));
+            goal.Aim(Talking ? goal.Words : Story.Words(Next, !crossing.Sleeping), PlaceOf(Next));
+
+            odellTalks.Words = !Talking && !here && (Next == Aim.MeetOdell || Next == Aim.RecordTheBell || Next == Aim.PlayTheBell || Next == Aim.ShowAda) ? "TALK TO ODELL" : "";
+            adaTalks.Words = !Talking && Next == Aim.ShowAda ? "SHOW ADA THE NOTICE" : "";
+            notice.Words = here && Next == Aim.FollowTheVoice ? "READ THE NOTICE" : "";
+            if (!saidMud && Next == Aim.RecordTheBell && wren.transform.position.z > mud.position.z)
+            {
+                saidMud = true;
+                Call("Lakebed");
+            }
+        }
+
+        void Listen()
+        {
+            bool notYet = !happened.HasFlag(Fact.HasTheNotice);
+            station.OnAir = notYet && Now == Part.Playing && crossing.Here == Town.PellLake;
+            cottage.OnAir = notYet && Now == Part.Playing && crossing.Here == Town.LowTown;
+            station.Share = Talking && !listening ? 0.22f : 1f;
+            chapel.Rings = Now == Part.Playing && crossing.Here == Town.PellLake && happened.HasFlag(Fact.MetOdell) && !happened.HasFlag(Fact.ToldAda);
+            score.Hushed = Now == Part.Ending || Now == Part.Card || Talking;
+        }
+
+        Transform PlaceOf(Aim aim)
+        {
+            switch (aim)
+            {
+                case Aim.MeetOdell: return odell.transform;
+                case Aim.RecordTheBell: return crossing.Sleeping ? chapel.transform : crossing.transform;
+                case Aim.PlayTheBell:
+                case Aim.PlaySomethingFromHome:
+                case Aim.RecordSomethingFromHome: return crossing.transform;
+                case Aim.ShowAda: return ada.transform;
+                default: return null; // she has to follow her ears
+            }
+        }
+
+        bool HasOnTape(SoundCue cue) => HasOnTape(c => c == cue);
+
+        bool HasOnTape(Func<SoundCue, bool> which)
+        {
+            for (int i = 0; i < TapeRecorder.TapeCount; i++)
+                if (recorder.TapeAt(i).Marks.Any(m => which(m.Cue))) return true;
+            return false;
+        }
+
+        // ---- what happens ----
+
+        void Happen(Fact fact)
+        {
+            if (happened.HasFlag(fact)) return;
+            happened |= fact;
+            if (crossing.Here == Town.PellLake) Save();
+        }
+
+        void Save()
+        {
+            new SavedGame
+            {
+                happened = happened,
+                selected = recorder.Selected,
+                tapes = Enumerable.Range(0, TapeRecorder.TapeCount).Select(i => SavedGame.Pack(recorder.TapeAt(i))).ToArray(),
+                weapons = armed.Rack.Where(w => w.Hers).Select(w => new SavedGame.Arm { kind = w.Is, loaded = w.Loaded, spare = w.Spare }).ToArray(),
+                taken = taken.ToArray()
+            }.Store();
+        }
+
+        void Arrive(Town town)
+        {
+            if (Now != Part.Playing) return;
+            HangUp();
+            if (town == Town.LowTown)
+            {
+                if (!happened.HasFlag(Fact.WasInLowTown)) Call("OverThere");
+                Happen(Fact.WasInLowTown);
+            }
+            else if (happened.HasFlag(Fact.HasTheNotice) && !happened.HasFlag(Fact.CameHome))
+            {
+                Happen(Fact.CameHome);
+                Call("Home");
+            }
+            goal.Remind();
+        }
+
+        void GiveTune()
+        {
+            var tape = new Tape();
+            tape.Advance(0.4f);
+            tape.Write(tune, 0, 1f);
+            tape.Advance(TapeRuns);
+            recorder.Insert(1, tape);
+            hands.PlayOneShot(unfold, 0.4f);
+        }
+
+        // ---- over the air ----
+
+        void Call(string node) => calls.Enqueue(node);
+
+        void Ring(float dt)
+        {
+            if (Talking || wake.Happening || overTheAir.IsDialogueRunning)
+            {
+                untilCall = Mathf.Max(untilCall, BetweenCalls);
+                return;
+            }
+            untilCall -= dt;
+            if (untilCall > 0f || calls.Count == 0) return;
+            string node = calls.Dequeue();
+            if (node != "Tore") air.PressTheKey(); // that one she only thinks
+            Run(overTheAir, node, null);
+        }
+
+        static async void Run(DialogueRunner runner, string node, Action afterwards)
+        {
+            try
+            {
+                await runner.RunDialogue(node);
+            }
+            catch (OperationCanceledException)
+            {
+                // Somebody walked away, or the game was closed in the middle of a sentence.
+            }
+            if (runner != null) afterwards?.Invoke();
+        }
+
+        /// <summary>Whatever Odell still wanted to say belongs to before.</summary>
+        void HangUp()
+        {
+            calls.Clear();
+            air.HangUp();
+        }
+
+        // ---- face to face ----
+
+        void TalkTo(Townsperson person, string node)
+        {
+            if (Talking || Now != Part.Playing) return;
+            Talking = true;
+            began = Time.frameCount;
+            Partner = person.transform;
+            HangUp();
+            armed.PutAway();
+            recorder.StopRecording();
+            person.Converse(true);
+            shoulders.Begin(wren.transform, person.transform);
+            body.Regards = person.transform;
+            Run(facing, node, () =>
+            {
+                person.Converse(false);
+                shoulders.End();
+                body.Regards = null;
+                face.Clear();
+                Talking = false;
+                wren.Facing = null;
+                untilCall = BetweenCalls;
+                if (happened.HasFlag(Fact.ToldAda) && Now == Part.Playing) StartCoroutine(End());
+            });
+        }
+
+        void Speaking(string who, float seconds)
+        {
+            if (!Talking) return;
+            bool hers = who == "WREN";
+            if (who == "ODELL" || who == "ADA" || hers) shoulders.Look(atWren: hers);
+            if (!hers && who != "THE VOICE") Partner.GetComponent<Townsperson>().Speak(seconds);
+        }
+
+        bool listening;
+
+        /// <summary>Nobody says a word until he has stopped.</summary>
+        IEnumerator LetHerListen()
+        {
+            listening = true;
+            float takes = station.SkipTo(Broadcast.Poem.Length - 1);
+            face.Show("The voice", Broadcast.Poem[Broadcast.Poem.Length - 1], takes);
+            yield return new WaitForSeconds(takes);
+            listening = false;
+        }
+
+        // ---- the notice ----
+
+        void Read()
+        {
+            if (reading) return;
+            reading = true;
+            began = Time.frameCount;
+            Time.timeScale = 0f; // nothing should creep up on her while the player reads
+            page.gameObject.SetActive(true);
+            page.alpha = 1f;
+            hands.PlayOneShot(unfold);
+        }
+
+        /// <summary>She pulls it off the nail. That stops him in the middle of a word, and it can be heard.</summary>
+        public void TakeIt()
+        {
+            if (!reading) return;
+            reading = false;
+            Time.timeScale = 1f;
+            page.gameObject.SetActive(false);
+            notice.gameObject.SetActive(false);
+            hands.PlayOneShot(tear);
+            Happen(Fact.HasTheNotice);
+            Listen();
+            WorldSound.Make(new WorldSound(paper, 0, notice.transform.position, paper.carry));
+            HangUp();
+            untilCall = BetweenCalls;
+            Call("Tore");
+        }
+
+        // ---- the end ----
+
+        IEnumerator End()
+        {
+            Now = Part.Ending;
+            calls.Clear();
+            goal.Aim("", null);
+            yield return Darken(1f);
+            yield return ending.Play(wren, ada, air, () => blackGoal = 0f);
+            yield return Darken(1f);
+            Now = Part.Card;
+            card.alpha = 1f;
+            menu.Open(new Menu.Row("WALK ON", WalkOn), new Menu.Row("BACK TO THE TITLE", Restart), new Menu.Row("QUIT", Quit));
+        }
+
+        IEnumerator Darken(float to)
+        {
+            blackGoal = to;
+            while (!Mathf.Approximately(black.alpha, to)) yield return null;
+        }
+
+        /// <summary>The chapter is over, the town is not.</summary>
+        public void WalkOn()
+        {
+            card.alpha = 0f;
+            ending.Finish(ada);
+            input.LookAlong(wren.transform.eulerAngles.y);
+            Play();
+        }
+
+        // ---- stopping for a while ----
+
+        public void Pause(bool wanted)
+        {
+            if (paused == wanted || Now != Part.Playing) return;
+            paused = wanted;
+            Time.timeScale = paused ? 0f : 1f;
+            AudioListener.pause = paused;
+            if (!paused)
+            {
+                menu.Close();
+                return;
+            }
+            menu.Open(
+                new Menu.Row("GO ON", () => Pause(false)),
+                new Menu.Row(() => "LOOK AROUND  " + Look, by => Look = Within(Look, by)),
+                new Menu.Row(() => "SOUND  " + Loud, by => Loud = Within(Loud, by)),
+                new Menu.Row("BACK TO THE TITLE", Restart),
+                new Menu.Row("QUIT", Quit));
+        }
+
+        static int Within(int value, int by) => value + by > 10 ? 1 : value + by < 1 ? 10 : value + by;
+
+        /// <summary>1 to 10; 5 is what it was made for.</summary>
+        int Look
+        {
+            get => look;
+            set
+            {
+                look = Mathf.Clamp(value, 1, 10);
+                PlayerInputReader.LookSpeed = look / 5f;
+                PlayerPrefs.SetInt("look", look);
+            }
+        }
+
+        int Loud
+        {
+            get => loud;
+            set
+            {
+                loud = Mathf.Clamp(value, 1, 10);
+                AudioListener.volume = loud * loud / 100f;
+                PlayerPrefs.SetInt("sound", loud);
+            }
+        }
+
+        int look, loud;
+
+        void Restart()
+        {
+            KeepWhatCanBeKept();
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+            SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        void Quit()
+        {
+            KeepWhatCanBeKept();
+            Application.Quit();
+        }
+
+        /// <summary>Nobody can come back into the middle of Low Town: there the last evening in Pell Lake counts.</summary>
+        void KeepWhatCanBeKept()
+        {
+            if (Now != Part.Title && happened != 0 && crossing.Here == Town.PellLake) Save();
+        }
+
+        static void Put(Transform who, Vector3 where, Quaternion facing)
+        {
+            var body = who.GetComponent<CharacterController>();
+            if (body != null) body.enabled = false;
+            who.SetPositionAndRotation(where, facing);
+            if (body != null) body.enabled = true;
+        }
+    }
+}

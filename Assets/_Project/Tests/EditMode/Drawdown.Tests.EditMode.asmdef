@@ -4,7 +4,8 @@
     "references": [
         "Drawdown.Runtime",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "YarnSpinner.Unity"
     ],
     "autoReferenced": false,
     "includePlatforms": [

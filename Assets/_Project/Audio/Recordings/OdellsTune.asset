@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: OdellsTune
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: ODELL'S TUNE
+  clips:
+  - {fileID: 8300000, guid: 1a4551d7dcda84cc5bca56514c875eb2, type: 3}
+  carry: 34
+  town: 1

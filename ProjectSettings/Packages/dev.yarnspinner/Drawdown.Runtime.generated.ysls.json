@@ -1,0 +1,10 @@
+{
+"version":3,
+"commands":[
+{"yarnName":"give","definitionName":"global::Drawdown.Chapter.GiveTune","fileName":"check_copy/Assets/_Project/Scripts/Story/Chapter.cs","language":"csharp","async":false,"containsErrors":false,"errorCodes":["YS1025"],"location":{"start":{"line":330,"character":13},"end":{"line":330,"character":21}},"parameters":[{"name":"target","type":"instance","subtype":"Chapter","isParamsArray":false}]},
+{"yarnName":"listen","definitionName":"global::Drawdown.Chapter.LetHerListen","fileName":"check_copy/Assets/_Project/Scripts/Story/Chapter.cs","language":"csharp","async":false,"containsErrors":false,"errorCodes":["YS1025"],"location":{"start":{"line":407,"character":20},"end":{"line":407,"character":32}},"parameters":[{"name":"target","type":"instance","subtype":"Chapter","isParamsArray":false}],"documentation":"Nobody says a word until he has stopped."}
+],
+"functions":[
+
+]
+}

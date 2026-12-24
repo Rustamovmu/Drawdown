@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace Drawdown
@@ -22,8 +23,30 @@ namespace Drawdown
 
         void Awake() => Unroll();
 
+        bool upTheStreet;
+
+        public Transform Lamplighter => lamplighter.transform;
+
+        /// <summary>Once he does his round in 1987: from the lake up the hill, past the lamps that stand where his stood.</summary>
+        public void WalkUpTheStreet()
+        {
+            upTheStreet = true;
+            oldPellMap.enabled = false;
+            lowTownMap.enabled = true;
+            // He is already under the third lamp when it catches, and that is the first they see of him.
+            lamplighter.BeginRounds(lowTown.Where(l => l.z < 55f).OrderByDescending(l => l.z).ToArray(), 0);
+        }
+
+        public void GoBackToTheLake()
+        {
+            upTheStreet = false;
+            Unroll();
+            lamplighter.BeginRounds(oldPell, oldPell.Length / 2);
+        }
+
         void Update()
         {
+            if (upTheStreet) return;
             // It stays until the edge reaches it, then it is somewhere else.
             Town there = crossing.Underway ? crossing.TownAt(lamplighter.transform.position) : crossing.Here;
             if (there == at) return;

@@ -69,6 +69,13 @@ namespace Drawdown
             Selected = (Selected + step % TapeCount + TapeCount) % TapeCount;
         }
 
+        /// <summary>Somebody gives her a tape. What was in that place is gone.</summary>
+        public void Insert(int place, Tape tape)
+        {
+            if (place == Selected) Stop();
+            tapes[place] = tape;
+        }
+
         public void Tick(float deltaTime)
         {
             Needle = Mathf.MoveTowards(Needle, 0f, NeedleFallPerSecond * deltaTime);

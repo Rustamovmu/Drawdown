@@ -33,7 +33,7 @@ namespace Drawdown
             wasUnderway = crossing.Underway;
             Glow();
 
-            if (crossing.Underway)
+            if (crossing.Underway || crossing.Sleeping)
             {
                 untilEcho = Shortest;
                 return;
@@ -53,7 +53,7 @@ namespace Drawdown
             glow.color = crossing.Here == Town.PellLake || crossing.Underway && crossing.TownAt(transform.position) == Town.LowTown ? ofLowTown : ofPellLake;
             float breath = 0.75f + 0.25f * Mathf.Sin(Time.time * 1.3f) + 0.12f * Mathf.PerlinNoise(Time.time * 7f, 3f);
             float open = crossing.Underway ? Mathf.Clamp01(1f - Mathf.InverseLerp(6f, 60f, crossing.Front)) : 0f;
-            glow.intensity = Mathf.Lerp(Dim * breath, Bright, open);
+            glow.intensity = Mathf.Lerp(Dim * breath * Mathf.Clamp01(crossing.Front / Crossing.RestingRadius), Bright, open);
             glow.range = Mathf.Lerp(5f, 16f, open);
         }
     }

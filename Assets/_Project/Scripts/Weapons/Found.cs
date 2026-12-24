@@ -27,6 +27,13 @@ namespace Drawdown
             onlyRounds = justTheRounds;
         }
 
+        /// <summary>The same one has the same name the next evening.</summary>
+        public static string KeyOf(Found found)
+        {
+            Vector3 at = found.transform.position;
+            return $"{found.Label} {Mathf.RoundToInt(at.x * 10f)} {Mathf.RoundToInt(at.z * 10f)}";
+        }
+
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
 

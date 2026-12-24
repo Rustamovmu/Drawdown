@@ -8,7 +8,8 @@
         "OpenIK.Runtime",
         "com.unity.animations.springbone",
         "UnityEngine.UI",
-        "Unity.RenderPipelines.Core.Runtime"
+        "Unity.RenderPipelines.Core.Runtime",
+        "YarnSpinner.Unity"
     ],
     "autoReferenced": true
 }

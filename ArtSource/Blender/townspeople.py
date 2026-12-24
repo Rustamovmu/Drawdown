@@ -14,7 +14,8 @@ from people import *  # noqa: E402,F401,F403
 FOLK = os.path.join(PROJECT, "Assets", "_Project", "Art", "People", "Folk")
 # Who they are in the town, and which Rocketbox avatar plays them.
 CAST = {"Sheriff": "Security_Male_01", "Hale": "Construction_Male_02", "Rosa": "Female_Adult_01", "Holt": "Delivery_Male_01", "Bram": "Male_Adult_05", "Ada": "Business_Female_02",
-        "Lyle": "Male_Adult_03", "June": "Female_Adult_09", "Dell": "Male_Adult_12", "Emmett": "Male_Adult_13", "Pete": "Wood_Male_01"}
+        "Lyle": "Male_Adult_03", "June": "Female_Adult_09", "Dell": "Male_Adult_12", "Emmett": "Male_Adult_13", "Pete": "Wood_Male_01",
+        "Odell": "Male_Adult_10"}
 # The recordings, and how many frames of each are kept.
 MOVES = {"Idle": ("idle_neutral_01", 300), "Breathe": ("idle_breathe_01", None), "LookAround": ("idle_look_around_01", None), "Wait": ("idle_waiting_01", 420),
          "TouchFace": ("idle_touch_face_01", None), "Talk1": ("gestic_talk_neutral_01", 420), "Talk2": ("gestic_talk_relaxed_01", 420), "Walk": ("walk_neutral", None),

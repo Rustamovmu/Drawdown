@@ -44,6 +44,7 @@ namespace Drawdown.EditorTools
             TheEnd(GreyboxStreetBuilder.Group("Where it stopped", town));
             People(GreyboxStreetBuilder.Group("The people", town));
             Belongings(GreyboxStreetBuilder.Group("What they dropped", town));
+            ChapterSetup.LeftBehind(town);
             Rain("Rain", town, Vector3.zero, 4200, new Vector3(22f, 8f, 22f));
 
             Crossing crossing = ThinPlaceInTheRoad(wren);

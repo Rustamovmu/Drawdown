@@ -14,22 +14,37 @@ namespace Drawdown
 
         public string Words { get; private set; } = "";
 
-        void OnEnable() => Townsperson.Said += Show;
-        void OnDisable() => Townsperson.Said -= Show;
+        /// <summary>Somebody else is being written there. It can still be heard.</summary>
+        public bool Quiet { get; set; }
 
-        public void Show(Townsperson person, string words)
+        void OnEnable()
         {
-            Words = "";
-            who.Words = person.CalledBy;
+            Townsperson.Said += Show;
+            Broadcast.Understand += Hear;
+        }
+
+        void OnDisable()
+        {
+            Townsperson.Said -= Show;
+            Broadcast.Understand -= Hear;
+        }
+
+        void Hear(string words, float seconds) => Write("THE VOICE", words, seconds);
+
+        public void Show(Townsperson person, string words) => Write(person.CalledBy, words, Shortest + words.Length * EachLetter);
+
+        void Write(string speaker, string words, float seconds)
+        {
+            who.Words = speaker;
             what.Words = Words = words;
-            left = Shortest + words.Length * EachLetter;
+            left = seconds;
         }
 
         void Update()
         {
             left -= Time.deltaTime;
             if (left <= 0f) Words = "";
-            all.alpha = Mathf.MoveTowards(all.alpha, left > 0f ? 1f : 0f, FadePerSecond * Time.deltaTime);
+            all.alpha = Mathf.MoveTowards(all.alpha, left > 0f && !Quiet ? 1f : 0f, FadePerSecond * Time.deltaTime);
         }
     }
 }

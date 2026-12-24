@@ -5,9 +5,10 @@ namespace Drawdown
     /// <summary>What she could pick up, what is left in the gun, and where she aims. Nothing of it is there when it is not needed.</summary>
     public class WeaponHud : MonoBehaviour
     {
-        const float FadePerSecond = 6f, TellsFor = 3f, ExplainsFor = 12f;
+        const float FadePerSecond = 6f, TellsFor = 3f, ExplainsFor = 12f, BeforeTheWords = 40f;
 
         [SerializeField] Armed armed;
+        [SerializeField] Handy handy;
         [SerializeField] CanvasGroup prompt, hand, aim;
         [SerializeField] HandLettering promptKey, promptWords, label, spare;
         [SerializeField] RoundsDrawn rounds;
@@ -36,11 +37,13 @@ namespace Drawdown
             told += dt;
             drawn += dt;
             Found near = armed.Near;
-            Words = near != null ? "TAKE " + near.Label : told < TellsFor ? news : "";
+            Usable story = handy != null ? handy.Near : null;
+            Words = story != null ? story.Words : near != null ? "TAKE " + near.Label : told < TellsFor ? news : "";
             if (Words != "")
             {
                 promptWords.Words = Words;
-                promptKey.Words = near != null ? "E" : "";
+                promptKey.Words = near != null || story != null ? "E" : "";
+                promptKey.rectTransform.anchoredPosition = new Vector2(-promptWords.Width * 0.5f - BeforeTheWords, 0f);
             }
             Fade(prompt, Words != "");
 

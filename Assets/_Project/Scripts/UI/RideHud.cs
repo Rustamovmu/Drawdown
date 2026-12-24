@@ -8,6 +8,7 @@ namespace Drawdown
         const float Explains = 9f, FadePerSecond = 4f;
 
         [SerializeField] Rider rider;
+        [SerializeField] Handy handy;
         [SerializeField] CanvasGroup all;
         [SerializeField] HandLettering[] keys = new HandLettering[3];
         [SerializeField] HandLettering[] hints = new HandLettering[3];
@@ -24,7 +25,7 @@ namespace Drawdown
             since = riding != last ? 0f : since + Time.deltaTime;
             last = riding;
             if (riding != null && since < Explains) Say(("E", riding.Astride ? "GET OFF" : "GET OUT"), (riding.Astride ? "SHIFT" : "SPACE", riding.Astride ? "PEDAL HARD" : "HANDBRAKE"), ("Q", riding.Astride ? "BELL" : "HORN"));
-            else if (riding == null && near != null) Say(("E", near.Astride ? "GET ON" : "GET IN"));
+            else if (riding == null && near != null && (handy == null || handy.Near == null)) Say(("E", near.Astride ? "GET ON" : "GET IN"));
             else Say();
         }
 

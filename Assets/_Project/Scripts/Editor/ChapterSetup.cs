@@ -1,0 +1,473 @@
+using System.IO;
+using System.Linq;
+using Unity.Cinemachine;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+using Yarn.Unity;
+
+namespace Drawdown.EditorTools
+{
+    /// <summary>Puts the first chapter into the street: Odell's loudspeaker, what Elias left behind, the chapel bell, the talks, and everything written on the screen.</summary>
+    static class ChapterSetup
+    {
+        const string Art = "Assets/_Project/Art/Story";
+        const string Script = "Assets/_Project/Dialogue/Drawdown.yarnproject";
+        static readonly Vector3 Ledge = new Vector3(9.27f, 1.2f, 61.7f);      // the counter where they used to sell ferry tickets
+        static readonly Vector3 Doorstep = new Vector3(-10.15f, 0.37f, 11.82f), Wall = new Vector3(-10.5f, 1.66f, 12.52f);
+
+        static float Ground(float z) => GreyboxStreetBuilder.GroundY(z);
+
+        // ---- things ----
+
+        /// <summary>On the old ticket counter, so that everybody on the road can hear him.</summary>
+        public static void Loudspeaker(Transform corner)
+        {
+            Physics.SyncTransforms();
+            var above = new Vector3(Ledge.x, Ground(58f) + 0.48f + Ledge.y + 0.5f, Ledge.z);
+            if (!Physics.Raycast(above, Vector3.down, out RaycastHit ledge, 1f)) throw new System.InvalidOperationException("There is no counter to put the loudspeaker on");
+            var it = Model("Loudspeaker", corner, Town.PellLake);
+            it.transform.SetPositionAndRotation(ledge.point, Quaternion.Euler(0f, -84f, 0f));
+            it.name = "Odell's loudspeaker";
+        }
+
+        /// <summary>A set that is still switched on, a stool, and a notice beside the door.</summary>
+        public static void LeftBehind(Transform town)
+        {
+            Physics.SyncTransforms();
+            float yard = Ground(10f) + 0.32f;
+            var set = Model("OldSet", town, Town.LowTown);
+            set.name = "The set on the doorstep";
+            set.transform.SetPositionAndRotation(OnTo(town, new Vector3(Doorstep.x, yard + Doorstep.y + 0.4f, Doorstep.z), Vector3.down).point, Quaternion.Euler(0f, 68f, 0f));
+            GreyboxStreetBuilder.PointLight(town, "The light of its dial", set.transform.position + new Vector3(0.45f, 0.35f, 0.05f), GreyboxStreetBuilder.Green, 1.3f, 2.4f);
+            var stool = Model("Stool", town, Town.LowTown);
+            stool.name = "Where he sat";
+            stool.transform.SetPositionAndRotation(new Vector3(-9.95f, yard, 13.35f), Quaternion.Euler(0f, 23f, 0f));
+
+            RaycastHit wall = OnTo(town, new Vector3(Wall.x + 1f, yard + Wall.y, Wall.z), Vector3.left);
+            var notice = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(notice.GetComponent<Collider>());
+            notice.name = "The notice";
+            notice.transform.SetParent(town, false);
+            notice.transform.SetPositionAndRotation(wall.point + Vector3.right * 0.03f, Quaternion.Euler(0f, -90f, 1.6f)); // a quad is seen from behind
+            notice.transform.localScale = new Vector3(0.36f, 0.51f, 1f);
+            var paper = PellLakeArt.MaterialAt(Art + "/Notice.mat", Shader.Find("Drawdown/Lifelike"));
+            paper.SetTexture("_BaseMap", Picture());
+            paper.SetTexture("_BumpMap", Bumps("Notice"));
+            paper.SetFloat("_Cutoff", 0.5f);
+            paper.SetFloat("_Smoothness", 0.22f);
+            paper.SetFloat("_World", (float)Town.LowTown);
+            paper.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            EditorUtility.SetDirty(paper);
+            notice.GetComponent<MeshRenderer>().sharedMaterial = paper;
+            notice.AddComponent<Usable>();
+        }
+
+        static RaycastHit OnTo(Transform town, Vector3 from, Vector3 way)
+        {
+            var hits = Physics.RaycastAll(from, way, 3f).Where(h => h.collider.transform.IsChildOf(town)).OrderBy(h => h.distance).ToArray();
+            if (hits.Length == 0) throw new System.InvalidOperationException("Nothing of Low Town is at " + from);
+            return hits[0];
+        }
+
+        static GameObject Model(string name, Transform parent, Town town)
+        {
+            string path = Art + "/" + name + ".fbx";
+            var importer = (ModelImporter)AssetImporter.GetAtPath(path) ?? throw new FileNotFoundException("Run ArtSource/Blender/story_props.py first", path);
+            if (importer.materialImportMode != ModelImporterMaterialImportMode.None || importer.importAnimation)
+            {
+                importer.materialImportMode = ModelImporterMaterialImportMode.None;
+                importer.importAnimation = false;
+                importer.animationType = ModelImporterAnimationType.None;
+                importer.addCollider = false;
+                importer.SaveAndReimport();
+            }
+            var paint = PellLakeArt.MaterialAt(Art + "/" + name + ".mat", Shader.Find("Drawdown/Lifelike"));
+            paint.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/" + name + ".jpg"));
+            paint.SetTexture("_BumpMap", Bumps(name));
+            var made = (TextureImporter)AssetImporter.GetAtPath(Art + "/" + name + "_Made.jpg");
+            if (made.sRGBTexture)
+            {
+                made.sRGBTexture = false;
+                made.SaveAndReimport();
+            }
+            paint.SetTexture("_MadeMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "/" + name + "_Made.jpg"));
+            paint.SetFloat("_Made", 1f);
+            paint.EnableKeyword("_MADE");
+            paint.SetFloat("_Smoothness", 1f);
+            paint.SetFloat("_World", (float)town);
+            EditorUtility.SetDirty(paint);
+
+            var it = new GameObject(name);
+            it.transform.SetParent(parent, false);
+            var shape = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path), it.transform);
+            var bounds = new Bounds();
+            foreach (var part in shape.GetComponentsInChildren<MeshRenderer>())
+            {
+                part.sharedMaterials = part.sharedMaterials.Select(_ => paint).ToArray();
+                bounds = part.bounds;
+            }
+            var solid = it.AddComponent<BoxCollider>();
+            solid.center = bounds.center;
+            solid.size = Vector3.Min(bounds.size, new Vector3(0.7f, 0.6f, 0.4f)); // nobody bumps into an aerial
+            return it;
+        }
+
+        static Texture2D Bumps(string name)
+        {
+            string path = Art + "/" + name + "_Normal.jpg";
+            var how = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (how.textureType != TextureImporterType.NormalMap)
+            {
+                how.textureType = TextureImporterType.NormalMap;
+                how.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        static Texture2D Picture()
+        {
+            string path = Art + "/Notice.png";
+            var how = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (!how.alphaIsTransparency || how.npotScale != TextureImporterNPOTScale.None)
+            {
+                how.alphaIsTransparency = true;
+                how.npotScale = TextureImporterNPOTScale.None;
+                how.mipMapsPreserveCoverage = true;
+                how.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        // ---- the chapter ----
+
+        public static void Add(GameObject wren)
+        {
+            var root = new GameObject("The first chapter");
+            var chapter = root.AddComponent<Chapter>();
+            var people = Object.FindObjectsByType<Townsperson>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Townsperson odell = people.Single(p => p.name == "Odell"), ada = people.Single(p => p.name == "Ada");
+            var notice = Object.FindObjectsByType<Usable>(FindObjectsSortMode.None).Single(u => u.name == "The notice");
+            var odellTalks = odell.gameObject.AddComponent<Usable>();
+            var adaTalks = ada.gameObject.AddComponent<Usable>();
+            var crossing = Object.FindFirstObjectByType<Crossing>();
+            var score = Object.FindFirstObjectByType<Score>();
+
+            var handy = wren.AddComponent<Handy>();
+            RecorderSetup.Wire(Object.FindFirstObjectByType<WeaponHud>(), ("handy", handy));
+            RecorderSetup.Wire(Object.FindFirstObjectByType<RideHud>(), ("handy", handy));
+
+            // What can be heard, and kept.
+            var poem = RecorderSetup.Cue("TheVoice", "A MAN READING", 34f, Enumerable.Range(1, Broadcast.Poem.Length).Select(i => "Story/Voice" + i).ToArray());
+            var tune = RecorderSetup.MadeIn(Town.PellLake, RecorderSetup.Cue("OdellsTune", "ODELL'S TUNE", 34f, "Story/OdellsTune"));
+            var paper = RecorderSetup.Cue("Paper", "PAPER", 16f, "Story/Tear");
+            var bell = AssetDatabase.LoadAssetAtPath<SoundCue>("Assets/_Project/Audio/Recordings/ChapelBell.asset");
+            var sounds = AssetDatabase.FindAssets("t:SoundCue").Select(id => AssetDatabase.LoadAssetAtPath<SoundCue>(AssetDatabase.GUIDToAssetPath(id))).OrderBy(c => c.name).ToArray();
+
+            var station = Speaker(root.transform, "The voice at the radio station", GameObject.Find("Odell's loudspeaker").transform.position + Vector3.up * 0.2f, poem, wren, 3f, 42f);
+            var cottage = Speaker(root.transform, "The voice on the doorstep", GameObject.Find("The set on the doorstep").transform.position + Vector3.up * 0.2f, poem, wren, 6f, 75f);
+            var tower = RecorderSetup.Source("The bell of the old chapel", root.transform, 14f, 160f, 0.9f);
+            tower.transform.position = new Vector3(-13.2f, GreyboxStreetBuilder.LakebedY + 0.05f, 190.2f);
+            tower.gameObject.AddComponent<AudioReverbFilter>().reverbPreset = AudioReverbPreset.Mountains;
+            var toll = tower.gameObject.AddComponent<Toll>();
+            RecorderSetup.Wire(toll, ("bell", bell), ("source", tower));
+
+            var mud = Place(root.transform, "Out on the mud", new Vector3(0f, GreyboxStreetBuilder.LakebedY, 111f), 0f);
+            var returns = new[]
+            {
+                Place(root.transform, "At the start", wren.transform.position, 0f),
+                Place(root.transform, "Outside the radio station", new Vector3(4.6f, Ground(59f) + 0.2f, 59f), 0f),
+                Place(root.transform, "Beside the thin place", new Vector3(1.4f, Ground(38f) + 0.1f, 38f), 180f)
+            };
+
+            Transform screen = Screen(root.transform);
+            var goal = Goals(screen, wren);
+            var walkie = RecorderSetup.Source("Walkie-talkie", root.transform, 1f, 10f, 0.45f);
+            walkie.spatialBlend = 0f;
+            var ether = Everywhere(root.transform, "Its hiss", "Story/Ether", 0.05f);
+            var air = Words(screen, "Over the air", 240f, 20f, 1080f, false);
+            RecorderSetup.Wire(air, ("keys", walkie), ("bed", ether), ("pressed", RecorderSetup.Sound("Story/WalkieOn")), ("released", RecorderSetup.Sound("Story/WalkieOff")));
+            var face = Words(screen, "Face to face", 150f, 23f, 1240f, true);
+
+            var project = AssetDatabase.LoadAssetAtPath<YarnProject>(Script) ?? throw new FileNotFoundException("There is no script", Script);
+            var overTheAir = Runner(root.transform, "Over the air", project, air);
+            var facing = Runner(root.transform, "Face to face", project, face);
+
+            var talkView = View(root.transform, "Over their shoulders", 50, 36f);
+            var shoulders = talkView.gameObject.AddComponent<FaceToFace>();
+            RecorderSetup.Wire(shoulders, ("view", talkView));
+
+            float bed = GreyboxStreetBuilder.LakebedY;
+            var titleView = View(root.transform, "The lake before it begins", 100, 42f);
+            titleView.gameObject.AddComponent<Drift>().Configure(new Vector3(9f, bed + 5.2f, 124f), new Vector3(-7f, bed + 3.4f, 138f), new Vector3(-31.8f, bed + 5.4f, 190f), new Vector3(-27f, bed + 5.8f, 196f), 70f);
+
+            // From the back to the front of the screen.
+            var veil = Dark(screen, "Veil", 0.62f);
+            var page = Page(screen);
+            var black = Dark(screen, "Black", 1f);
+            var title = Title(screen);
+            var card = Card(screen);
+            var menu = List(screen, root.transform);
+
+            var hands = RecorderSetup.Source("Her hands", root.transform, 1f, 10f, 0.7f);
+            hands.spatialBlend = 0f;
+            var ending = End(root.transform, bell);
+
+            RecorderSetup.Wire(chapter, ("wren", wren.GetComponent<PlayerMotor>()), ("recorder", Object.FindFirstObjectByType<TapeRecorder>()), ("crossing", crossing),
+                ("wake", Object.FindFirstObjectByType<WakeOnTheShore>()), ("score", score), ("odell", odell), ("ada", ada), ("odellTalks", odellTalks), ("adaTalks", adaTalks), ("notice", notice),
+                ("station", station), ("cottage", cottage), ("chapel", toll), ("bell", bell), ("tune", tune), ("paper", paper), ("sounds", sounds), ("mud", mud), ("returns", returns),
+                ("overTheAir", overTheAir), ("facing", facing), ("air", air), ("face", face), ("shoulders", shoulders),
+                ("game", GameScreen()), ("title", title), ("page", page), ("black", black), ("card", card), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
+                ("hands", hands), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
+
+            Object.FindFirstObjectByType<CinemachineBrain>().DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 1.1f);
+        }
+
+        static Transform Place(Transform parent, string name, Vector3 at, float yaw)
+        {
+            var place = new GameObject(name).transform;
+            place.SetParent(parent, false);
+            place.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+            return place;
+        }
+
+        static AudioSource Everywhere(Transform parent, string name, string clip, float volume)
+        {
+            var source = RecorderSetup.Source(name, parent, 1f, 10f, volume);
+            source.spatialBlend = 0f;
+            source.clip = RecorderSetup.Sound(clip);
+            source.loop = true;
+            return source;
+        }
+
+        static Broadcast Speaker(Transform parent, string name, Vector3 at, SoundCue poem, GameObject wren, float nearest, float furthest)
+        {
+            var voice = RecorderSetup.Source(name, parent, nearest, furthest, 1f);
+            voice.transform.position = at;
+            var ether = RecorderSetup.Source("What lies under it", voice.transform, nearest * 0.6f, furthest * 0.5f, 0.2f);
+            ether.clip = RecorderSetup.Sound("Story/Ether");
+            ether.loop = true;
+            var it = voice.gameObject.AddComponent<Broadcast>();
+            RecorderSetup.Wire(it, ("poem", poem), ("voice", voice), ("ether", ether), ("searching", RecorderSetup.Sound("Story/Searching")), ("wren", wren.transform));
+            return it;
+        }
+
+        static DialogueRunner Runner(Transform parent, string name, YarnProject project, Talk talk)
+        {
+            var runner = new GameObject("Talks " + name.ToLowerInvariant()).AddComponent<DialogueRunner>();
+            runner.transform.SetParent(parent, false);
+            RecorderSetup.Wire(runner, ("yarnProject", project), ("variableStorage", runner.gameObject.AddComponent<InMemoryVariableStorage>()), ("dialoguePresenters", new Object[] { talk }));
+            var settings = new SerializedObject(runner);
+            settings.FindProperty("verboseLogging").boolValue = false;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            return runner;
+        }
+
+        static CinemachineCamera View(Transform parent, string name, int priority, float wide)
+        {
+            var view = new GameObject(name).AddComponent<CinemachineCamera>();
+            view.transform.SetParent(parent, false);
+            view.Priority = priority;
+            view.Lens.FieldOfView = wide;
+            view.Lens.FarClipPlane = 400f;
+            return view;
+        }
+
+        static Ending End(Transform root, SoundCue bell)
+        {
+            var parent = GreyboxStreetBuilder.Group("The last lamps", root);
+            var poles = GameObject.Find("Streetlamps").GetComponentsInChildren<MeshRenderer>().Where(r => r.transform.root != r.transform && r.sharedMaterials.Any(m => m != null && m.name == "Glow")).OrderByDescending(r => r.bounds.center.z).ToArray();
+            var lamps = GameObject.Find("Streetlamps").GetComponentsInChildren<Light>().OrderByDescending(l => l.transform.position.z).ToArray();
+            if (poles.Length != lamps.Length) throw new System.InvalidOperationException($"{lamps.Length} lamps burn on {poles.Length} poles");
+
+            // The two of them in the middle of the road outside Ada's house, looking down to the lake. No car comes at this hour.
+            float z = 15f, y = Ground(z) + 0.03f;
+            var view = View(parent, "Down the road", 60, 40f);
+            view.transform.position = new Vector3(0.4f, Ground(10.2f) + 1.72f, 10.2f);
+            view.transform.rotation = Quaternion.LookRotation(new Vector3(-4.8f, Ground(60f) + 3.6f, 60f) - view.transform.position);
+
+            var voice = RecorderSetup.Source("The last verse", parent, 1f, 10f, 0.9f);
+            voice.spatialBlend = 0f;
+            var toll = RecorderSetup.Source("The bell, one more time", parent, 1f, 10f, 0.5f);
+            toll.spatialBlend = 0f;
+            var catches = RecorderSetup.Source("A lamp catches", parent, 9f, 140f, 1f);
+            catches.spatialBlend = 0.7f;
+            var ending = parent.gameObject.AddComponent<Ending>();
+            RecorderSetup.Wire(ending, ("lamps", lamps), ("poles", poles), ("green", PellLakeArt.Paint("OldGlow", Town.PellLake)), ("amber", PellLakeArt.Paint("Glow", Town.PellLake)), ("view", view),
+                ("wrenStands", Place(parent, "Wren stands here", new Vector3(1.75f, y, z), -4f)), ("adaStands", Place(parent, "Ada stands here", new Vector3(0.85f, y, z + 0.3f), 2f)),
+                ("voice", voice), ("bell", toll), ("catches", catches), ("toll", bell.clips[0]), ("lastVerse", RecorderSetup.Sound("Story/VoiceLast")), ("catching", RecorderSetup.Sound("Story/LampCatches")),
+                ("rounds", Object.FindFirstObjectByType<LamplighterRounds>()));
+            Colours(ending, ("ofOldPell", GreyboxStreetBuilder.Green));
+            return ending;
+        }
+
+        // ---- the screen ----
+
+        static Transform Screen(Transform parent)
+        {
+            var screen = new GameObject("Story screen", typeof(Canvas), typeof(CanvasScaler));
+            screen.transform.SetParent(parent, false);
+            var canvas = screen.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 5;
+            var scaler = screen.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1600f, 900f);
+            scaler.matchWidthOrHeight = 0.5f;
+            return screen.transform;
+        }
+
+        /// <summary>Everything the game itself writes on the screen, so that it can be taken away while somebody talks.</summary>
+        static CanvasGroup GameScreen()
+        {
+            var screen = Object.FindFirstObjectByType<TapeHud>().gameObject;
+            return screen.TryGetComponent(out CanvasGroup group) ? group : screen.AddComponent<CanvasGroup>();
+        }
+
+        static RectTransform Corner(Transform screen, string name, Vector2 anchor, Vector2 at, Vector2 size)
+        {
+            var panel = RecorderSetup.Panel(name, screen, at, size);
+            panel.anchorMin = panel.anchorMax = anchor;
+            return panel;
+        }
+
+        static CanvasGroup Faded(RectTransform panel)
+        {
+            var group = panel.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            return group;
+        }
+
+        static GoalHud Goals(Transform screen, GameObject wren)
+        {
+            var panel = Corner(screen, "What she wants to do", new Vector2(0f, 1f), new Vector2(480f, -74f), new Vector2(840f, 60f));
+            var words = RecorderSetup.Lettering("Goal", panel, new Vector2(0f, 10f), new Vector2(840f, 21f), RecorderSetup.Bone, 0f, 1.0f);
+            RecorderSetup.Lettering("Key", panel, new Vector2(-392f, -22f), new Vector2(56f, 13f), RecorderSetup.Mustard, 0f, 1.1f).Words = "TAB";
+            RecorderSetup.Lettering("Hint", panel, new Vector2(-255f, -22f), new Vector2(200f, 12f), RecorderSetup.Bone, 0f, 0.95f).Words = "LOOK IT UP AGAIN";
+            var over = RecorderSetup.Panel("Where that is", screen, Vector2.zero, Vector2.zero);
+            over.anchorMin = Vector2.zero;
+            over.anchorMax = Vector2.one;
+            var ring = RecorderSetup.Panel("Ring", over, Vector2.zero, new Vector2(58f, 54f));
+            var drawn = ring.gameObject.AddComponent<RingDrawn>();
+            drawn.color = RecorderSetup.Mustard;
+            drawn.raycastTarget = false;
+            var far = RecorderSetup.Lettering("Far", ring, new Vector2(0f, -44f), new Vector2(110f, 14f), RecorderSetup.Bone, 0.5f, 1f);
+            var pencil = RecorderSetup.Source("Her pencil", screen.parent, 1f, 10f, 0.32f);
+            pencil.spatialBlend = 0f;
+            var goal = panel.gameObject.AddComponent<GoalHud>();
+            RecorderSetup.Wire(goal, ("all", Faded(panel)), ("mark", Faded(over)), ("words", words), ("far", far), ("ring", ring), ("pencil", pencil), ("wren", wren.transform),
+                ("writing", Enumerable.Range(1, 3).Select(i => RecorderSetup.Sound("Story/Pencil" + i)).ToArray()));
+            return goal;
+        }
+
+        static Talk Words(Transform screen, string name, float up, float tall, float wide, bool waits)
+        {
+            var panel = Corner(screen, name, new Vector2(0.5f, 0f), new Vector2(0f, up), new Vector2(wide, 110f));
+            var who = RecorderSetup.Lettering("Who", panel, new Vector2(0f, 46f), new Vector2(500f, tall * 0.76f), RecorderSetup.Mustard, 0.5f, 1.1f);
+            var rows = Enumerable.Range(0, 2).Select(i => RecorderSetup.Lettering("Row " + (i + 1), panel, new Vector2(0f, 12f - i * tall * 1.62f), new Vector2(wide, tall), RecorderSetup.Bone, 0.5f, 0.95f)).ToArray();
+            var numbers = new HandLettering[3];
+            var choices = new HandLettering[3];
+            for (int i = 0; i < 3; i++)
+            {
+                float y = 196f - i * 40f;
+                numbers[i] = RecorderSetup.Lettering("Number " + (i + 1), panel, new Vector2(-190f, y), new Vector2(24f, 21f), RecorderSetup.Mustard, 0.5f, 1.15f);
+                choices[i] = RecorderSetup.Lettering("Choice " + (i + 1), panel, new Vector2(100f, y), new Vector2(520f, 21f), RecorderSetup.Bone, 0f, 1f);
+            }
+            var talk = panel.gameObject.AddComponent<Talk>();
+            RecorderSetup.Wire(talk, ("all", Faded(panel)), ("who", who), ("rows", rows), ("numbers", numbers), ("choices", choices));
+            if (waits) RecorderSetup.Wire(talk, ("more", RecorderSetup.Lettering("More", panel, new Vector2(0f, -66f), new Vector2(24f, 16f), RecorderSetup.Mustard, 0.5f, 1.15f)));
+            Colours(talk, ("plain", RecorderSetup.Bone), ("chosen", RecorderSetup.Mustard));
+            var settings = new SerializedObject(talk);
+            settings.FindProperty("waits").boolValue = waits;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            return talk;
+        }
+
+        static RectTransform Whole(Transform screen, string name)
+        {
+            var panel = RecorderSetup.Panel(name, screen, Vector2.zero, Vector2.zero);
+            panel.anchorMin = Vector2.zero;
+            panel.anchorMax = Vector2.one;
+            return panel;
+        }
+
+        static CanvasGroup Dark(Transform screen, string name, float thick)
+        {
+            var panel = Whole(screen, name);
+            var image = panel.gameObject.AddComponent<Image>();
+            image.color = new Color(0.012f, 0.028f, 0.024f, thick);
+            image.raycastTarget = false;
+            return Faded(panel);
+        }
+
+        static CanvasGroup Page(Transform screen)
+        {
+            var group = Dark(screen, "The notice in her hands", 0.8f);
+            var sheet = RecorderSetup.Panel("Sheet", group.transform, new Vector2(0f, 0f), new Vector2(608f, 860f));
+            sheet.localRotation = Quaternion.Euler(0f, 0f, -1.2f);
+            var picture = sheet.gameObject.AddComponent<RawImage>();
+            picture.texture = Picture();
+            picture.color = new Color(0.90f, 0.93f, 0.88f);
+            picture.raycastTarget = false;
+            RecorderSetup.Lettering("Key", group.transform, new Vector2(430f, -386f), new Vector2(24f, 21f), RecorderSetup.Mustard, 0.5f, 1.15f).Words = "E";
+            RecorderSetup.Lettering("Hint", group.transform, new Vector2(560f, -386f), new Vector2(200f, 18f), RecorderSetup.Bone, 0f, 1f).Words = "TAKE IT";
+            return group;
+        }
+
+        static CanvasGroup Title(Transform screen)
+        {
+            var panel = Whole(screen, "Title");
+            var name = RecorderSetup.Lettering("Name", panel, new Vector2(480f, -66f), new Vector2(820f, 112f), RecorderSetup.Bone, 0f, 0.82f);
+            name.Words = "DRAWDOWN";
+            var when = RecorderSetup.Lettering("When", panel, new Vector2(480f, -154f), new Vector2(820f, 19f), RecorderSetup.Mustard, 0f, 1f);
+            when.Words = "PELL LAKE, OCTOBER 1987";
+            foreach (var line in new[] { name, when }) line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            return Faded(panel);
+        }
+
+        static CanvasGroup Card(Transform screen)
+        {
+            var panel = Whole(screen, "End card");
+            var lines = new[]
+            {
+                (y: 140f, tall: 40f, colour: RecorderSetup.Bone, words: "END OF CHAPTER ONE"),
+                (y: 66f, tall: 16f, colour: RecorderSetup.Mustard, words: "THE POEM IS CROSSING THE BAR, BY ALFRED TENNYSON."),
+                (y: 34f, tall: 16f, colour: RecorderSetup.Mustard, words: "IT WAS READ BY DAVID WALES, FOR LIBRIVOX."),
+                (y: 2f, tall: 16f, colour: RecorderSetup.Mustard, words: "EVERYBODY ELSE WHO HELPED IS NAMED IN LICENSES.MD.")
+            };
+            foreach (var line in lines)
+            {
+                var words = RecorderSetup.Lettering("Line", panel, new Vector2(580f, line.y), new Vector2(1020f, line.tall), line.colour, 0f, 1f);
+                words.Words = line.words;
+                words.rectTransform.anchorMin = words.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            }
+            return Faded(panel);
+        }
+
+        static Menu List(Transform screen, Transform sounds)
+        {
+            var panel = Whole(screen, "List");
+            var rows = Enumerable.Range(0, 6).Select(i =>
+            {
+                var row = RecorderSetup.Lettering("Choice " + (i + 1), panel, new Vector2(290f, -222f - i * 46f), new Vector2(440f, 25f), RecorderSetup.Bone, 0f, 1.05f);
+                row.rectTransform.anchorMin = row.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                return row;
+            }).ToArray();
+            var pencil = RecorderSetup.Source("The pencil for the lists", sounds, 1f, 10f, 0.4f);
+            pencil.spatialBlend = 0f;
+            pencil.ignoreListenerPause = true;
+            var menu = panel.gameObject.AddComponent<Menu>();
+            RecorderSetup.Wire(menu, ("all", Faded(panel)), ("rows", rows), ("pencil", pencil), ("stroke", RecorderSetup.Sound("Story/Stroke")));
+            Colours(menu, ("plain", RecorderSetup.Bone), ("chosen", RecorderSetup.Mustard));
+            return menu;
+        }
+
+        static void Colours(Component on, params (string field, Color colour)[] list)
+        {
+            var data = new SerializedObject(on);
+            foreach (var (field, colour) in list) data.FindProperty(field).colorValue = colour;
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+}

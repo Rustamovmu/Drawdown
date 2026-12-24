@@ -63,6 +63,7 @@ namespace Drawdown.EditorTools
             var corner = Today("Bosun's corner");
             RecorderSetup.AddBosun(corner, GroundY(16f) + 0.32f);
             corner.GetComponent<BelongsTo>().minds = corner.GetComponentsInChildren<Dog>();
+            ChapterSetup.Loudspeaker(Today("Odell's corner"));
             VehicleSetup.Add(Today("Cars and bicycles"));
             var folk = Today("Townspeople");
             FolkSetup.Add(folk);
@@ -79,6 +80,7 @@ namespace Drawdown.EditorTools
             VehicleSetup.Cross(wren);
             WeaponSetup.Cross(wren);
             SoundtrackSetup.Add(Group("Soundtrack"), wren);
+            ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
 
             AssetDatabase.SaveAssets();

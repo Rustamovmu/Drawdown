@@ -31,6 +31,9 @@ namespace Drawdown
 
         public Feeling Now { get; private set; }
 
+        /// <summary>Somebody is talking, or something else has to be heard.</summary>
+        public bool Hushed { get; set; }
+
         public static float Level(Feeling feeling, Part part) => Levels[(int)feeling][(int)part];
 
         public static Feeling Feel(float lowTownShare, Mood mood, float nearness, float sinceStart)
@@ -71,7 +74,7 @@ namespace Drawdown
             float breath = Now == Feeling.Wandering ? Mathf.Lerp(0.3f, 1f, 0.5f + 0.5f * Mathf.Cos((since - OpeningLasts) / Breath * 2f * Mathf.PI)) : 1f;
             float seconds = Now == Feeling.Hunted ? 0.7f : Now == Feeling.Opening ? 3f : 6f;
             for (int i = 0; i < parts.Length; i++)
-                parts[i].volume = Mathf.MoveTowards(parts[i].volume, Level(Now, (Part)i) * breath * Master, deltaTime / seconds);
+                parts[i].volume = Mathf.MoveTowards(parts[i].volume, Level(Now, (Part)i) * breath * Master * (Hushed ? 0.12f : 1f), deltaTime / (Hushed ? 2f : seconds));
         }
     }
 }

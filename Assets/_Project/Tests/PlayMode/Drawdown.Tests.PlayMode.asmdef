@@ -7,7 +7,8 @@
         "UnityEditor.TestRunner",
         "Unity.InputSystem",
         "Unity.Cinemachine",
-        "Unity.RenderPipelines.Universal.Runtime"
+        "Unity.RenderPipelines.Universal.Runtime",
+        "YarnSpinner.Unity"
     ],
     "autoReferenced": false,
     "overrideReferences": true,

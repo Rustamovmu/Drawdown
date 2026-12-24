@@ -63,7 +63,8 @@ def find(folder, *ends):
 def scanned(folder, part=""):
     """The pictures of a Poly Haven scan."""
     colour = picture(find(folder, part + "_diff_1k"))
-    bumps = picture(find(folder, part + "_nor_gl_1k"), True)
+    bumps = find(folder, part + "_nor_gl_1k")
+    bumps = picture(bumps, True) if bumps else np.full_like(colour, 0.5) + np.array([0, 0, 0.5], np.float32)
     rough = picture(find(folder, part + "_rough_1k"), True)[:, :, 0]
     metal = find(folder, part + "_metal_1k")
     metal = picture(metal, True)[:, :, 0] if metal else np.zeros_like(rough)
@@ -121,9 +122,10 @@ def one_mesh(name, objects, turn, fewer=1.0, scale=1.0, origin=(0, 0, 0), shift=
         layer.name = "UVMap"
         layer.active = True
         if shift:
-            wide, along = shift(o)
-            for d in layer.data:
-                d.uv = (d.uv[0] * wide + along, d.uv[1])
+            for p in o.data.polygons:
+                wide, along = shift(o, o.data.materials[p.material_index].name)
+                for i in p.loop_indices:
+                    layer.data[i].uv = (layer.data[i].uv[0] * wide + along, layer.data[i].uv[1])
         o.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
     if len(objects) > 1:
@@ -156,7 +158,7 @@ def rifle():
     parts = [o for o in bring(main, None) if "bullet" not in o.name]
     a, b = scanned(main), scanned(main, "_accesories")
     # Two sets of pictures side by side on one sheet: the rifle on the left, its scope and cloth on the right.
-    return one_mesh("Rifle", parts, ALONG_X, 0.62, origin=(-0.335, 0, -0.012), shift=lambda o: (0.5, 0.5 if "scope" in o.name or "wrap" in o.name else 0.0)), [np.hstack([x, y]) for x, y in zip(a, b)]
+    return one_mesh("Rifle", parts, ALONG_X, 0.62, origin=(-0.335, 0, -0.012), shift=lambda o, _: (0.5, 0.5 if "scope" in o.name or "wrap" in o.name else 0.0)), [np.hstack([x, y]) for x, y in zip(a, b)]
 
 
 def pistol():
@@ -280,4 +282,5 @@ def main():
         print("[weapon] %-8s %5d triangles  x %.3f..%.3f  y %.3f..%.3f  z %.3f..%.3f" % (name, sum(len(p.vertices) - 2 for p in it.data.polygons), -hi[0], -lo[0], lo[2], hi[2], -hi[1], -lo[1]))
 
 
-main()
+if __name__ == "__main__":
+    main()

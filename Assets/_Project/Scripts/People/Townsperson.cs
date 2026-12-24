@@ -35,6 +35,7 @@ namespace Drawdown
         const float HipsAbove = 0.095f;
         const float FaceSeenFrom = 14f;
         const float NeckTurns = 68f, NeckNods = 28f;
+        const float TallOnes = 2.2f; // where the face of the one who lights the lamps is
         const int Solid = Physics.DefaultRaycastLayers & ~(1 << Layer);
 
         static readonly int SpeedValue = Animator.StringToHash("Speed"), DoingNumber = Animator.StringToHash("Doing"), WaveTrigger = Animator.StringToHash("Wave");
@@ -58,6 +59,7 @@ namespace Drawdown
         Animator body;
         Transform hips, head;
         Rider rider;
+        Usable expects;
         Mind mind = Mind.Busy;
         int stop, line;
         float left, speed, sinceSpoke = 99f, sinceWaved, talking, attention, listens;
@@ -89,6 +91,33 @@ namespace Drawdown
 
         public void Knows(Transform player) => wren = player;
 
+        /// <summary>Wren has stopped to talk with them: they stay, turn to her and leave everything else.</summary>
+        public bool InTalk { get; private set; }
+
+        public void Converse(bool on)
+        {
+            InTalk = on;
+            speed = 0f;
+            metHer = true; // no passing remark on top of it
+            sinceSpoke = 0f;
+            if (Afraid || mind == Mind.Dodging) mind = Mind.OnTheWay;
+        }
+
+        /// <summary>They say something for so many seconds.</summary>
+        public void Speak(float seconds) => talking = seconds;
+
+        Transform watchesFrom, watched;
+
+        /// <summary>They stand there and look the way it looks, until there is nothing to see any more.</summary>
+        public void Watch(Transform from, Transform whom = null)
+        {
+            watched = whom;
+            if (from == null && watchesFrom != null) mind = Mind.OnTheWay;
+            watchesFrom = from;
+            speed = 0f;
+            if (from != null) transform.SetPositionAndRotation(from.position, from.rotation);
+        }
+
         void Awake()
         {
             body = GetComponent<Animator>();
@@ -98,6 +127,7 @@ namespace Drawdown
                 head = body.GetBoneTransform(HumanBodyBones.Head);
             }
             if (wren != null) rider = wren.GetComponent<Rider>();
+            expects = GetComponent<Usable>();
             sinceWaved = Random.Range(40f, 95f);
             nextBlink = Random.Range(0.5f, 4f);
             if (round.Length > 0) left = round[0].seconds;
@@ -130,7 +160,7 @@ namespace Drawdown
             if (loud > 0.3f) listens = 2.4f;
             if (sound.Carry < Alarming || sound.Echo) return;
             listens = 4f;
-            if (seated) return;
+            if (seated || InTalk || watchesFrom != null) return;
             mind = mind == Mind.Hiding ? Mind.Hiding : Mind.Afraid;
             left = HidesFor;
         }
@@ -140,6 +170,11 @@ namespace Drawdown
         public void Tick(float deltaTime)
         {
             if (round.Length == 0) return;
+            if (InTalk || watchesFrom != null)
+            {
+                Stay(deltaTime);
+                return;
+            }
             if (!seated) Dodge();
             float wanted = 0f;
             switch (mind)
@@ -182,6 +217,16 @@ namespace Drawdown
             if (body == null) return;
             body.SetFloat(SpeedValue, speed, 0.09f, deltaTime);
             body.SetInteger(DoingNumber, mind == Mind.Busy ? (int)(seated && listens > 0f ? Doing.SitLook : round[stop].doing) : mind == Mind.Hiding ? (int)Doing.LookAround : (int)Doing.Idle);
+        }
+
+        void Stay(float deltaTime)
+        {
+            talking -= deltaTime;
+            Notices = InTalk;
+            if (InTalk && !seated) TurnTo(wren.position - transform.position, TurnsOnTheSpotBy, deltaTime);
+            if (body == null) return;
+            body.SetFloat(SpeedValue, 0f, 0.09f, deltaTime);
+            body.SetInteger(DoingNumber, (int)(seated ? Doing.Sit : Chatting ? Doing.Talk1 : Doing.Wait));
         }
 
         // ---- getting about ----
@@ -267,7 +312,7 @@ namespace Drawdown
                 sinceWaved = 0f;
                 if (body != null) body.SetTrigger(WaveTrigger);
             }
-            if (!Notices || metHer || far > SpeaksFrom || says.Length == 0 || (rider != null && rider.Riding != null)) return;
+            if (!Notices || metHer || far > SpeaksFrom || says.Length == 0 || expects != null && expects.Open || (rider != null && rider.Riding != null)) return;
             metHer = true;
             sinceSpoke = 0f;
             string words = says[line++ % says.Length];
@@ -277,12 +322,12 @@ namespace Drawdown
 
         void OnAnimatorIK(int layer)
         {
-            bool sound = !Notices && listens > 0f;
+            bool sound = !Notices && (watched != null || listens > 0f);
             attention = Mathf.MoveTowards(attention, Notices || sound ? 1f : 0f, 2.6f * Time.deltaTime);
             if (attention <= 0f) return;
             float share = Mathf.SmoothStep(0f, 1f, attention);
             body.SetLookAtWeight(share, seated ? 0.06f : 0.12f, 0.9f, 0.7f, 0.45f);
-            Vector3 at = Notices ? wren.position + Vector3.up * (rider != null && rider.Riding != null ? 0.75f : 1.42f) : noise + Vector3.up;
+            Vector3 at = Notices ? wren.position + Vector3.up * (rider != null && rider.Riding != null ? 0.75f : 1.42f) : watched != null ? watched.position + Vector3.up * TallOnes : Source();
             if (Notices || sound)
             {
                 // A neck only turns so far. What is behind them, they look for over the shoulder.
@@ -293,6 +338,9 @@ namespace Drawdown
             }
             body.SetLookAtPosition(head.position + transform.rotation * Quaternion.Euler(-looking.y, looking.x, 0f) * Vector3.forward * 3f);
         }
+
+        /// <summary>Most noises come from the ground, and what makes them stands on it. What hangs or stands higher is looked at itself.</summary>
+        Vector3 Source() => new Vector3(noise.x, Mathf.Min(noise.y + 1f, Mathf.Max(noise.y, head.position.y)), noise.z);
 
         Vector2 looking;
 

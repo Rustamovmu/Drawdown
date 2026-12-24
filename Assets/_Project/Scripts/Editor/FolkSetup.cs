@@ -20,6 +20,8 @@ namespace Drawdown.EditorTools
                 "THAT WATER COVERED MY KITCHEN IN 1954.", "WE LEFT THE LAMPS BURNING, YOU KNOW.", "IF YOU SEE A GREEN LIGHT, KEEP QUIET.");
             Person(parent, "Lyle", "LYLE", false, new[] { Street(4.6f, 56f, 40f, Doing.LookAround, 7f), Street(4.6f, 30f, 200f, Doing.TouchFace, 6f) }, Street(4.6f, 58f, 0f).at,
                 "ODELL PLAYS THE SAME SONG AT THREE EVERY NIGHT.", "THERE'S A VOICE UNDER THE MUSIC. YOU HEAR IT?");
+            Person(parent, "Odell", "ODELL", false, new[] { Street(8.3f, 60.6f, 72f, Doing.Wait, 26f), Street(8.1f, 57.6f, -80f, Doing.LookAround, 9f) }, Street(8.0f, 54.2f, -90f).at,
+                "HE HASN'T STOPPED SINCE TUESDAY.", "MIND THE WIRE. IT'S ALL THAT HOLDS THE AERIAL UP.");
             Person(parent, "Bram", "BRAM", false, new[] { Street(-4.7f, 74.5f, 25f, Doing.Wait, 22f), Street(-4.7f, 80f, 10f, Doing.LookAround, 12f) }, Street(-4.7f, 72f, 0f).at,
                 "NOTHING BITES SINCE THEY PULLED THE PLUG.", "SOLD A MAN SOME ROPE. HE PAID IN WET OLD COINS.");
 
@@ -47,7 +49,7 @@ namespace Drawdown.EditorTools
             foreach (var person in parent.GetComponentsInChildren<Townsperson>()) RecorderSetup.Wire(person, ("wren", wren.transform));
 
             var screen = Object.FindFirstObjectByType<TapeHud>().transform;
-            var panel = RecorderSetup.Panel("What people say", screen, new Vector2(0f, 176f), new Vector2(1100f, 70f));
+            var panel = RecorderSetup.Panel("What people say", screen, new Vector2(0f, 244f), new Vector2(1100f, 70f));
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0f);
             var group = panel.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;

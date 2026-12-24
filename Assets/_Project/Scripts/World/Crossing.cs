@@ -13,6 +13,7 @@ namespace Drawdown
         const float TapeReach = 4.5f, HerReach = 6f;            // metres from the thin place
         const float DrawsIn = 1.15f, SmallestRadius = 0.45f;    // it pulls together first, as long as the bell takes to swell
         const float Burst = 8f, Quickens = 2.18f;               // metres after the first second, and how it speeds up
+        const float Wakes = 0.4f;                               // metres a second, when it shows for the first time
         const float EndOfTheWorld = 190f;
         const float LowTownAir = 1.5f;                          // sound travels strangely there
 
@@ -32,6 +33,19 @@ namespace Drawdown
         public Town Here { get; private set; } = Town.PellLake;
 
         public bool Underway => elapsed >= 0f;
+
+        /// <summary>Nothing shows yet, nothing can be heard, and no tape opens it.</summary>
+        public bool Sleeping
+        {
+            get => sleeping;
+            set
+            {
+                sleeping = value;
+                if (sleeping && !Underway) Front = 0f;
+            }
+        }
+
+        bool sleeping;
 
         /// <summary>How far the other town reaches, in metres from this spot.</summary>
         public float Front { get; private set; } = RestingRadius;
@@ -80,6 +94,7 @@ namespace Drawdown
                 if (open > 0f && Here == outside && Front > Away(Eyes)) Arrive(outside.Other());
                 if (Front >= EndOfTheWorld) Settle(outside.Other());
             }
+            else if (!Sleeping) Front = Mathf.MoveTowards(Front, RestingRadius, deltaTime * Wakes);
             Show();
         }
 
@@ -95,7 +110,7 @@ namespace Drawdown
         {
             outside = town;
             elapsed = -1f;
-            Front = RestingRadius;
+            Front = Sleeping ? 0f : RestingRadius;
         }
 
         void Arrive(Town town)
@@ -108,7 +123,7 @@ namespace Drawdown
 
         void Hear(WorldSound sound)
         {
-            if (Underway || !sound.FromTape || sound.Cue.town != outside.Other()) return;
+            if (Sleeping || Underway || !sound.FromTape || sound.Cue.town != outside.Other()) return;
             if (Away(sound.Position) > TapeReach || Away(Eyes) > HerReach) return;
             elapsed = 0f;
         }
@@ -123,7 +138,7 @@ namespace Drawdown
         {
             Vector3 at = transform.position;
             float wild = Mathf.Lerp(0.34f, 3.2f, Mathf.InverseLerp(RestingRadius, 40f, Front));
-            float bright = Underway ? Mathf.Lerp(0.4f, 2.4f, elapsed / DrawsIn) : 0.4f; // hardly more than wet tarmac, until it opens
+            float bright = Underway ? Mathf.Lerp(0.4f, 2.4f, elapsed / DrawsIn) : 0.4f * Mathf.Clamp01(Front / RestingRadius); // hardly more than wet tarmac, until it opens
             Shader.SetGlobalVector(ThinPlace, new Vector4(at.x, at.y, at.z, Front));
             Shader.SetGlobalVector(ThinEdge, new Vector4((float)outside, wild, bright, LowTownShare));
             Shader.SetGlobalVector(WrenAt, new Vector4(Eyes.x, Eyes.y, Eyes.z, 1f));

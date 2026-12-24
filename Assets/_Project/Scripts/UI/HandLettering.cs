@@ -23,9 +23,25 @@ namespace Drawdown
             {
                 if (words == value) return;
                 words = value;
+                written = int.MaxValue;
                 SetVerticesDirty();
             }
         }
+
+        /// <summary>How many of the letters are on the page already. Usually all of them.</summary>
+        public int Written
+        {
+            get => written;
+            set
+            {
+                value = Mathf.Clamp(value, 0, words.Length);
+                if (Mathf.Min(written, words.Length) == value) return;
+                written = value;
+                SetVerticesDirty();
+            }
+        }
+
+        int written = int.MaxValue;
 
         public void Style(float alignment, float pen)
         {
@@ -33,13 +49,28 @@ namespace Drawdown
             penWidth = pen;
         }
 
+        /// <summary>How wide the words are on the page.</summary>
+        public float Width
+        {
+            get
+            {
+                Rect box = rectTransform.rect;
+                return Mathf.Min(box.width, Letters() * box.height / HandAlphabet.LetterHeight);
+            }
+        }
+
+        float Letters()
+        {
+            float width = -Gap;
+            foreach (char letter in words) width += Advance(letter);
+            return width;
+        }
+
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
-            float width = 0f;
-            foreach (char letter in words) width += Advance(letter);
+            float width = Letters();
             if (width <= 0f) return;
-            width -= Gap;
 
             Rect box = rectTransform.rect;
             float scale = box.height / HandAlphabet.LetterHeight;
@@ -47,7 +78,7 @@ namespace Drawdown
             float x = box.xMin + (box.width - width * scale) * align;
             float y = box.center.y - HandAlphabet.LetterHeight * 0.5f * scale;
 
-            for (int i = 0; i < words.Length; i++)
+            for (int i = 0; i < words.Length && i < written; i++)
             {
                 if (HandAlphabet.CanWrite(words[i])) Write(mesh, i, new Vector2(x, y), scale);
                 x += Advance(words[i]) * scale;

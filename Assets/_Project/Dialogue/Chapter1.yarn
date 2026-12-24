@@ -1,0 +1,105 @@
+title: Called
+tags: air
+---
+Odell: Wren? Wren, pick up. It's Odell.
+Wren: I'm here. It's late, Odell.
+Odell: There's a station on my frequency. It went off the air in 1954.
+Wren: So somebody's playing a joke.
+Odell: Come down and hear it. And bring your tape machine.
+===
+title: Odell
+---
+Odell: You came. Good. Don't say anything yet. Listen.
+<<listen>>
+Odell: Every night, the same man and the same poem. And he always stops at the same word.
+-> Who is he?
+    Odell: The valley station had one reader. Two rooms over the mercantile, down in Old Pell.
+    Wren: Old Pell is at the bottom of the lake.
+    Odell: It was. The water's down forty feet, Wren.
+-> It's a prank.
+    Odell: I thought so too. So I pulled my aerial out of the wall.
+    Odell: He kept reading.
+-> Why show me?
+    Odell: Because you've got ears, and a machine that remembers.
+    Odell: And I didn't want to sit here alone with him again.
+Odell: Hear it, right where he stops? There's a bell behind him.
+Wren: That's the old chapel. It hasn't rung in thirty-three years.
+Odell: It rings now. Get it on tape for me, close up, without him talking over it.
+Odell: Follow the green lamps. But keep away from whoever is lighting them.
+Wren: Somebody is lighting them?
+Odell: Ada says it can't see. She says it listens.
+<<give>>
+Odell: Here. That's my own tune, on your second tape. If it gets too quiet down there, play something from home.
+<<happened MetOdell>>
+===
+title: OdellRecordTheBell
+---
+Odell: The chapel is at the far end, past the jetty. Follow the green lamps.
+Odell: And walk. Don't run. I mean it.
+===
+title: OdellPlayTheBell
+---
+Odell: Not to me, Wren. Play it in the road outside your house. Where it shines.
+===
+title: OdellShowAda
+---
+Odell: Lindqvist. I've known that name all my life. Go up and ask her.
+===
+title: Lakebed
+tags: air
+---
+Odell: You're on the mud. I can hear it in your steps.
+Odell: The bell is at the far end. Get close, and hold the red key when it rings.
+===
+title: BellOnTape
+tags: air
+---
+Odell: That's it! That's the bell. Wren, something is wrong up here.
+Odell: The road outside your house has lit up green. There's rain coming out of it.
+Wren: Out of it?
+Odell: Upwards. I think it heard you. Come and play it the bell.
+===
+title: OverThere
+tags: air
+---
+Odell: Wren? You're breaking... Wren, where...
+Wren: Odell, it's Old Pell. All of it. The lamps are lit.
+Wren: It's raining, and none of it is falling.
+Wren: I can hear him. He's reading, somewhere up the street.
+===
+title: Tore
+tags: thought
+---
+Wren: The gates were to close at midnight. It says so.
+Wren: But every clock down here stands at eight minutes to.
+Wren: They closed them early.
+===
+title: Home
+tags: air
+---
+Odell: Wren! Where were you? You were gone for eight minutes.
+Wren: He stopped reading when I took this. It's a notice, signed E. Lindqvist, lamplighter.
+Odell: Lindqvist? Wren, that's Ada's name.
+===
+title: Ada
+---
+Wren: Ada? I found this. I think it was meant for you.
+Ada: Where did you get that.
+Ada: That's Elias. That's my husband's hand.
+-> He lit the lamps?
+    Ada: Every evening. First he read a poem on the wireless, then he took his pole and went round.
+    Ada: People set their clocks by him.
+-> I heard him read.
+    Ada: Then you know he never gets to the end. That was the night.
+-> What happened?
+    Ada: He put me on the first cart. He said he would finish the street, and come.
+Ada: The gates were to close at midnight. We were halfway up the hill at eight minutes to.
+Ada: We heard it before we saw it.
+Wren: So he was still down there, with the lamps lit.
+Ada: So that the last ones could find the road.
+Ada: Nobody ever told him that we got out. He's still on his round.
+Wren: Ada, I played the chapel bell. Down in the road.
+Ada: Oh, child.
+Ada: The bell is when he lights them.
+<<happened ToldAda>>
+===

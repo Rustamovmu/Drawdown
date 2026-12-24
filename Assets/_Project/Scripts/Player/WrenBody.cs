@@ -21,6 +21,7 @@ namespace Drawdown
         const float LongestPin = 0.16f;     // further than this and she takes a step instead
         const float LetGo = 14f;
         const float ListenSeconds = 2.6f;
+        const float EyeLevel = 1.55f;
         const float HeadTurnSpeed = 3.2f;
         const float QuietestSound = 0.05f;
         const float OwnReach = 1.2f;        // sounds nearer than this come from her own hands
@@ -83,6 +84,9 @@ namespace Drawdown
         float sink, grip, attention, listenLeft, low;
         float stillFor, nextFidget, nextBlink, blink = 1f;
         Vector3 soundAt, shoulder;
+
+        /// <summary>Somebody she looks in the face, whatever she hears.</summary>
+        public Transform Regards { get; set; }
 
         void Awake()
         {
@@ -377,6 +381,11 @@ namespace Drawdown
         void OnAnimatorIK(int layer)
         {
             if (layer != 0) return;
+            if (Regards != null)
+            {
+                soundAt = Regards.position + Vector3.up * EyeLevel;
+                listenLeft = 0.2f;
+            }
             listenLeft -= Time.deltaTime;
             attention = Mathf.MoveTowards(attention, listenLeft > 0f ? 1f : 0f, HeadTurnSpeed * Time.deltaTime);
             float notice = Mathf.Lerp(1f, 0.45f, motor.Speed / 5f); // she glances while running, and looks properly when she stops
