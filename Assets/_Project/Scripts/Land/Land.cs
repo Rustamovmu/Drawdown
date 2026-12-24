@@ -219,7 +219,8 @@ namespace Drawdown
             foreach (var plot in Plots)
                 if (plot.Outside(x, z) < 0f) return plot.Gravel ? Surface.Gravel : Surface.Grass;
             if (which != null && away < which.Width * 0.5f + 1.3f) return Surface.Gravel;
-            return Inshore(x, z) > 1f ? Surface.Mud : Surface.Grass;
+            if (Inshore(x, z) > 1f) return Surface.Mud;
+            return Forest.Thickness(x, z) > 0.35f ? Surface.Leaves : Surface.Grass;
         }
 
         /// <summary>The nearest road within reach, how far its middle is, and how high it is there.</summary>

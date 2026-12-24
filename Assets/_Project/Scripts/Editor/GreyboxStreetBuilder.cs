@@ -68,6 +68,7 @@ namespace Drawdown.EditorTools
             WrenSetup.AddBody(wren);
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
             LowTownSetup.Add(wren);
+            SoundtrackSetup.Add(Group("Soundtrack"), wren);
             ForestArt.Connect(forest);
 
             AssetDatabase.SaveAssets();

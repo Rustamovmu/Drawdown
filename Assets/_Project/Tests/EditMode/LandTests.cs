@@ -95,7 +95,8 @@ namespace Drawdown.Tests
             Assert.AreEqual(Surface.Road, Land.SurfaceAt(0f, -34f));
             Assert.AreEqual(Surface.Gravel, Land.SurfaceAt(Land.Roads.First(r => r.Name == "Back lane").Points[20].x, Land.Roads.First(r => r.Name == "Back lane").Points[20].z));
             Assert.AreEqual(Surface.Mud, Land.SurfaceAt(0f, 150f));
-            Assert.AreEqual(Surface.Grass, Land.SurfaceAt(-100f, -150f));
+            Assert.AreEqual(Surface.Leaves, Land.SurfaceAt(-100f, -100f), "under the trees");
+            Assert.AreEqual(Surface.Grass, Land.SurfaceAt(-10f, 40f), "beside the street");
         }
     }
 }

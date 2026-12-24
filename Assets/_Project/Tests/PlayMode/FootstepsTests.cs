@@ -26,7 +26,7 @@ namespace Drawdown.Tests
             spawned.Add(player);
             motor = player.AddComponent<PlayerMotor>();
             cue = ScriptableObject.CreateInstance<SoundCue>();
-            cue.clips = new AudioClip[Footsteps.TakesPerSurface * 5];
+            cue.clips = new AudioClip[Footsteps.TakesPerSurface * System.Enum.GetValues(typeof(Surface)).Length];
             spawned.Add(cue);
             steps = player.AddComponent<Footsteps>();
             steps.Configure(cue);
@@ -71,6 +71,15 @@ namespace Drawdown.Tests
             for (int i = 0; i < 12; i++) steps.Land(motor.transform.position);
             foreach (var sound in heard) Assert.AreEqual((int)surface, sound.Take / Footsteps.TakesPerSurface);
             Assert.AreEqual(12, heard.Count);
+        }
+
+        [Test]
+        public void RunningSoundsLikeRunning([Values] bool run)
+        {
+            Walk(Vector2.up, run);
+            for (int i = 0; i < 20; i++) steps.Land(motor.transform.position);
+            foreach (var sound in heard) Assert.AreEqual(run, sound.Take % Footsteps.TakesPerSurface >= Footsteps.WalkingTakes);
+            for (int i = 1; i < heard.Count; i++) Assert.AreNotEqual(heard[i - 1].Take, heard[i].Take, "the same step twice running");
         }
 
         void Walk(Vector2 way, bool run = false)

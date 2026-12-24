@@ -154,7 +154,7 @@ namespace Drawdown.EditorTools
         static void AddFootsteps(GameObject player)
         {
             var takes = System.Enum.GetNames(typeof(Surface)).SelectMany(s => Enumerable.Range(1, Footsteps.TakesPerSurface).Select(i => "Steps/" + s + i));
-            var shoes = Source("Shoes", player.transform, 3f, 25f, 0.5f);
+            var shoes = Source("Shoes", player.transform, 5f, 30f, 0.85f);
             player.AddComponent<Footsteps>().Configure(Cue("Footsteps", "FOOTSTEPS", 11f, takes.ToArray()), shoes);
         }
 

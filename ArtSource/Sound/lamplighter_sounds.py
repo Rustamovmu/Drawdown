@@ -1,4 +1,4 @@
-"""Mixes the Lamplighter, the footsteps and the thrown recorder out of free recordings.
+"""Mixes the Lamplighter and the thrown recorder out of free recordings.
 
 blender --background --factory-startup --python lamplighter_sounds.py -- <download folder> <Audio folder>
 (Blender, because it can read .ogg files.) Everything used is CC0:
@@ -79,15 +79,6 @@ def loop(x, over=0.5):
     head = x[:k] * up + x[-k:] * up[::-1]
     return np.concatenate([head, x[k:-k]])
 
-
-# ---- Wren's shoes ----
-for name, source, pitches in (("Road", "steps/stone01.ogg", (0.82, 0.88, 0.94)), ("Gravel", "steps/gravel.ogg", (0.95, 1.05, 1.15)), ("Mud", "steps/mud02.ogg", (0.8, 0.9, 1.0))):
-    for i, p in enumerate(pitches):
-        write("Steps/%s%d" % (name, i + 1), prompt(lowpass(take(source, p), 5200)))
-for i, source in enumerate(("wood01", "wood02", "wood03")):
-    write("Steps/Wood%d" % (i + 1), prompt(take("steps/%s.ogg" % source, 0.9)))
-for i, (source, p) in enumerate((("leaves01", 0.9), ("leaves01", 1.1), ("leaves02", 1.0))):
-    write("Steps/Grass%d" % (i + 1), prompt(lowpass(take("steps/%s.ogg" % source, p), 4200)))
 
 # ---- the Lamplighter ----
 for i, (wood, p, creak, at) in enumerate((("wood03", 0.42, "floor_creak1", 0.5), ("wood01", 0.38, "floor_creak2", 0.7), ("wood03", 0.36, "floor_creak3", 0.8))):

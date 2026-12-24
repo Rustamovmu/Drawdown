@@ -1,0 +1,175 @@
+"""Cuts Wren's footsteps, the sounds of the forest and the music out of free recordings.
+
+blender --background --factory-startup --python country_sounds.py -- <download folder> <Audio folder> [steps] [nature] [music]
+(Blender, because it can read .flac and .mp3 and write .ogg.) Everything used is CC0:
+
+- steps/, nature/   the BigSoundBank, by Joseph Sardin; the number of each file is in its address, for example
+                    https://bigsoundbank.com/search?q=1318
+- music/            80s Mysterywave (five separate tracks)   https://opengameart.org/content/80s-mysterywave-music
+                    Echoes of the Past                       https://opengameart.org/node/179959
+"""
+import glob
+import os
+import sys
+
+import aud
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from make_sounds import RATE, highpass, lowpass, save  # noqa: E402
+
+FROM, TO, *PARTS = sys.argv[sys.argv.index("--") + 1:]
+PARTS = PARTS or ["steps", "nature", "music"]
+
+
+def read(folder, name, mono=True, start=0.0, length=None):
+    path = next(p for p in sorted(glob.glob(os.path.join(FROM, folder, name + ".*"))) if os.path.getsize(p) > 1000)
+    sound = aud.Sound(path)
+    rate, x = int(sound.specs[0]), sound.data().astype(float)
+    x = x[int(start * rate):int((start + length) * rate) if length else None]
+    if mono:
+        x = x.mean(axis=1, keepdims=True)
+    if rate != RATE:
+        n = int(len(x) / rate * RATE)
+        t = np.linspace(0, len(x) - 1, n)
+        x = np.stack([np.interp(t, np.arange(len(x)), c) for c in x.T], axis=1)
+    return x[:, 0] if mono else x
+
+
+def out(name):
+    path = os.path.join(TO, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return path
+
+
+# ---- shoes ----
+
+def level(x, hop=220):
+    n = len(x) // hop
+    return np.sqrt((x[:n * hop].reshape(n, hop) ** 2).mean(axis=1)), hop
+
+
+def footfalls(x, apart, longest):
+    """Every step in a recording: where the shoe lands, cut free of the one after it."""
+    e, hop = level(x)
+    k = np.hanning(13)
+    s = np.convolve(e, k / k.sum(), "same")
+    reach = int(apart * RATE / hop)
+    peaks = []
+    for i in range(3, len(s) - 3):
+        if s[i] > s.mean() and s[i] == s[max(0, i - reach):i + reach + 1].max() and (not peaks or i - peaks[-1] > reach):
+            peaks.append(i)
+    starts = []
+    for p in peaks:
+        i = p
+        while i > 0 and p - i < int(0.14 * RATE / hop) and e[i] > e[p - 3:p + 4].max() * 0.16:
+            i -= 1
+        starts.append(max(0, i * hop - int(0.006 * RATE)))
+    cut = []
+    quiet = np.percentile(e, 8) + 1e-6
+    for i, a in enumerate(starts):
+        b = min(a + int(longest * RATE), starts[i + 1] - int(0.01 * RATE) if i + 1 < len(starts) else len(x))
+        if b - a < 0.27 * RATE:
+            continue
+        piece = x[a:b].copy()
+        before = np.sqrt((x[max(0, a - 1500):a] ** 2).mean()) if a > 100 else quiet
+        loud = level(piece)[0].max()
+        cut.append((loud, loud / (before + quiet), piece))
+    return cut
+
+
+def choose(cut, count):
+    """The cleanest ones that are about as loud as most of the others."""
+    middle = np.median([c[0] for c in cut])
+    fair = [c for c in cut if 0.5 * middle < c[0] < 2.2 * middle] or cut
+    return [c[2] for c in sorted(fair, key=lambda c: -c[1])[:count]]
+
+
+def shoe(piece, loud):
+    rise, fall = int(0.003 * RATE), int(min(0.09 * RATE, len(piece) * 0.4))
+    piece[:rise] *= np.linspace(0, 1, rise)
+    piece[-fall:] *= np.linspace(1, 0, fall) ** 1.5
+    strong = np.sort(level(piece)[0])[-12:].mean()
+    return np.tanh(piece / strong * loud * 1.0)  # rounds off the odd sharp click
+
+
+WALKING, RUNNING = 6, 4
+if "steps" in PARTS:
+    for old in glob.glob(os.path.join(TO, "Steps", "*.wav")):
+        os.remove(old)
+    for ground, walk, run, dull, loud in (
+            ("Road", ["1318"], ["0514"], 9000, 0.30), ("Grass", ["1253", "0854"], ["1254"], 9000, 0.22), ("Gravel", ["3216", "3202"], ["3202"], 14000, 0.30),
+            ("Wood", ["1515", "1516", "1517"], ["1516"], 9000, 0.30), ("Mud", ["0495"], ["0495"], 9000, 0.27), ("Leaves", ["2889"], ["0137"], 12000, 0.26)):
+        taken = 0
+        for sources, count, apart, longest in ((walk, WALKING, 0.17, 0.52), (run, RUNNING, 0.13, 0.36)):
+            cut = [c for name in sources for c in footfalls(highpass(read("steps", name), 45), apart, longest)]
+            pieces = choose(cut, count + (WALKING if walk == run else 0))
+            if walk == run:
+                pieces = pieces[:count] if count == WALKING else pieces[WALKING:]
+            assert len(pieces) == count, (ground, len(pieces))
+            for piece in pieces:
+                taken += 1
+                x = shoe(lowpass(piece, dull), loud * (1.0 if count == WALKING else 1.15))
+                save(out("Steps/%s%d.wav" % (ground, taken)), x, min(0.95, np.abs(x).max()))
+            print("[sound] %-6s %s: %3d steps found, %d kept, %s s long, best %.0f times louder than the quiet before them" % (
+                ground, "walk" if count == WALKING else "run ", len(cut), count, "/".join("%.2f" % (len(p) / RATE) for p in pieces), np.median([c[1] for c in cut])))
+
+
+# ---- things that go round for ever ----
+
+def write_ogg(name, x):
+    x = np.atleast_2d(x.T).T.astype(np.float32)
+    path = out(name + ".ogg")
+    aud.Sound.buffer(np.ascontiguousarray(x), RATE).write(path, RATE, x.shape[1], aud.FORMAT_FLOAT32, aud.CONTAINER_OGG, aud.CODEC_VORBIS, 144000 if x.shape[1] > 1 else 88000)
+    back = aud.Sound(path).data()
+    print("[sound] %-22s %.1f s, %d channel(s), %.2f MB, %d samples wanted, %d written" % (name, len(x) / RATE, x.shape[1], os.path.getsize(path) / 1e6, len(x), len(back)))
+
+
+def ring(x, length, over):
+    """`length` seconds that end where they began: what comes after the end is laid over the beginning."""
+    n, k = int(round(length * RATE)), int(over * RATE)
+    y = x[:n].copy()
+    up = np.sqrt(np.linspace(0, 1, k)).reshape((-1,) + (1,) * (x.ndim - 1))
+    y[:k] = y[:k] * up + x[n:n + k] * up[::-1]
+    return y
+
+
+def calm(x, length):
+    """The stretch in which the least happens: no single bird, car or bump that would be noticed the second time."""
+    e, hop = level(x, RATE // 10)
+    n = int(length * 10)
+    db = 20 * np.log10(e + 1e-6)
+    return min(range(0, max(1, len(db) - n), 5), key=lambda i: np.percentile(db[i:i + n], 97) - np.percentile(db[i:i + n], 20)) * hop
+
+
+def even(x, loud):
+    return np.tanh(x / np.sqrt((x ** 2).mean()) * loud)
+
+
+if "nature" in PARTS:
+    # Beds: always there, never noticed.
+    for name, source, length, low, high, loud in (("Wind", "0904", 48, 60, 7000, 0.10), ("Crickets", "1020", 30, 1800, 16000, 0.07), ("ForestNight", "0555", 24, 120, 12000, 0.08), ("Boughs", "1051", 60, 80, 7000, 0.10)):
+        x = lowpass(highpass(read("nature", source), low), high)
+        at = calm(x, length + 3)
+        write_ogg("Nature/" + name, even(ring(x[at:], length, 2.5), loud))
+    # Things that happen once in a while, somewhere between the trees.
+    for name, source, start, length, low in (("Owl1", "1764", 0, 8, 250), ("Owl2", "1763", 0, 9, 250), ("Owl3", "0936", 0, 12, 250), ("Owl4", "0429", 0, 12, 250), ("Twig1", "1299", 0, 2.2, 90), ("Twig2", "1299", 2.4, 2.4, 90), ("Twig3", "1300", 0, 2, 90)):
+        if not glob.glob(os.path.join(FROM, "nature", source + ".*")):
+            continue
+        x = highpass(read("nature", source, start=start, length=length), low)
+        k = int(0.15 * RATE)
+        x[:k // 10] *= np.linspace(0, 1, k // 10)
+        x[-k:] *= np.linspace(1, 0, k)
+        write_ogg("Nature/" + name, x / np.abs(x).max() * 0.8)
+
+if "music" in PARTS:
+    # Eighty beats a minute, so a bar is three seconds. All five begin together and are cut at the same bars.
+    BAR, FIRST, BARS = 3.0, 16, 32
+    for part, source in (("Piano", "background_piano"), ("Bass", "base_1"), ("Drums", "drum_machine"), ("Lead", "lead_wobbling"), ("Guitar", "melody_guitar")):
+        x = read("music", source, mono=False, start=FIRST * BAR, length=BARS * BAR + 1)
+        a, b = read("music", source, start=FIRST * BAR, length=6), read("music", source, start=(FIRST + BARS) * BAR, length=6)
+        ea, eb = level(a, 2205)[0], level(b, 2205)[0]
+        print("[sound] %s: the bars after the end are %.2f like the first ones" % (part, np.corrcoef(ea, eb)[0, 1]))
+        write_ogg("Music/" + part, np.clip(ring(x, BARS * BAR, 0.05), -0.99, 0.99))
+    x = read("music", "echoes_of_the_past", mono=False)
+    write_ogg("Music/Echoes", np.clip(ring(x, len(x) / RATE - 3.2, 3.0) * 0.9, -0.99, 0.99))

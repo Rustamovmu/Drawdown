@@ -52,6 +52,7 @@ namespace Drawdown.Tests
             float road = NoiseModel.Radius(Walk, Stance.Standing, Surface.Road);
             Assert.Greater(NoiseModel.Radius(Walk, Stance.Standing, Surface.Gravel), road);
             Assert.Less(NoiseModel.Radius(Walk, Stance.Standing, Surface.Grass), road);
+            Assert.Greater(NoiseModel.Radius(Walk, Stance.Standing, Surface.Leaves), road, "dry leaves give her away");
         }
     }
 }

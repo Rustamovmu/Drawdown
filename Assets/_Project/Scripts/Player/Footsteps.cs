@@ -6,9 +6,10 @@ namespace Drawdown
     [RequireComponent(typeof(PlayerMotor))]
     public class Footsteps : MonoBehaviour
     {
-        /// <summary>The cue holds this many takes for each kind of ground, in the order of <see cref="Surface"/>.</summary>
-        public const int TakesPerSurface = 3;
+        /// <summary>The cue holds this many takes for each kind of ground, in the order of <see cref="Surface"/>: first walking, then running.</summary>
+        public const int WalkingTakes = 6, RunningTakes = 4, TakesPerSurface = WalkingTakes + RunningTakes;
         const float LoudestRadius = 11f;
+        const float RunsAbove = 3.2f; // metres a second
 
         [SerializeField] SoundCue steps;
         [SerializeField] AudioSource shoes;
@@ -29,14 +30,16 @@ namespace Drawdown
         {
             float carry = motor.NoiseRadius;
             if (carry <= 0f) return;
-            int one = Random.Range(0, TakesPerSurface);
-            if (one == last) one = (one + 1) % TakesPerSurface; // never the same one twice running
+            bool running = motor.Speed > RunsAbove;
+            int first = running ? WalkingTakes : 0, count = running ? RunningTakes : WalkingTakes;
+            int one = first + Random.Range(0, count);
+            if (one == last) one = first + (one - first + 1) % count; // never the same one twice running
             last = one;
             int take = (int)motor.Underfoot * TakesPerSurface + one;
             if (shoes != null)
             {
                 shoes.pitch = Random.Range(0.93f, 1.07f);
-                shoes.PlayOneShot(steps.clips[take], Mathf.Clamp01(carry / LoudestRadius));
+                shoes.PlayOneShot(steps.clips[take], Mathf.Sqrt(Mathf.Clamp01(carry / LoudestRadius)));
             }
             WorldSound.Make(new WorldSound(steps, take, at, carry));
         }

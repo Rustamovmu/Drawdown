@@ -34,6 +34,13 @@ Since 24 December 2026 the town is no longer painted. Every surface is a photo s
 - **Nothing real.** No existing brand, chain or place on any sign.
 - **Budget.** 16 ms a frame at 1920 x 1080 on an M3 Pro, measured with Drawdown > Measure frame cost. Deep forest is the hardest place.
 
+## Sound
+
+- **Real recordings.** Steps, wind, owls and doors are recorded, not made up. `ArtSource/Sound/country_sounds.py` cuts them: ten takes for each kind of ground, six walking and four running.
+- **The music knows what is happening.** `Score.cs` runs five parts side by side and only changes how loud each is: the theme at the start, piano on a walk, bass when it is near, drums only when it hunts her. Every part is exactly 32 bars (96 s at 80 beats a minute), so they never drift apart.
+- **Silence is a warning.** Crickets stop when something loud passes, and when the Lamplighter is near. The player learns this without being told.
+- **Walls are heard.** Inside a room the wind is dull and low. A roof without walls is not a room.
+
 ## Palette
 
 | Use | Colours |

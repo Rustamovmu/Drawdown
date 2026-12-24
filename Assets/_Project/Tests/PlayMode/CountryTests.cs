@@ -56,7 +56,7 @@ namespace Drawdown.Tests
             Put(new Vector3(0f, Land.StreetY(-10f) + 0.2f, -10f));
             foreach (var goal in new[] { new Vector2(0f, -32f), new Vector2(-24f, -36f), new Vector2(-30f, -47f), new Vector2(-64f, -52f), new Vector2(-72f, -84f) })
                 yield return WalkTo(goal);
-            Assert.AreEqual(Surface.Grass, motor.Underfoot);
+            Assert.AreEqual(Surface.Leaves, motor.Underfoot);
             Assert.Greater(Forest.Thickness(-72f, -84f), 0.1f);
         }
 

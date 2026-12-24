@@ -4,7 +4,7 @@ namespace Drawdown
 {
     public enum Stance { Standing, Crouching }
 
-    public enum Surface { Road, Grass, Gravel, Wood, Mud }
+    public enum Surface { Road, Grass, Gravel, Wood, Mud, Leaves }
 
     /// <summary>How far away a footstep can be heard, in metres. The Lamplighter hunts with this number.</summary>
     public static class NoiseModel
@@ -29,6 +29,7 @@ namespace Drawdown
             {
                 case Surface.Grass: return 0.7f;
                 case Surface.Mud: return 0.85f;
+                case Surface.Leaves: return 1.15f;
                 case Surface.Wood: return 1.25f;
                 case Surface.Gravel: return 1.5f;
                 default: return 1f;
