@@ -25,10 +25,14 @@ namespace Drawdown
         const float QuietestSound = 0.05f;
         const float OwnReach = 1.2f;        // sounds nearer than this come from her own hands
         const float QuickestSteps = 0.2f;   // seconds between two landings of the same shoe
-        const int HandLayer = 1;
+        const int HandLayer = 1, LeftHandLayer = 2;
+        const float HipsAbove = 0.095f;     // her hip joints over whatever she sits on
+        const float LeanInCar = 13f, LeanOnBicycle = 27f;
+        const float StandsStill = 0.35f;    // slower than this she puts a foot down
 
         static readonly int SpeedValue = Animator.StringToHash("Speed");
         static readonly int CrouchingFlag = Animator.StringToHash("Crouching");
+        static readonly int RidingFlag = Animator.StringToHash("Riding");
         static readonly int FidgetNumber = Animator.StringToHash("Fidget");
         static readonly int FidgetTrigger = Animator.StringToHash("LookAround");
 
@@ -53,10 +57,11 @@ namespace Drawdown
             public Quaternion Turn;
         }
 
-        [SerializeField] Limb leftLeg, rightLeg, rightArm;
+        [SerializeField] Limb leftLeg, rightLeg, rightArm, leftArm;
         [SerializeField] Transform leftToe, rightToe;
         [SerializeField] Transform hips;
-        [SerializeField] Transform palm;
+        [SerializeField] Transform palm, leftPalm;
+        [SerializeField] Transform neck;
         [SerializeField] SkinnedMeshRenderer face;
         [SerializeField] RecorderCarrier carrier;
         [SerializeField] LayerMask ground = Physics.DefaultRaycastLayers;
@@ -64,6 +69,9 @@ namespace Drawdown
         Animator moves;
         PlayerMotor motor;
         Footsteps steps;
+        Rider rider;
+        Quaternion[] flat;
+        float footDown;
         Foot[] feet;
         int leftLid, rightLid;
         float sink, grip, attention, listenLeft, low;
@@ -75,6 +83,8 @@ namespace Drawdown
             moves = GetComponent<Animator>();
             motor = GetComponentInParent<PlayerMotor>();
             steps = GetComponentInParent<Footsteps>();
+            rider = GetComponentInParent<Rider>();
+            flat = new[] { Quaternion.Inverse(transform.rotation) * leftLeg.end.rotation, Quaternion.Inverse(transform.rotation) * rightLeg.end.rotation };
             feet = new[] { new Foot { Limb = leftLeg, Toe = leftToe }, new Foot { Limb = rightLeg, Toe = rightToe } };
             foreach (Foot foot in feet) foot.ToeHeight = foot.Toe.position.y - transform.position.y;
             shoulder = transform.InverseTransformPoint(rightArm.start.position);
@@ -97,6 +107,8 @@ namespace Drawdown
 
         void Update()
         {
+            moves.SetBool(RidingFlag, Riding != null);
+            if (Riding != null) stillFor = 0f;
             moves.SetFloat(SpeedValue, motor.Speed, 0.07f, Time.deltaTime);
             moves.SetBool(CrouchingFlag, motor.Stance == Stance.Crouching);
 
@@ -108,11 +120,63 @@ namespace Drawdown
             moves.SetTrigger(FidgetTrigger);
         }
 
+        Vehicle Riding => rider != null ? rider.Riding : null;
+
         void LateUpdate()
         {
+            if (Riding != null)
+            {
+                Sit(Riding, Time.deltaTime);
+                Blink(Time.deltaTime);
+                return;
+            }
+            moves.SetLayerWeight(LeftHandLayer, 0f);
             StandOnTheGround(Time.deltaTime);
             HoldTheRecorder(Time.deltaTime);
             Blink(Time.deltaTime);
+        }
+
+        // ---- in a car, or on a bicycle ----
+
+        void Sit(Vehicle vehicle, float deltaTime)
+        {
+            sink = grip = 0f;
+            foreach (Foot foot in feet)
+            {
+                foot.Pinned = false;
+                foot.Shift = Vector3.zero;
+                foot.Lift = 0f;
+            }
+
+            // Her back leans towards the wheel, or low over the bars, and her eyes stay on the road.
+            float lean = vehicle.Astride ? LeanOnBicycle : LeanInCar;
+            hips.rotation = Quaternion.AngleAxis(lean, transform.right) * hips.rotation;
+            hips.position = vehicle.Seat.position + vehicle.Seat.up * HipsAbove;
+            neck.rotation = Quaternion.AngleAxis(-lean * 0.9f, transform.right) * neck.rotation;
+
+            footDown = Mathf.MoveTowards(footDown, vehicle.Astride && Mathf.Abs(vehicle.Speed) < StandsStill ? 1f : 0f, 3.5f * deltaTime);
+            for (int i = 0; i < 2; i++)
+            {
+                Transform rest = vehicle.Holds[2 + i];
+                Limb leg = feet[i].Limb;
+                Vector3 ankle = rest.position;
+                if (i == 0 && footDown > 0f && Physics.Raycast(transform.position - transform.right * 0.27f + transform.forward * 0.12f, Vector3.down, out RaycastHit road, 1.6f, ground, QueryTriggerInteraction.Ignore))
+                    ankle = Vector3.Lerp(ankle, road.point + Vector3.up * 0.09f, Mathf.SmoothStep(0f, 1f, footDown));
+                Place(leg, ankle, transform.forward + transform.up * 0.6f, deltaTime);
+                leg.end.rotation = rest.rotation * flat[i];
+            }
+            moves.SetLayerWeight(HandLayer, 1f);
+            moves.SetLayerWeight(LeftHandLayer, 1f);
+            Hold(leftArm, leftPalm, vehicle.Holds[0], deltaTime);
+            Hold(rightArm, palm, vehicle.Holds[1], deltaTime);
+        }
+
+        /// <summary>Her palm goes to the bar: forward along her fingers, up out of the back of her hand.</summary>
+        void Hold(Limb arm, Transform inside, Transform bar, float deltaTime)
+        {
+            Quaternion turn = bar.rotation * Quaternion.Inverse(inside.localRotation);
+            Place(arm, bar.position - turn * inside.localPosition, Vector3.down - transform.forward * 0.4f, deltaTime);
+            arm.end.rotation = turn;
         }
 
         // ---- shoes on the ground ----

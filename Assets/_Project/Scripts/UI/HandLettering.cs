@@ -57,7 +57,7 @@ namespace Drawdown
         static float Advance(char letter)
         {
             if (letter == ' ') return SpaceWidth + Gap;
-            return (letter == 'I' || letter == '1' || letter == '\'' || letter == '.' ? 2f : HandAlphabet.LetterWidth) + Gap;
+            return (letter == 'I' || letter == '1' || letter == '\'' || letter == '.' || letter == ',' || letter == '!' ? 2f : HandAlphabet.LetterWidth) + Gap;
         }
 
         void Write(VertexHelper mesh, int index, Vector2 origin, float scale)

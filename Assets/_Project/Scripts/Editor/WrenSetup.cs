@@ -14,13 +14,14 @@ namespace Drawdown.EditorTools
     {
         const string People = "Assets/_Project/Art/People";
         const string ControllerPath = People + "/Wren.controller";
-        const string FingersPath = People + "/RightFingers.mask";
+        const string RightFingers = People + "/RightFingers.mask", LeftFingers = People + "/LeftFingers.mask";
 
         public static void AddBody(GameObject player)
         {
             PrepareTextures();
             Import("Wren");
             Import("Sneaking");
+            FolkArt.Moves("F");
 
             var body = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(People + "/Wren.fbx"), player.transform);
             body.name = "Wren";
@@ -30,28 +31,29 @@ namespace Drawdown.EditorTools
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
             var wren = body.AddComponent<WrenBody>();
-            RecorderSetup.Wire(wren, ("hips", animator.GetBoneTransform(HumanBodyBones.Hips)), ("palm", Palm(animator)),
+            RecorderSetup.Wire(wren, ("hips", animator.GetBoneTransform(HumanBodyBones.Hips)), ("neck", animator.GetBoneTransform(HumanBodyBones.Neck)), ("palm", Palm(animator, true)), ("leftPalm", Palm(animator, false)),
                 ("carrier", player.GetComponent<RecorderCarrier>()),
                 ("leftToe", animator.GetBoneTransform(HumanBodyBones.LeftToes)), ("rightToe", animator.GetBoneTransform(HumanBodyBones.RightToes)),
                 ("face", body.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.sharedMesh.blendShapeCount > 0)));
             Limb(wren, "leftLeg", animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
             Limb(wren, "rightLeg", animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
             Limb(wren, "rightArm", animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+            Limb(wren, "leftArm", animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
             LetThingsSwing(animator);
         }
 
-        /// <summary>A point in her right palm: right runs along her knuckles, forward to her fingertips.</summary>
-        static Transform Palm(Animator animator)
+        /// <summary>A point in one of her palms: right runs along her knuckles, forward to her fingertips.</summary>
+        static Transform Palm(Animator animator, bool rightHand)
         {
-            Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-            Vector3 index = animator.GetBoneTransform(HumanBodyBones.RightIndexProximal).position;
-            Vector3 little = animator.GetBoneTransform(HumanBodyBones.RightLittleProximal).position;
+            Transform hand = animator.GetBoneTransform(rightHand ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+            Vector3 index = animator.GetBoneTransform(rightHand ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal).position;
+            Vector3 little = animator.GetBoneTransform(rightHand ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal).position;
             Vector3 knuckles = (index + little) / 2f;
             Vector3 fingers = (knuckles - hand.position).normalized;
             Vector3 across = Vector3.ProjectOnPlane(little - index, fingers).normalized;
-            Vector3 inside = Vector3.Cross(across, fingers);
+            Vector3 inside = Vector3.Cross(across, fingers) * (rightHand ? 1f : -1f);
 
-            var palm = new GameObject("Palm").transform;
+            var palm = new GameObject(rightHand ? "Palm" : "Left palm").transform;
             palm.SetParent(hand, false);
             palm.SetPositionAndRotation(Vector3.Lerp(hand.position, knuckles, 0.85f) + inside * 0.028f, Quaternion.LookRotation(fingers, -inside));
             return palm;
@@ -147,6 +149,17 @@ namespace Drawdown.EditorTools
             Go(standing, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));
             Go(crouching, standing, 0.28f, (AnimatorConditionMode.IfNot, "Crouching", 0f));
 
+            // The same way of sitting as everybody else in town has, recorded on somebody of her height.
+            controller.AddParameter("Riding", AnimatorControllerParameterType.Bool);
+            var riding = controller.layers[0].stateMachine.AddState("Riding");
+            riding.motion = FolkArt.Move("F", "Sit");
+            var sitsDown = controller.layers[0].stateMachine.AddAnyStateTransition(riding);
+            sitsDown.AddCondition(AnimatorConditionMode.If, 0f, "Riding");
+            sitsDown.hasExitTime = sitsDown.canTransitionToSelf = false;
+            sitsDown.hasFixedDuration = true;
+            sitsDown.duration = 0.2f;
+            Go(riding, standing, 0.25f, (AnimatorConditionMode.IfNot, "Riding", 0f));
+
             for (int i = 0; i < 2; i++)
             {
                 var look = controller.layers[0].stateMachine.AddState("Look around " + (i + 1));
@@ -162,11 +175,17 @@ namespace Drawdown.EditorTools
             }
 
             controller.AddLayer("Right hand");
+            controller.AddLayer("Left hand");
             var layers = controller.layers;
             layers[0].iKPass = true;
-            layers[1].avatarMask = Fingers();
-            layers[1].defaultWeight = 0f;
-            layers[1].stateMachine.AddState("Grip").motion = Clip("Wren", "Grip");
+            for (int hand = 1; hand <= 2; hand++)
+            {
+                layers[hand].avatarMask = hand == 1 ? Fingers(RightFingers, AvatarMaskBodyPart.RightFingers) : Fingers(LeftFingers, AvatarMaskBodyPart.LeftFingers);
+                layers[hand].defaultWeight = 0f;
+                var closed = layers[hand].stateMachine.AddState("Grip");
+                closed.motion = Clip("Wren", "Grip");
+                closed.mirror = hand == 2;
+            }
             controller.layers = layers;
             EditorUtility.SetDirty(controller);
             return controller;
@@ -191,16 +210,16 @@ namespace Drawdown.EditorTools
             foreach (var (mode, name, value) in when) way.AddCondition(mode, value, name);
         }
 
-        static AvatarMask Fingers()
+        static AvatarMask Fingers(string path, AvatarMaskBodyPart these)
         {
-            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(FingersPath);
+            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(path);
             if (mask == null)
             {
                 mask = new AvatarMask();
-                AssetDatabase.CreateAsset(mask, FingersPath);
+                AssetDatabase.CreateAsset(mask, path);
             }
             for (var part = AvatarMaskBodyPart.Root; part < AvatarMaskBodyPart.LastBodyPart; part++)
-                mask.SetHumanoidBodyPartActive(part, part == AvatarMaskBodyPart.RightFingers);
+                mask.SetHumanoidBodyPartActive(part, part == these);
             EditorUtility.SetDirty(mask);
             return mask;
         }

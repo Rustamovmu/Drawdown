@@ -79,7 +79,7 @@ Shader "Drawdown/Forest"
                 lighting.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 lighting.shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 lighting.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1), input.light.y);
-                lighting.bakedGI = SampleSH(normal) * lerp(0.62, 1.15, input.light.x);
+                lighting.bakedGI = SampleSH(normal) * lerp(1.15, 1.45, input.light.x);
                 lighting.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 lighting.shadowMask = half4(1, 1, 1, 1);
 

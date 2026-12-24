@@ -64,6 +64,14 @@ namespace Drawdown
             }
         }
 
+        /// <summary>She sits down in something: from now on that moves her.</summary>
+        public void Rest()
+        {
+            UpdateStance(false);
+            horizontalVelocity = Vector3.zero;
+            verticalVelocity = Speed = NoiseRadius = 0f;
+        }
+
         float TargetSpeed(bool run)
         {
             if (Stance == Stance.Crouching) return settings.crouchSpeed;

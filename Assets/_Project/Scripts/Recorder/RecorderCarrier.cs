@@ -116,8 +116,28 @@ namespace Drawdown
 
         static Pose HeldBy(Vector3 handle, Quaternion rotation) => new Pose(handle - rotation * Handle, rotation);
 
+        /// <summary>It lies beside her while she drives. Its keys still work there.</summary>
+        public bool Stowed { get; private set; }
+
+        public void Stow(Transform place)
+        {
+            if (!Holding) return;
+            throwing = -1f;
+            Stowed = true;
+            recorder.transform.SetParent(place, false);
+            recorder.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+        }
+
+        public void TakeAlong()
+        {
+            if (!Stowed) return;
+            Stowed = false;
+            TakeInHand();
+        }
+
         public void PutDownOrPickUp()
         {
+            if (Stowed) return;
             if (!WithinReach || throwing >= 0f) return;
             if (Holding) PutDown();
             else TakeInHand();

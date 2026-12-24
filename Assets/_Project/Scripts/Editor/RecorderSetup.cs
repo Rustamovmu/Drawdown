@@ -14,9 +14,9 @@ namespace Drawdown.EditorTools
         const string Pictures = "Assets/_Project/Art/UI";
         const string ControllerPath = "Assets/_Project/Art/PellLake/Dog.controller";
 
-        static readonly Color Bone = new Color32(0xE4, 0xDE, 0xCF, 0xFF);
+        internal static readonly Color Bone = new Color32(0xE4, 0xDE, 0xCF, 0xFF);
         static readonly Color Ink = new Color32(0x2B, 0x33, 0x44, 0xFF);
-        static readonly Color Mustard = new Color32(0xE0, 0xAE, 0x4C, 0xFF);
+        internal static readonly Color Mustard = new Color32(0xE0, 0xAE, 0x4C, 0xFF);
         static readonly Color Amber = new Color32(0xFF, 0xB4, 0x5C, 0xFF);
 
         // ---- the dog ----
@@ -189,6 +189,7 @@ namespace Drawdown.EditorTools
         {
             string path = Audio + "/" + name + ".wav";
             var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            if (clip == null) clip = AssetDatabase.LoadAssetAtPath<AudioClip>(Audio + "/" + name + ".ogg");
             if (clip == null) throw new FileNotFoundException("Run the scripts in ArtSource/Sound first", path);
             return clip;
         }

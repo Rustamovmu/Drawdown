@@ -63,11 +63,17 @@ namespace Drawdown.EditorTools
             var corner = Today("Bosun's corner");
             RecorderSetup.AddBosun(corner, GroundY(16f) + 0.32f);
             corner.GetComponent<BelongsTo>().minds = corner.GetComponentsInChildren<Dog>();
+            VehicleSetup.Add(Today("Cars and bicycles"));
+            var folk = Today("Townspeople");
+            FolkSetup.Add(folk);
             var wren = BuildPlayer();
             RecorderSetup.AddRecorder(wren);
+            VehicleSetup.Connect(wren);
+            FolkSetup.Connect(folk, wren);
             WrenSetup.AddBody(wren);
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
             LowTownSetup.Add(wren);
+            VehicleSetup.Cross(wren);
             SoundtrackSetup.Add(Group("Soundtrack"), wren);
             ForestArt.Connect(forest);
 
@@ -278,7 +284,9 @@ namespace Drawdown.EditorTools
             orbit.VerticalAxis.Range = new Vector2(-20f, 60f);
             orbit.VerticalAxis.Value = 12f;
             rig.AddComponent<CinemachineRotationComposer>();
-            rig.AddComponent<CinemachineDeoccluder>().IgnoreTag = "Player";
+            var sees = rig.AddComponent<CinemachineDeoccluder>();
+            sees.IgnoreTag = "Player";
+            sees.CollideAgainst &= ~(1 << Townsperson.Layer); // people walk through the picture without pushing the camera about
 
             var input = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputPath);
             player.AddComponent<PlayerInputReader>().Configure(input, orbit);

@@ -4,13 +4,15 @@ Crouching motions: Universal Animation Library by Quaternius, public domain (CC0
 The Lamplighter's lantern: Lantern 01 from Poly Haven, public domain (CC0 1.0), https://polyhaven.com
 Footsteps: by TinyWorlds on OpenGameArt, public domain (CC0 1.0), https://opengameart.org
 Creaks, knocks and glass: Various Sound Effects by laleksic on OpenGameArt, public domain (CC0 1.0), https://opengameart.org/node/143670
-Rope, and the chapel bell: by Joseph Sardin, BigSoundBank, public domain (CC0 1.0), https://bigsoundbank.com
+Rope, the chapel bell, steps, wind, owls, cars and bicycles: recorded by Joseph Sardin, BigSoundBank, public domain (CC0 1.0), https://bigsoundbank.com
 The air in Low Town: Underwater Ambient Pad by isaiah658 on OpenGameArt, public domain (CC0 1.0), https://opengameart.org/content/underwater-ambient-pad
+Music: 80s Mysterywave and Echoes of the Past, from OpenGameArt, public domain (CC0 1.0), https://opengameart.org
+Walls, ground, sky, trees and stones: photo scans from Poly Haven, public domain (CC0 1.0), https://polyhaven.com
 Suitcase, chairs, clock, basket and picture frame in Low Town: from Poly Haven, public domain (CC0 1.0), https://polyhaven.com
 
 
 ------------------------------------------------------------------------
-Microsoft Rocketbox (Wren's body, her motions and the Lamplighter's, and the empty clothes in Low Town, changed for this game)
+Microsoft Rocketbox (Wren's body, the people of Pell Lake, how they, Wren and the Lamplighter move, and the empty clothes in Low Town, changed for this game)
 ------------------------------------------------------------------------
 
 MIT License

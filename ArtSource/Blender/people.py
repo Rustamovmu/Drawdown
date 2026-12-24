@@ -322,8 +322,10 @@ def turn(matrix):
     return matrix.to_quaternion().normalized()
 
 
-def borrow(arm, name, path):
-    """Copies a recorded move onto her skeleton, bone by bone. Both skeletons name and turn their bones the same way."""
+def borrow(arm, name, path, most=None):
+    """Copies a recorded move onto her skeleton, bone by bone. Both skeletons name and turn their bones the same way.
+
+    `most` keeps only that many frames of a long one, and lets its end run into its beginning."""
     known = set(bpy.data.actions)
     things = bring_in(path)
     src = next(o for o in things if o.type == "ARMATURE")
@@ -349,6 +351,15 @@ def borrow(arm, name, path):
             turns[n] = turn(base.inverted() @ pose[n])
         frames.append((pose[top], turns))
         ahead.append(pose[top].translation.y - pose["Bip01 L Foot"].translation.y)
+
+    if most and len(frames) > most + 24:
+        for i in range(24):
+            (a, x), (b, y), k = frames[most + i], frames[i], i / 24
+            y = {n: q if q.dot(x[n]) >= 0 else -q for n, q in y.items()}
+            body = Matrix.LocRotScale(a.translation.lerp(b.translation, k), turn(a).slerp(turn(b), k), None)
+            frames[i] = (body, {n: x[n].slerp(y[n], k) for n in y})
+        frames = frames[:most] + [frames[0]]
+        last = first + most
 
     travel = frames[-1][0].translation - frames[0][0].translation
     travel.z = 0
@@ -410,7 +421,7 @@ def grip(arm):
                 arm.pose.bones[n].keyframe_insert("rotation_quaternion", frame=f)
 
 
-def save(objects, name, active):
+def save(objects, name, active, loose=0.2):
     # The exporter writes whatever pose a skeleton is in as its neutral one, and Unity measures every joint from that.
     for arm in (o for o in objects if o.type == "ARMATURE"):
         arm.animation_data.action = None
@@ -421,7 +432,7 @@ def save(objects, name, active):
     fbx = os.path.join(PEOPLE, name + ".fbx")
     bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, object_types={"ARMATURE", "MESH"}, colors_type="SRGB", apply_scale_options="FBX_SCALE_UNITS",
                              mesh_smooth_type="FACE", use_mesh_modifiers=False, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=True,
-                             bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.2, bake_anim_force_startend_keying=True, path_mode="STRIP")
+                             bake_anim_use_nla_strips=False, bake_anim_simplify_factor=loose, bake_anim_force_startend_keying=True, path_mode="STRIP")
     forget_where(fbx)
     print("[people] %s.fbx %d KB" % (name, os.path.getsize(fbx) // 1024))
 

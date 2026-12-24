@@ -75,7 +75,7 @@ namespace Drawdown
                     Show(1, recorder.Current.IsBlank ? "" : "F", recorder.Current.IsBlank ? "" : "PLAY");
                     break;
             }
-            Show(2, "G", place);
+            Show(2, carrier.Stowed ? "" : "G", carrier.Stowed ? "" : place);
             Show(3, carrier.Holding ? "Q" : "", carrier.Holding ? "THROW" : "");
         }
 

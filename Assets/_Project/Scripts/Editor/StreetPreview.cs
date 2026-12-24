@@ -43,6 +43,12 @@ namespace Drawdown.EditorTools
             Shot(folder, "24_bosun", new Vector3(4.6f, yard + 1.25f, 11.4f), new Vector3(8f, yard + 0.55f, 13f));
             Country(folder);
             LowTown(folder);
+            foreach (var one in UnityEngine.Object.FindObjectsByType<Vehicle>(FindObjectsSortMode.InstanceID))
+            {
+                Vector3 at = one.transform.position;
+                float away = one.Astride ? 2.1f : 5.6f;
+                Shot(folder, "110_" + one.name.ToLowerInvariant().Replace(' ', '_').Replace("'", ""), at + one.transform.rotation * new Vector3(-0.72f, 0f, 0.70f) * away + Vector3.up * (one.Astride ? 1.1f : 1.55f), at + Vector3.up * 0.6f);
+            }
         }
 
         static void Country(string folder)

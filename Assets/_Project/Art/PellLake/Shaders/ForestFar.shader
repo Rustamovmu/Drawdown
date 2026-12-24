@@ -101,7 +101,7 @@ Shader "Drawdown/ForestFar"
                 // Deep in a forest most of the sun has already been caught by the next tree.
                 half caught = lerp(0.30, 1.0, smoothstep(0.35, 1.0, frac(input.uv.y * _Sheet.y)));
                 half through = pow(saturate(dot(-view, sun.direction)), 3.0) * 0.5;
-                half3 light = SampleSH(normal) * lerp(0.62, 1.15, bumps.b) + sun.color * caught * bumps.b * (saturate(dot(normal, sun.direction)) + through);
+                half3 light = SampleSH(normal) * lerp(1.15, 1.45, bumps.b) + sun.color * caught * bumps.b * (saturate(dot(normal, sun.direction)) + through);
                 half3 lit = MixFog(albedo * light, InitializeInputDataFog(float4(input.positionWS, 1), input.fog));
                 return half4(lit, saturate(colour.a));
             }

@@ -1,9 +1,9 @@
 """Cuts Wren's footsteps, the sounds of the forest and the music out of free recordings.
 
-blender --background --factory-startup --python country_sounds.py -- <download folder> <Audio folder> [steps] [nature] [music]
+blender --background --factory-startup --python country_sounds.py -- <download folder> <Audio folder> [steps] [nature] [music] [vehicles]
 (Blender, because it can read .flac and .mp3 and write .ogg.) Everything used is CC0:
 
-- steps/, nature/   the BigSoundBank, by Joseph Sardin; the number of each file is in its address, for example
+- steps/, nature/, cars/   the BigSoundBank, by Joseph Sardin; the number of each file is in its address, for example
                     https://bigsoundbank.com/search?q=1318
 - music/            80s Mysterywave (five separate tracks)   https://opengameart.org/content/80s-mysterywave-music
                     Echoes of the Past                       https://opengameart.org/node/179959
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_sounds import RATE, highpass, lowpass, save  # noqa: E402
 
 FROM, TO, *PARTS = sys.argv[sys.argv.index("--") + 1:]
-PARTS = PARTS or ["steps", "nature", "music"]
+PARTS = PARTS or ["steps", "nature", "music", "vehicles"]
 
 
 def read(folder, name, mono=True, start=0.0, length=None):
@@ -173,3 +173,36 @@ if "music" in PARTS:
         write_ogg("Music/" + part, np.clip(ring(x, BARS * BAR, 0.05), -0.99, 0.99))
     x = read("music", "echoes_of_the_past", mono=False)
     write_ogg("Music/Echoes", np.clip(ring(x, len(x) / RATE - 3.2, 3.0) * 0.9, -0.99, 0.99))
+
+if "vehicles" in PARTS:
+    def steady(source, start, length, name, low, high, loud, over=0.5):
+        x = lowpass(highpass(read("cars", source, start=start, length=length + over + 0.1), low), high)
+        write_ogg("Vehicles/" + name, even(ring(x, length, over), loud))
+
+    def once(source, start, length, name, low=60, loud=0.8):
+        x = highpass(read("cars", source, start=start, length=length), low)
+        rise, fall = int(0.004 * RATE), int(min(0.25, length * 0.3) * RATE)
+        x[:rise] *= np.linspace(0, 1, rise)
+        x[-fall:] *= np.linspace(1, 0, fall)
+        write_ogg("Vehicles/" + name, x / np.abs(x).max() * loud)
+    steady("0534", 13.0, 6.0, "Engine", 40, 9000, 0.22)         # a big V8, ticking over; played faster when it works
+    steady("3099", 14.0, 10.0, "Road", 70, 6000, 0.12, 2.0)     # what one hears of the road from inside
+    steady("2369", 0.25, 1.1, "Skid", 300, 9000, 0.16, 0.3)
+    steady("1282", 18.0, 9.0, "BicycleRoad", 120, 9000, 0.10, 1.5)
+    steady("0140", 6.0, 8.0, "Freewheel", 500, 12000, 0.08, 1.0)
+    once("0557", 3.2, 2.4, "Start", 40)
+    x = read("cars", "1526")
+    e, hop = level(x, 441)
+    bangs = [i for i in range(len(e)) if e[i] == e[max(0, i - 60):i + 61].max() and e[i] > 0.25 * e.max()]
+    print("[sound] car door bangs at", ["%.2f s" % (i * hop / RATE) for i in bangs])
+    first, last = bangs[0] * hop / RATE, bangs[-1] * hop / RATE
+    once("1526", max(0, first - 0.15), 0.9, "DoorOpen")
+    once("1526", max(0, last - 0.12), 0.9, "DoorClose")
+    once("0558", 1.9, 0.9, "Horn", 100)
+    once("0028", 0.0, 1.6, "Bell", 400)
+    once("1088", 0.2, 1.2, "BicycleBrake", 300, 0.5)
+    # Short takes, for the ears of others and for the tape.
+    for i, start in enumerate((13.4, 15.1, 9.0)):
+        once("0534", start, 0.8, "EngineTake%d" % (i + 1), 40, 0.6)
+    for i, start in enumerate((8.0, 11.0)):
+        once("0140", start, 0.8, "FreewheelTake%d" % (i + 1), 500, 0.35)

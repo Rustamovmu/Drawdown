@@ -15,8 +15,9 @@ namespace Drawdown
 
         PlayerMotor motor;
         RecorderCarrier carrier;
+        Rider rider;
         InputActionMap map;
-        InputAction move, look, run, crouch;
+        InputAction move, look, run, crouch, interact, brake;
         InputAction record, play, putDown, throwIt, nextTape, previousTape;
         bool crouching;
 
@@ -30,11 +31,14 @@ namespace Drawdown
         {
             motor = GetComponent<PlayerMotor>();
             carrier = GetComponent<RecorderCarrier>();
+            rider = GetComponent<Rider>();
             map = actions.FindActionMap("Player", throwIfNotFound: true);
             move = map.FindAction("Move", throwIfNotFound: true);
             look = map.FindAction("Look", throwIfNotFound: true);
             run = map.FindAction("Sprint", throwIfNotFound: true);
             crouch = map.FindAction("Crouch", throwIfNotFound: true);
+            interact = map.FindAction("Interact", throwIfNotFound: true);
+            brake = map.FindAction("Jump", throwIfNotFound: true);
             record = map.FindAction("Record", throwIfNotFound: true);
             play = map.FindAction("Play", throwIfNotFound: true);
             putDown = map.FindAction("PutDown", throwIfNotFound: true);
@@ -57,10 +61,26 @@ namespace Drawdown
 
         void Update()
         {
-            if (crouch.WasPressedThisFrame()) crouching = !crouching;
             Turn();
+            if (rider != null && interact.WasPressedThisFrame()) rider.GetInOrOut();
+            Vehicle vehicle = rider != null ? rider.Riding : null;
+            if (vehicle != null)
+            {
+                Drive(vehicle);
+                if (carrier != null) UseRecorder(carrier.Recorder);
+                return;
+            }
+            if (crouch.WasPressedThisFrame()) crouching = !crouching;
             motor.Tick(move.ReadValue<Vector2>(), run.IsPressed(), crouching, orbit.HorizontalAxis.Value, Time.deltaTime);
             if (carrier != null) UseRecorder(carrier.Recorder);
+        }
+
+        void Drive(Vehicle vehicle)
+        {
+            crouching = false;
+            Vector2 pedals = move.ReadValue<Vector2>();
+            vehicle.Drive(pedals.x, pedals.y, vehicle.Astride ? run.IsPressed() : brake.IsPressed());
+            if (throwIt.WasPressedThisFrame()) vehicle.Warn();
         }
 
         void UseRecorder(TapeRecorder recorder)

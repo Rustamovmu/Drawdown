@@ -24,6 +24,12 @@ CBUFFER_START(UnityPerMaterial)
     float4 _Earth;
     float4 _Damp;
     float _Land;
+    half _Kinds;
+    half _Glow;
+    half _Cutoff;
+    half _See;
+    half _Skin;
+    half _Frays;
 CBUFFER_END
 
 float4 _ThinPlace; // where it is, and how far the other town reaches from there
