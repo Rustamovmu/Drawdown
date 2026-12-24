@@ -80,11 +80,13 @@ namespace Drawdown.EditorTools
             MonsterSetup.Add(Today("What lives here"), wren);
             FearSetup.Streets(Today("The streets"), wren);
             FearSetup.Voices(Today("What they say"), wren);
+            EchoSetup.Add(Today("What calls her"), wren);
             LowTownSetup.Add(wren);
             VehicleSetup.Cross(wren);
             WeaponSetup.Cross(wren);
             SoundtrackSetup.Add(Group("Soundtrack"), wren);
             FearSetup.Add(wren);
+            EchoSetup.Connect();
             ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
 

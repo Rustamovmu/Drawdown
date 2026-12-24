@@ -18,8 +18,10 @@ namespace Drawdown
         public readonly bool FromTape;
         /// <summary>A sound of the other town, coming through where the street is thin. Only a person or a tape can catch it.</summary>
         public readonly bool Echo;
+        /// <summary>The same sound is still going on. Whoever has already taken note of it need not do so again.</summary>
+        public readonly bool GoesOn;
 
-        public WorldSound(SoundCue cue, int take, Vector3 position, float carry, bool fromTape = false, bool echo = false)
+        public WorldSound(SoundCue cue, int take, Vector3 position, float carry, bool fromTape = false, bool echo = false, bool goesOn = false)
         {
             Cue = cue;
             Take = take;
@@ -27,6 +29,7 @@ namespace Drawdown
             Carry = carry;
             FromTape = fromTape;
             Echo = echo;
+            GoesOn = goesOn;
         }
 
         public static void Make(WorldSound sound) => Made?.Invoke(sound);

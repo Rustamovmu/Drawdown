@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Drawdown
@@ -12,10 +14,16 @@ namespace Drawdown
         const float ShortestRecording = 0.4f;
         const float SpeakerStrength = 0.6f;
         const float NeedleFallPerSecond = 1.6f;
+        const float SaysAgain = 0.25f; // seconds between two noises while something longer runs
+
+        /// <summary>Every one there is.</summary>
+        public static readonly List<TapeRecorder> All = new List<TapeRecorder>();
 
         readonly Tape[] tapes = new Tape[TapeCount];
         Tape recording;
         int nextMark;
+        Tape.Mark longer;
+        float longerFor, untilAgain;
 
         /// <summary>Raised as each sound comes off the tape, for whoever makes it audible.</summary>
         public event Action<Tape.Mark> Played;
@@ -38,9 +46,17 @@ namespace Drawdown
         {
             for (int i = 0; i < tapes.Length; i++) tapes[i] = new Tape();
             WorldSound.Made += Hear;
+            All.Add(this);
         }
 
-        void OnDestroy() => WorldSound.Made -= Hear;
+        void OnDestroy()
+        {
+            WorldSound.Made -= Hear;
+            All.Remove(this);
+        }
+
+        /// <summary>It is on one of the tapes, or just going onto one.</summary>
+        public bool Has(SoundCue cue) => tapes.Any(t => t.Holds(cue)) || recording != null && recording.Holds(cue);
 
         void Update() => Tick(Time.deltaTime);
 
@@ -99,14 +115,28 @@ namespace Drawdown
                 Tape.Mark mark = tape.Marks[nextMark++];
                 Needle = Mathf.Max(Needle, mark.Loudness);
                 Played?.Invoke(mark);
-                WorldSound.Make(new WorldSound(mark.Cue, mark.Take, transform.position,
-                    mark.Cue.carry * mark.Loudness * SpeakerStrength, fromTape: true));
+                Speak(mark, goesOn: false);
+                longer = mark;
+                longerFor = mark.Cue.lasts;
+                untilAgain = SaysAgain;
+            }
+            longerFor -= deltaTime;
+            untilAgain -= deltaTime;
+            if (longerFor > 0f && untilAgain <= 0f)
+            {
+                untilAgain += SaysAgain;
+                Needle = Mathf.Max(Needle, longer.Loudness * 0.8f);
+                Speak(longer, goesOn: true);
             }
             if (Position >= tape.Length) Stop();
         }
 
+        void Speak(Tape.Mark mark, bool goesOn) =>
+            WorldSound.Make(new WorldSound(mark.Cue, mark.Take, transform.position, mark.Cue.carry * mark.Loudness * SpeakerStrength, fromTape: true, goesOn: goesOn));
+
         void Stop()
         {
+            longerFor = 0f;
             // A quick accidental press leaves the old recording alone.
             if (recording != null && recording.Length >= ShortestRecording) tapes[Selected] = recording;
             recording = null;
@@ -120,7 +150,7 @@ namespace Drawdown
             if (Mode != State.Recording) return;
             float loudness = sound.LoudnessAt(transform.position);
             if (loudness <= 0f) return;
-            recording.Write(sound.Cue, sound.Take, loudness);
+            if (!sound.GoesOn || !recording.Holds(sound.Cue)) recording.Write(sound.Cue, sound.Take, loudness);
             Needle = Mathf.Max(Needle, loudness);
         }
     }

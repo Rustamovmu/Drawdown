@@ -54,7 +54,7 @@ namespace Drawdown
 
         void PlayMark(Tape.Mark mark)
         {
-            if (mark.Take < mark.Cue.clips.Length)
+            if (mark.Take < mark.Cue.clips.Length && mark.Cue.clips[mark.Take] != null)
                 speaker.PlayOneShot(mark.Cue.clips[mark.Take], Mathf.Lerp(0.25f, 1f, mark.Loudness));
         }
     }

@@ -55,7 +55,7 @@ namespace Drawdown
         public static Reel Pack(Tape tape) => new Reel
         {
             length = tape.Length,
-            marks = tape.Marks.Select(m => new Heard { cue = m.Cue.name, at = m.At, loudness = m.Loudness, take = m.Take }).ToArray()
+            marks = tape.Marks.Where(m => !m.Cue.spoken).Select(m => new Heard { cue = m.Cue.name, at = m.At, loudness = m.Loudness, take = m.Take }).ToArray()
         };
 
         public static Tape Unpack(Reel reel, Func<string, SoundCue> find)

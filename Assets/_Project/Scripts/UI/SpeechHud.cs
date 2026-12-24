@@ -23,6 +23,7 @@ namespace Drawdown
             Townsperson.Said += Show;
             Broadcast.Understand += Hear;
             Roll.Speaks += Write;
+            Echo.Speaks += Write;
         }
 
         void OnDisable()
@@ -30,6 +31,7 @@ namespace Drawdown
             Townsperson.Said -= Show;
             Broadcast.Understand -= Hear;
             Roll.Speaks -= Write;
+            Echo.Speaks -= Write;
         }
 
         void Hear(string words, float seconds) => Write("THE VOICE", words, seconds);

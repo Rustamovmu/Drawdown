@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace Drawdown
 {
@@ -23,12 +22,11 @@ namespace Drawdown
         const int MostlyNothing = 2;                            // times in a row
         const float Nearest = 7f, Furthest = 14f, FigureFrom = 26f, FigureTo = 40f;
         const float Apart = 40f, FiguresApart = 30f;            // metres between two places
-        const float LooksForAPlace = 8f, TriesEvery = 0.5f, Climbs = 3f;
-        const float SeesWithin = 50f, SeesFor = 60f, Behind = 100f; // degrees, metres, degrees
+        const float LooksForAPlace = 8f, TriesEvery = 0.5f;
+        const float Behind = 100f;                              // degrees from where she looks to
         const float GoesAfter = 13f, LostAt = 38f;              // seconds it stands there unseen, metres she has got away
         const float Holds = 3.5f;                               // seconds until the dark hides what has caught her
-        const float HerOwnNoise = 5f, Shoulders = 0.4f;
-        const float AmongPeople = 12f, Others = 42f, NotTonight = 1f;
+        const float HerOwnNoise = 5f, Others = 42f;
         const float Grows = 0.12f, Fades = 0.14f, Mourns = 16f;
 
         /// <summary>Those it sends hear further than the others, and walk faster.</summary>
@@ -46,15 +44,15 @@ namespace Drawdown
 
         readonly List<Vector3> places = new List<Vector3>(), figures = new List<Vector3>();
         System.Random dice = new System.Random();
-        Townsperson[] folk = new Townsperson[0];
-        Rider rider;
+        Spots spots;
         Drowned leaving, caughtBy;
-        NavMeshPath path;
         float inMood, lasts, untilTry, seenFor, unseenFor, stoodFor, leavesIn, disturbed;
         int nothings;
         bool begun, comes;
 
         public Mood State { get; private set; }
+        /// <summary>Nothing is about, nobody talks to her, and she has been warned. Then others may have her evening for a while.</summary>
+        public bool LeavesHerAlone => State == Mood.Quiet && Watching && Bold;
         public Sign Shows { get; private set; }
         /// <summary>The one that is there now.</summary>
         public Drowned With { get; private set; }
@@ -74,6 +72,7 @@ namespace Drawdown
             stalker = steps;
             crossing = theCrossing;
             if (seed != 0) dice = new System.Random(seed);
+            LookAbout();
             Meet();
         }
 
@@ -89,14 +88,17 @@ namespace Drawdown
             WorldSound.Made += Hear;
             Mortals.Died += Mourn;
             Dread.Level = Dread.Mourning = 0f; // the last evening is over
+            LookAbout();
             Turn(Mood.Quiet);
             Meet();
         }
 
+        void LookAbout() => spots = new Spots(wren, eyes, crossing, solid, dice);
+
         void Start()
         {
-            folk = FindObjectsByType<Townsperson>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            if (wren != null) rider = wren.GetComponent<Rider>();
+            spots.Folk = FindObjectsByType<Townsperson>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (wren != null) spots.Rider = wren.GetComponent<Rider>();
         }
 
         void OnDestroy()
@@ -128,7 +130,7 @@ namespace Drawdown
 
         void Hear(WorldSound sound)
         {
-            if (sound.Echo || State != Mood.Quiet || !Watching || (sound.Position - wren.position).sqrMagnitude > Hers * Hers) return;
+            if (sound.Echo || sound.GoesOn || State != Mood.Quiet || !Watching || (sound.Position - wren.position).sqrMagnitude > Hers * Hers) return;
             float loud = sound.Carry / LoudFrom;
             disturbed += Mathf.Min(Loudest, OneNoise * loud * loud);
         }
@@ -200,7 +202,7 @@ namespace Drawdown
         /// <summary>A long way off, where she is looking, and as still as a post.</summary>
         bool Appear(Drowned one)
         {
-            if (!Find(-38f, 38f, FigureFrom, FigureTo, figures, FiguresApart, true, out Vector3 there)) return false;
+            if (!spots.Find(-38f, 38f, FigureFrom, FigureTo, true, at => Fresh(at, figures, FiguresApart), out Vector3 there)) return false;
             figures.Add(there);
             Put(one, there);
             return true;
@@ -253,9 +255,9 @@ namespace Drawdown
             {
                 there = stalker.At;
                 float away = Vector3.Distance(there, wren.position);
-                if (away >= Nearest && away <= Furthest && Good(ref there, places, Apart, false)) return true;
+                if (away >= Nearest && away <= Furthest && spots.Good(ref there, false, at => Fresh(at, places, Apart))) return true;
             }
-            return Find(Behind, 360f - Behind, Nearest + 1f, Furthest, places, Apart, false, out there);
+            return spots.Find(Behind, 360f - Behind, Nearest + 1f, Furthest, false, at => Fresh(at, places, Apart), out there);
         }
 
         void Attack(Vector3 there)
@@ -323,68 +325,12 @@ namespace Drawdown
 
         // ---- places ----
 
-        bool Find(float from, float to, float nearest, float furthest, List<Vector3> before, float apart, bool inSight, out Vector3 there)
-        {
-            for (int i = 0; i < 18; i++)
-            {
-                Vector3 way = Quaternion.Euler(0f, eyes.eulerAngles.y + Between(from, to), 0f) * Vector3.forward;
-                there = wren.position + way * Between(nearest, furthest);
-                if (Good(ref there, before, apart, inSight)) return true;
-            }
-            there = default;
-            return false;
-        }
+        /// <summary>Nowhere near where something has come up already.</summary>
+        bool Fresh(Vector3 at, List<Vector3> before, float apart) =>
+            !before.Any(b => Vector3.Distance(b, at) < apart) && !places.Any(b => Vector3.Distance(b, at) < Apart);
 
-        /// <summary>One can stand there and walk from there, under the open sky, nobody is about, and it has not been there before.</summary>
-        bool Good(ref Vector3 there, List<Vector3> before, float apart, bool inSight)
-        {
-            Vector3 at = there;
-            if (NavMesh.SamplePosition(wren.position, out NavMeshHit hers, 3f, NavMesh.AllAreas))
-            {
-                if (!NavMesh.SamplePosition(at, out NavMeshHit its, 3f, NavMesh.AllAreas)) return false;
-                at = its.position;
-                path ??= new NavMeshPath();
-                if (!NavMesh.CalculatePath(at, hers.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) return false;
-            }
-            else if (!inSight && !WayIsClear(at)) return false;
-            if (!Physics.Raycast(at + Vector3.up * 1.5f, Vector3.down, out RaycastHit floor, 4f, solid, QueryTriggerInteraction.Ignore)) return false;
-            at.y = floor.point.y;
-            if (Mathf.Abs(at.y - wren.position.y) > (inSight ? 2f * Climbs : Climbs)) return false;
-            if (Physics.Raycast(at + Vector3.up * 0.5f, Vector3.up, 6f, solid, QueryTriggerInteraction.Ignore)) return false;
-            if (Physics.CheckSphere(at + Vector3.up * 1.1f, 0.45f, solid, QueryTriggerInteraction.Ignore)) return false;
-            if (before.Any(b => Vector3.Distance(b, at) < apart) || places.Any(b => Vector3.Distance(b, at) < Apart)) return false;
-            if (AnybodyWithin(at, AmongPeople)) return false;
-            there = at;
-            return Sees(at) == inSight;
-        }
-
-        /// <summary>Out of town nobody has drawn a map. Then no tree may stand between them.</summary>
-        bool WayIsClear(Vector3 from)
-        {
-            Vector3 begins = from + Vector3.up * 1.1f, way = wren.position + Vector3.up * 1.1f - begins;
-            return !Physics.SphereCast(begins, Shoulders, way, out _, way.magnitude - 1f, solid, QueryTriggerInteraction.Ignore);
-        }
-
-        /// <summary>Whether it would be in the picture, and nothing stands before it.</summary>
-        bool Sees(Vector3 there)
-        {
-            Vector3 head = wren.position + Vector3.up * 1.55f, way = there + Vector3.up * 1.3f - head;
-            if (way.magnitude > SeesFor || Vector3.Angle(Footpath.Flat(eyes.forward), Footpath.Flat(way)) > SeesWithin) return false;
-            head += way.normalized * Mathf.Min(0.6f, way.magnitude * 0.5f); // out of herself
-            return !Physics.Linecast(head, there + Vector3.up * 1.3f, out RaycastHit hit, solid, QueryTriggerInteraction.Ignore)
-                || hit.collider.transform.IsChildOf(wren) || (With != null && hit.collider.transform.IsChildOf(With.transform));
-        }
-
-        /// <summary>In the other town, in a car, or with people about her.</summary>
-        bool Safe() => (crossing != null && (crossing.Underway || crossing.Here != Town.PellLake)) || (rider != null && rider.Riding != null) || AnybodyWithin(wren.position, AmongPeople);
-
-        bool AnybodyWithin(Vector3 at, float metres)
-        {
-            foreach (Townsperson one in folk)
-                if (one != null && one.isActiveAndEnabled && (one.transform.position - at).sqrMagnitude < metres * metres) return true;
-            return false;
-        }
-
+        bool Sees(Vector3 there) => spots.Sees(there, With != null ? With.transform : null);
+        bool Safe() => spots.Safe();
         float Between(float least, float most) => Mathf.Lerp(least, most, (float)dice.NextDouble());
     }
 }

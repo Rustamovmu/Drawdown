@@ -62,6 +62,30 @@ namespace Drawdown.Tests
         // ---- the director ----
 
         [Test]
+        public void OneLongScreamIsOneNoiseToTheDirector()
+        {
+            float once = UntilItIsUneasy(goesOn: true), often = UntilItIsUneasy(goesOn: false);
+            Assert.Greater(once, often * 1.5f, "every moment of it counts again");
+        }
+
+        float UntilItIsUneasy(bool goesOn)
+        {
+            Object.DestroyImmediate(director.gameObject);
+            director = TheDirector(1);
+            float from = now, next = now;
+            Go(200f, () =>
+            {
+                if (now >= next && now - from < 10f)
+                {
+                    WorldSound.Make(new WorldSound(shot, 0, wren.position, 66f, goesOn: goesOn && now > from + 0.1f));
+                    next += 0.25f;
+                }
+                return director.State == Mood.Unease;
+            });
+            return now - from;
+        }
+
+        [Test]
         public void ItIsQuietThenUneasyAndOnlyThenSomethingComesAndAfterwardsThereIsRest()
         {
             var moods = new List<Mood> { director.State };

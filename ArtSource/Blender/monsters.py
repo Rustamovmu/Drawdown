@@ -487,7 +487,7 @@ def material(name, picture_=None, rough=0.7, bump=None, glow=None):
 
 def deliver(rig, ob, name, takes=True, weeds=None, second=None):
     bpy.context.scene.render.fps = RATE
-    if ob is not None:  # flat pieces only: Unity warns about anything that crosses itself
+    if ob is not None and (second or not ob.data.shape_keys):  # flat pieces only: Unity warns about anything that crosses itself
         only([ob], ob)
         cut = ob.modifiers.new("Triangles", "TRIANGULATE")
         while ob.modifiers[0] != cut:

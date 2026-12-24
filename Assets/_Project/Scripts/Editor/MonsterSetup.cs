@@ -380,7 +380,7 @@ namespace Drawdown.EditorTools
             return model;
         }
 
-        static void Dress(ModelImporter importer, Dictionary<string, Material> wears)
+        internal static void Dress(ModelImporter importer, Dictionary<string, Material> wears)
         {
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             foreach (var pair in wears) importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), pair.Key), pair.Value);
@@ -392,7 +392,7 @@ namespace Drawdown.EditorTools
 
         // ---- what they wear ----
 
-        static Material Painted(string name, float smoothness, Color? tint = null)
+        internal static Material Painted(string name, float smoothness, Color? tint = null)
         {
             string file = Folder + "/" + name;
             if (AssetImporter.GetAtPath(file + "_Normal.jpg") is TextureImporter bumps && bumps.textureType != TextureImporterType.NormalMap)
@@ -432,7 +432,7 @@ namespace Drawdown.EditorTools
             return material;
         }
 
-        static void Finish(Material material, bool thin)
+        internal static void Finish(Material material, bool thin)
         {
             material.SetFloat("_Frays", thin ? 1f : 0f);
             material.SetFloat("_Cutoff", thin ? 0.4f : 0f);
@@ -444,7 +444,7 @@ namespace Drawdown.EditorTools
 
         // ---- moods ----
 
-        static AnimatorController Controller(string name, params (string, AnimatorControllerParameterType)[] values)
+        internal static AnimatorController Controller(string name, params (string, AnimatorControllerParameterType)[] values)
         {
             string path = Folder + "/" + name + ".controller";
             AssetDatabase.DeleteAsset(path);
@@ -453,7 +453,7 @@ namespace Drawdown.EditorTools
             return controller;
         }
 
-        static void AtTheTimeOf(AnimatorState state, string value)
+        internal static void AtTheTimeOf(AnimatorState state, string value)
         {
             state.timeParameterActive = true;
             state.timeParameter = value;

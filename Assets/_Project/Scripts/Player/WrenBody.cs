@@ -534,7 +534,7 @@ namespace Drawdown
         void Hear(WorldSound sound)
         {
             if (sound.LoudnessAt(transform.position) < QuietestSound) return;
-            if (Vector3.Distance(sound.Position, transform.position) < OwnReach || (Holds != null && sound.Cue == Holds.Report)) return; // that was her
+            if (Vector3.Distance(sound.Position, transform.position) < OwnReach || (sound.Cue != null && sound.Cue.spoken && !sound.FromTape) || (Holds != null && sound.Cue == Holds.Report)) return; // that was her
             soundAt = sound.Position + Vector3.up * 0.4f;
             listenLeft = ListenSeconds;
         }

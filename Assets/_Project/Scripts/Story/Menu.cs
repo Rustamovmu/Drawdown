@@ -19,6 +19,12 @@ namespace Drawdown
                 Chosen = chosen;
             }
 
+            public Row(Func<string> words, Action chosen)
+            {
+                Words = words;
+                Chosen = chosen;
+            }
+
             public Row(Func<string> words, Action<int> changed)
             {
                 Words = words;

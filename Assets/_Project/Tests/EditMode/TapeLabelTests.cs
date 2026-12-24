@@ -14,6 +14,18 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void TheComputerCanSayWhatTheMicrophoneIsFor()
+        {
+            StringAssert.Contains("stays on this computer", PlayerSettings.macOS.microphoneUsageDescription);
+        }
+
+        [Test]
+        public void EverythingOnThePageAboutTheMicrophoneCanBeWritten()
+        {
+            foreach (string line in VoicePage.Lines) Assert.IsEmpty(new string(line.Where(c => !HandAlphabet.CanWrite(c)).ToArray()), line);
+        }
+
+        [Test]
         public void EverySoundHasALabelAndSomethingToPlay()
         {
             var cues = AssetDatabase.FindAssets("t:SoundCue")

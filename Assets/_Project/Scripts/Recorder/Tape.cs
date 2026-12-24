@@ -48,6 +48,8 @@ namespace Drawdown
             }
         }
 
+        public bool Holds(SoundCue cue) => marks.Exists(m => m.Cue == cue);
+
         public void Advance(float seconds) => Length = Mathf.Min(Capacity, Length + seconds);
 
         public void Write(SoundCue cue, int take, float loudness) => marks.Add(new Mark(Length, cue, take, loudness));

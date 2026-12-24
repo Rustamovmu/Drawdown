@@ -66,6 +66,8 @@ namespace Drawdown
         [SerializeField] Roll roll;
         [SerializeField] Director director;
         [SerializeField] Static radio;
+        [SerializeField] Echo echo;
+        [SerializeField] VoicePage microphone;
 
         static readonly string[] Thoughts = { "Tore", "Murmur", "BrokeOff" }; // nobody hears those
 
@@ -94,6 +96,7 @@ namespace Drawdown
         public Talk Air => air;
         public GoalHud Goal => goal;
         public Crossing Crossing => crossing;
+        public VoicePage Microphone => microphone;
 
         void Awake()
         {
@@ -128,12 +131,14 @@ namespace Drawdown
             roll.Wrote += Written;
             roll.BrokeOff += () => Call("BrokeOff");
             face.Speaks += Speaking;
+            echo.Left += Wonder;
         }
 
         void OnDestroy()
         {
             Bandage.Took -= Keep;
             Mortals.Died -= Remember;
+            echo.Left -= Wonder;
             if (keys == null) return; // it never began
             keys.Dispose();
             // The commands belong to the whole game, not to this street: the next evening brings its own.
@@ -149,6 +154,14 @@ namespace Drawdown
             if (saidMurmur || roll.Known.Count > 0) return;
             saidMurmur = true;
             Call("Murmur");
+        }
+
+        /// <summary>That was Odell, and it was not.</summary>
+        void Wonder()
+        {
+            if (Now != Part.Playing || happened.HasFlag(Fact.HeardTheEcho)) return;
+            Happen(Fact.HeardTheEcho);
+            Call("ItWasNotMe");
         }
 
         void Recognise(Lost one)
@@ -173,10 +186,16 @@ namespace Drawdown
             title.alpha = 1f;
             black.alpha = 1f;
             blackGoal = 0f;
+            ShowTheList();
+        }
+
+        void ShowTheList()
+        {
             SavedGame saved = SavedGame.Load();
             var rows = new List<Menu.Row>();
             if (saved != null) rows.Add(new Menu.Row("GO ON", () => Continue(saved)));
             rows.Add(new Menu.Row(saved != null ? "START AGAIN" : "START", Begin));
+            rows.Add(new Menu.Row(() => microphone.Row, () => microphone.Open(ShowTheList)));
             rows.Add(new Menu.Row("QUIT", Quit));
             menu.Open(rows.ToArray());
         }
@@ -212,6 +231,7 @@ namespace Drawdown
             wounds.Restore(saved.hurt, saved.bandages);
             roll.Restore(saved.known, saved.written);
             director.Remember(saved.places);
+            echo.Before = happened.HasFlag(Fact.HeardTheEcho);
             crossing.Sleeping = !happened.HasFlag(Fact.HasTheBell);
             saidMud = happened.HasFlag(Fact.HasTheBell);
             Transform where = returns[happened.HasFlag(Fact.HasTheNotice) ? 2 : happened.HasFlag(Fact.MetOdell) ? 1 : 0];
@@ -257,6 +277,12 @@ namespace Drawdown
             Cursor.visible = menu.IsOpen;
             Listen();
             Frighten();
+            microphone.Voice.Quiet = !screen || wake.Happening;
+            if (microphone.IsOpen)
+            {
+                if (keys.Back) microphone.Close();
+                return;
+            }
             if (Now != Part.Playing) return;
 
             if (keys.Back && !reading) Pause(!paused);
@@ -331,6 +357,7 @@ namespace Drawdown
             bool alone = Now == Part.Playing && !paused && !reading && !Talking && !wake.Happening;
             radio.Quiet = !alone || air.Speaker != "";
             director.Bold = happened.HasFlag(Fact.MetOdell);
+            echo.Knows = happened.HasFlag(Fact.HasTheBell) ? 2 : 1; // whoever has been about for so long has talked to Ada over the fence
             director.Watching = Director.Wanted && alone && calls.Count == 0 && !overTheAir.IsDialogueRunning;
         }
 
@@ -572,13 +599,16 @@ namespace Drawdown
                 menu.Close();
                 return;
             }
-            menu.Open(
-                new Menu.Row("GO ON", () => Pause(false)),
-                new Menu.Row(() => "LOOK AROUND  " + Look, by => Look = Within(Look, by)),
-                new Menu.Row(() => "SOUND  " + Loud, by => Loud = Within(Loud, by)),
-                new Menu.Row("BACK TO THE TITLE", Restart),
-                new Menu.Row("QUIT", Quit));
+            ShowTheStops();
         }
+
+        void ShowTheStops() => menu.Open(
+            new Menu.Row("GO ON", () => Pause(false)),
+            new Menu.Row(() => "LOOK AROUND  " + Look, by => Look = Within(Look, by)),
+            new Menu.Row(() => "SOUND  " + Loud, by => Loud = Within(Loud, by)),
+            new Menu.Row(() => microphone.Row, () => microphone.Open(ShowTheStops)),
+            new Menu.Row("BACK TO THE TITLE", Restart),
+            new Menu.Row("QUIT", Quit));
 
         static int Within(int value, int by) => value + by > 10 ? 1 : value + by < 1 ? 10 : value + by;
 

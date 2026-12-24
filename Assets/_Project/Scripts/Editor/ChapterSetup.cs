@@ -210,6 +210,8 @@ namespace Drawdown.EditorTools
             var card = Card(screen);
             var menu = List(screen, root.transform);
 
+            var microphone = EchoSetup.Ask(screen, menu);
+
             var hands = RecorderSetup.Source("Her hands", root.transform, 1f, 10f, 0.7f);
             hands.spatialBlend = 0f;
             var ending = End(root.transform, bell);
@@ -219,7 +221,7 @@ namespace Drawdown.EditorTools
                 ("station", station), ("cottage", cottage), ("chapel", toll), ("bell", bell), ("tune", tune), ("paper", paper), ("sounds", sounds), ("mud", mud), ("returns", returns),
                 ("overTheAir", overTheAir), ("facing", facing), ("air", air), ("face", face), ("shoulders", shoulders),
                 ("game", GameScreen()), ("title", title), ("page", page), ("black", black), ("card", card), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
-                ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
+                ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("microphone", microphone), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
             Object.FindFirstObjectByType<CinemachineBrain>().DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 1.1f);
         }
@@ -325,14 +327,14 @@ namespace Drawdown.EditorTools
             return screen.TryGetComponent(out CanvasGroup group) ? group : screen.AddComponent<CanvasGroup>();
         }
 
-        static RectTransform Corner(Transform screen, string name, Vector2 anchor, Vector2 at, Vector2 size)
+        internal static RectTransform Corner(Transform screen, string name, Vector2 anchor, Vector2 at, Vector2 size)
         {
             var panel = RecorderSetup.Panel(name, screen, at, size);
             panel.anchorMin = panel.anchorMax = anchor;
             return panel;
         }
 
-        static CanvasGroup Faded(RectTransform panel)
+        internal static CanvasGroup Faded(RectTransform panel)
         {
             var group = panel.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;
@@ -393,7 +395,7 @@ namespace Drawdown.EditorTools
             return panel;
         }
 
-        static CanvasGroup Dark(Transform screen, string name, float thick)
+        internal static CanvasGroup Dark(Transform screen, string name, float thick)
         {
             var panel = Whole(screen, name);
             var image = panel.gameObject.AddComponent<Image>();
