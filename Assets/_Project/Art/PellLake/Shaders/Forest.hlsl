@@ -7,6 +7,7 @@ TEXTURE2D_ARRAY(_ForestColour);
 SAMPLER(sampler_ForestColour);
 TEXTURE2D_ARRAY(_ForestBumps);
 float4 _Fade;      // metres: comes in from x to y, goes from z to w. All nothing when it never fades.
+float _Own;        // a number of its own for a plant that moves about; for all others it follows from where they stand
 float _PictureOf;  // while its picture is taken for the distance: 1 for colour, 2 for bumps
 
 struct Attributes
@@ -53,7 +54,7 @@ Varyings Vert(Attributes input)
     output.normalWS = TransformObjectToWorldNormal(input.normalOS);
     output.uv = input.uv;
     output.layer = round(input.colour.a * 15.0);
-    output.root = float4(root, frac(sin(dot(root.xz, float2(12.9898, 78.233))) * 43758.5453));
+    output.root = float4(root, _Own > 0.0 ? _Own : frac(sin(dot(root.xz, float2(12.9898, 78.233))) * 43758.5453));
     #ifdef DRAWDOWN_SHADOWS
         #if _CASTING_PUNCTUAL_LIGHT_SHADOW
             float3 direction = normalize(_LightPosition - output.positionWS);

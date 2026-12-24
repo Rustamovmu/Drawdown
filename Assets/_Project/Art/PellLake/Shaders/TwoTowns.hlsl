@@ -30,6 +30,8 @@ CBUFFER_START(UnityPerMaterial)
     half _See;
     half _Skin;
     half _Frays;
+    float _What;
+    half4 _Colour;
 CBUFFER_END
 
 float4 _ThinPlace; // where it is, and how far the other town reaches from there

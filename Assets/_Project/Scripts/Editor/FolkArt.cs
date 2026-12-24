@@ -35,7 +35,7 @@ namespace Drawdown.EditorTools
             AssetDatabase.LoadAllAssetsAtPath(Folder + "/Motions" + set + ".fbx").OfType<AnimationClip>().FirstOrDefault(c => c.name == name)
             ?? throw new InvalidOperationException("Motions" + set + " has no " + name);
 
-        static ModelImporter Skeleton(string path)
+        internal static ModelImporter Skeleton(string path)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path) ?? throw new System.IO.FileNotFoundException("Run ArtSource/Blender/townspeople.py first", path);
             importer.animationType = ModelImporterAnimationType.Human;

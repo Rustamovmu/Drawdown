@@ -45,6 +45,10 @@ namespace Drawdown
         public abstract float NoiseRadius { get; }
         /// <summary>Faster than this nobody gets off.</summary>
         public abstract float SafeToLeave { get; }
+        /// <summary>Its headlights are on.</summary>
+        public virtual bool Lit => false;
+        /// <summary>Something has hit it so hard that the lamps fail for a while.</summary>
+        public virtual void LightsOut(float seconds) { }
 
         public void Seats(Transform driversSeat, Transform[] besideTheDoors)
         {

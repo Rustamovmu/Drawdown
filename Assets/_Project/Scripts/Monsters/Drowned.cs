@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Drawdown
+{
+    /// <summary>
+    /// One of those who stayed when the water came. It stands on the lakebed like a post, and as long as nothing makes a sound it is one.
+    /// Every noise moves it towards that noise, for as long as the noise lasts. Then it stops, in the middle of a step.
+    /// </summary>
+    public class Drowned : MonoBehaviour, ITakesAHit, IHunter
+    {
+        const float Keen = 2f;                                  // it hears twice as far as a person
+        const float Least = 0.02f, KeepsGoing = 0.6f;           // loudness, seconds
+        const float Slowest = 0.85f, Fastest = 3.3f, Quickens = 5f, Halts = 9f; // she walks at 1.7 and runs at 5
+        const float Turns = 160f, Arrived = 0.8f;
+        const float ArmsLength = 0.95f, SameFloor = 1.6f, TakesFor = 2.6f, Sated = 6f;
+        const float StaysDown = 0.9f, Longest = 4f, FallsBack = 1.5f;
+        const float Elbows = 0.8f;                              // how close to each other they stand
+        const float WalkStride = 1.80f, HurryStride = 2.31f;    // metres for two steps, measured in Blender
+        const float WalksAt = 0.9f, HurriesAt = 3.2f;
+
+        static readonly List<Drowned> all = new List<Drowned>();
+        static readonly string[] Learned = { "THEY ONLY MOVE", "WHEN I MAKE A SOUND." };
+
+        [SerializeField] Transform prey;
+        [Tooltip("What it has heard for so long that it means nothing: the Lamplighter's steps, and its own.")]
+        [SerializeField] SoundCue[] deafTo = new SoundCue[0];
+        [SerializeField] LayerMask ground = Physics.DefaultRaycastLayers;
+
+        readonly Footpath way = new Footpath();
+        Vector3 home, pushed;
+        Quaternion facedHome;
+        float wakes, wants, attention, down, sated, taking, dt;
+
+        public event Action Caught;
+        public string[] Lesson => Learned;
+        public float HoldsFor => 1.7f;
+        public Transform Prey => prey;
+        /// <summary>Which way the last blow pushed it.</summary>
+        public Vector3 Pushed => pushed;
+
+        public float Threat
+        {
+            get
+            {
+                if (prey == null) return 0f;
+                float away = Vector3.Distance(prey.position, transform.position);
+                return Taking ? 1f : Moving ? Mathf.InverseLerp(26f, 9f, away) : 0.45f * Mathf.InverseLerp(11f, 5f, away);
+            }
+        }
+
+        /// <summary>Where the last sound came from.</summary>
+        public Vector3 Goal { get; private set; }
+        public float Speed { get; private set; }
+        public bool Moving => Speed > 0.001f;
+        /// <summary>It has hold of her.</summary>
+        public bool Taking => taking > 0f;
+        public bool Down => down > 0f;
+        public int Blows { get; private set; }
+        /// <summary>Two steps are one round, from 0 to 1. It goes on where it stopped.</summary>
+        public float Stride { get; private set; }
+        /// <summary>0 when it walks, 1 when it hurries.</summary>
+        public float Haste { get; private set; }
+
+        public void Configure(Transform preyTransform, SoundCue[] hearsNoMore, float stride = 0f)
+        {
+            prey = preyTransform;
+            deafTo = hearsNoMore;
+            startsAt = stride;
+            Remember();
+        }
+
+        [SerializeField] float startsAt;
+
+        void Awake()
+        {
+            ground &= ~(1 << Townsperson.Layer);
+            all.Add(this);
+            WorldSound.Made += Hear;
+            Remember();
+        }
+
+        void OnEnable() => Hunters.Wakes(this);
+        void OnDisable() => Hunters.Rests(this);
+
+        void OnDestroy()
+        {
+            all.Remove(this);
+            WorldSound.Made -= Hear;
+        }
+
+        void Remember()
+        {
+            home = transform.position;
+            facedHome = transform.rotation;
+            Stride = startsAt;
+        }
+
+        void Update() => Tick(Time.deltaTime);
+
+        public void Tick(float deltaTime)
+        {
+            if (deltaTime <= 0f) return;
+            dt = deltaTime;
+            wakes -= dt;
+            sated -= dt;
+            attention = Mathf.Max(0f, attention - 0.5f * dt);
+            if (Taking)
+            {
+                taking -= dt;
+                Speed = 0f;
+                Face(prey.position, 220f);
+                return;
+            }
+            if (Down)
+            {
+                down -= dt;
+                Speed = Mathf.MoveTowards(Speed, 0f, FallsBack * 2f * dt);
+                if (Speed > 0f) transform.position = Footpath.OnGround(transform.position + pushed * (Speed * dt), ground);
+                if (!Down) Speed = 0f;
+                return;
+            }
+
+            bool goes = wakes > 0f && !way.There(transform.position, Goal, Arrived);
+            Speed = goes ? Mathf.MoveTowards(Speed, wants, Quickens * dt) : Mathf.MoveTowards(Speed, 0f, Halts * dt);
+            if (!Moving) return;
+            Walk();
+            if (CanTouchHer())
+            {
+                taking = TakesFor;
+                sated = TakesFor + Sated;
+                Caught?.Invoke();
+            }
+        }
+
+        void Walk()
+        {
+            Vector3 ahead = Footpath.Flat(way.Next(transform.position, Goal) - transform.position);
+            if (ahead.sqrMagnitude > 0.0001f) Face(transform.position + ahead, Turns);
+            float facing = ahead.sqrMagnitude < 0.0001f ? 1f : Mathf.Clamp01((Vector3.Dot(transform.forward, ahead.normalized) - 0.2f) / 0.6f);
+            float goes = Mathf.Min(Speed * facing * dt, Mathf.Max(ahead.magnitude, 0.01f));
+            Vector3 to = transform.position + transform.forward * goes;
+            foreach (Drowned other in all)
+            {
+                if (other == this) continue;
+                Vector3 apart = Footpath.Flat(to - other.transform.position);
+                if (apart.sqrMagnitude < Elbows * Elbows && apart.sqrMagnitude > 0.0001f) to += apart.normalized * ((Elbows - apart.magnitude) * Mathf.Min(1f, 6f * dt));
+            }
+            transform.position = Footpath.OnGround(to, ground);
+            Haste = Mathf.InverseLerp(WalksAt, HurriesAt, Speed);
+            Stride = Mathf.Repeat(Stride + goes / Mathf.Lerp(WalkStride, HurryStride, Haste), 1f);
+        }
+
+        void Face(Vector3 point, float degreesPerSecond)
+        {
+            Vector3 there = Footpath.Flat(point - transform.position);
+            if (there.sqrMagnitude > 0.0001f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(there), degreesPerSecond * dt);
+        }
+
+        bool CanTouchHer()
+        {
+            if (prey == null || sated > 0f) return false;
+            Vector3 there = prey.position - transform.position;
+            return Mathf.Abs(there.y) < SameFloor && Footpath.Flat(there).magnitude < ArmsLength;
+        }
+
+        void Hear(WorldSound sound)
+        {
+            if (sound.Echo || Taking || sated > 0f || sound.Carry <= 0f) return;
+            if (!sound.FromTape && Array.IndexOf(deafTo, sound.Cue) >= 0) return;
+            float loud = 1f - Vector3.Distance(sound.Position, transform.position) / (sound.Carry * WorldSound.Air * Keen);
+            if (loud < Least || loud < attention * 0.85f) return;
+            attention = loud;
+            Goal = sound.Position;
+            wakes = KeepsGoing;
+            wants = Mathf.Lerp(Slowest, Fastest, loud);
+        }
+
+        /// <summary>It is only mud and water. It goes down, and comes up again.</summary>
+        public void Struck(Blow blow)
+        {
+            if (Taking) return;
+            if (!Down || down < StaysDown * blow.Power - 0.15f) Blows++;
+            pushed = Footpath.Flat(blow.Way).normalized;
+            Speed = FallsBack;
+            down = Mathf.Clamp(StaysDown * blow.Power, down, Longest);
+        }
+
+        public void LetGo()
+        {
+            taking = wakes = Speed = attention = 0f;
+            way.Forget();
+            transform.SetPositionAndRotation(home, facedHome);
+        }
+    }
+}

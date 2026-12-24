@@ -1,4 +1,4 @@
-"""Downloads the free models and motions that people.py, townspeople.py, lamplighter.py, coats.py and belongings.py prepare. All of them may be used in a game that is sold.
+"""Downloads the free models and motions that people.py, townspeople.py, lamplighter.py, coats.py, belongings.py and monsters.py prepare. All of them may be used in a game that is sold.
 
 python3 fetch_people.py <download folder>
 
@@ -7,6 +7,10 @@ python3 fetch_people.py <download folder>
 - Poly Haven vintage_suitcase, painted_wooden_chair_01, vintage_grandfather_clock_01, wicker_basket_02, standing_picture_frame_01
   and Rockingchair_01: CC0, https://polyhaven.com/a/<name>
 - Quaternius Universal Animation Library: CC0, https://opengameart.org/content/universal-animation-library
+
+Not downloaded here, because they come as archives to unpack by hand into monsters/deer and monsters/giant:
+- Old Deer (Male): CC0, https://opengameart.org/content/old-deer-male
+- Forest Monster: CC0, https://opengameart.org/content/forest-monster
 """
 import os
 import sys

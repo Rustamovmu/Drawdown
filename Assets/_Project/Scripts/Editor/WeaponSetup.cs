@@ -286,7 +286,7 @@ namespace Drawdown.EditorTools
 
         static Object[] Sounds(string name, int count) => Enumerable.Range(1, count).Select(i => (Object)RecorderSetup.Sound("Weapons/" + name + i)).ToArray();
 
-        static ParticleSystem Particles(GameObject wren, string name, Material paint, float falls, float grows, float drag, float turbulence)
+        internal static ParticleSystem Particles(GameObject wren, string name, Material paint, float falls, float grows, float drag, float turbulence)
         {
             var holder = new GameObject(name);
             holder.transform.SetParent(wren.transform, false);
@@ -338,7 +338,7 @@ namespace Drawdown.EditorTools
             return it;
         }
 
-        static Material Puff(string name, int what, Color colour, bool adds)
+        internal static Material Puff(string name, int what, Color colour, bool adds)
         {
             var paint = PellLakeArt.MaterialAt(Folder + "/" + name + ".mat", Shader.Find("Drawdown/Puff"));
             paint.SetFloat("_What", what);

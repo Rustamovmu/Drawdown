@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Drawdown
@@ -6,14 +8,20 @@ namespace Drawdown
     /// <summary>Being caught is not the end. The light goes out, and Wren comes round by the water with her tapes.</summary>
     public class WakeOnTheShore : MonoBehaviour
     {
-        const float HoldsHerFor = 1.5f, Darkens = 0.7f, StaysDark = 2.6f, Lightens = 1.4f;
+        const float Darkens = 0.7f, StaysDark = 2.6f, Lightens = 1.4f;
 
         [SerializeField] Lamplighter lamplighter;
+        [Tooltip("Everything else that can get hold of her.")]
+        [SerializeField] MonoBehaviour[] others = new MonoBehaviour[0];
+        [Tooltip("What she has learned, in two lines.")]
+        [SerializeField] HandLettering[] lines = new HandLettering[0];
         [SerializeField] PlayerMotor wren;
         [SerializeField] CanvasGroup dark;
         [SerializeField] CanvasGroup words;
         [SerializeField] Transform shore;
         [SerializeField] Crossing crossing;
+
+        readonly List<(IHunter, System.Action)> hunters = new List<(IHunter, System.Action)>();
 
         /// <summary>From the moment she is caught until she can move again.</summary>
         public bool Happening { get; private set; }
@@ -22,29 +30,38 @@ namespace Drawdown
         {
             dark.alpha = 0f;
             words.alpha = 0f;
-            lamplighter.Caught += Begin;
+            foreach (var one in others.Append(lamplighter).OfType<IHunter>())
+            {
+                IHunter it = one;
+                System.Action caught = () => Begin(it);
+                it.Caught += caught;
+                hunters.Add((it, caught));
+            }
         }
 
         void OnDestroy()
         {
-            if (lamplighter != null) lamplighter.Caught -= Begin;
+            foreach (var (it, caught) in hunters) it.Caught -= caught;
         }
 
-        void Begin()
+        void Begin(IHunter by)
         {
-            if (!Happening) StartCoroutine(Wake());
+            if (!Happening) StartCoroutine(Wake(by));
         }
 
-        IEnumerator Wake()
+        IEnumerator Wake(IHunter by)
         {
             Happening = true;
+            for (int i = 0; i < lines.Length; i++) lines[i].Words = by.Lesson[i];
             var input = wren.GetComponent<PlayerInputReader>();
             bool played = input.enabled;
             input.enabled = false;
 
-            yield return Pass(HoldsHerFor, _ => { });
+            yield return Pass(by.HoldsFor, _ => { });
             yield return Pass(Darkens, t => dark.alpha = t);
             if (crossing != null) crossing.SnapTo(Town.PellLake); // wherever it caught her, she comes round at home
+            foreach (var (it, _) in hunters) it.LetGo();
+            if (wren.TryGetComponent(out Rider rider)) rider.Fall();
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.SetPositionAndRotation(shore.position, shore.rotation);

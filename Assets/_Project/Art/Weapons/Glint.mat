@@ -27,6 +27,7 @@ Material:
     m_Floats:
     - _Onto: 1
     - _What: 3
+    - _World: 0
     m_Colors:
     - _Colour: {r: 2.6, g: 1.9, b: 1.1, a: 1}
   m_BuildTextureStacks: []

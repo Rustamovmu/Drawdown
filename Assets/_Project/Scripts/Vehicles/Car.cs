@@ -19,6 +19,7 @@ namespace Drawdown
         const float WheelTurns = 5f, ArmsTurn = 38f;             // the steering wheel for each degree on the road, and the most her hands follow
         const float IdleHeard = 13f, FullHeard = 48f;
         const float ParksAfter = 0.6f;
+        const float Flickers = 1.1f;
 
         [SerializeField] Transform[] wheels = new Transform[0]; // front left, front right, back left, back right
         [SerializeField] float wheelRadius = 0.345f;
@@ -45,7 +46,7 @@ namespace Drawdown
         Wheel[] on;
         Quaternion wheelAtRest, handsAtRest;
         MaterialPropertyBlock lit;
-        float steer, pedal, angle, still, stiffness, damping, seenGlow = -1f, seenBrakes = -1f;
+        float steer, pedal, angle, still, stiffness, damping, seenGlow = -1f, seenBrakes = -1f, dark;
         bool handbrake, parked;
 
         public Rigidbody Body => body;
@@ -53,6 +54,9 @@ namespace Drawdown
         public float WheelRadius => wheelRadius;
         public override float Speed => body == null || body.isKinematic ? 0f : Vector3.Dot(body.linearVelocity, transform.forward);
         public override float SafeToLeave => 2.5f;
+        public override bool Lit => Occupied && dark <= 0f;
+
+        public override void LightsOut(float seconds) => dark = Mathf.Max(dark, seconds);
 
         /// <summary>0 to 1: how hard the engine works.</summary>
         public float Effort { get; private set; }
@@ -306,7 +310,10 @@ namespace Drawdown
             }
             if (steeringWheel != null) steeringWheel.localRotation = wheelAtRest * Quaternion.AngleAxis(-angle * WheelTurns, Vector3.forward);
             if (hands != null) hands.localRotation = handsAtRest * Quaternion.AngleAxis(Mathf.Clamp(-angle * WheelTurns, -ArmsTurn, ArmsTurn), Vector3.forward);
-            Shine(headlights, Occupied ? 9f : 0f, ref seenGlow);
+            dark -= deltaTime;
+            bool burns = Lit || Occupied && dark < Flickers && Mathf.PerlinNoise(dark * 9f, 0.4f) > 0.52f; // they come back the way old lamps do
+            if (beams != null && beams.activeSelf != burns) beams.SetActive(burns);
+            Shine(headlights, burns ? 9f : 0f, ref seenGlow);
             Shine(taillights, !Occupied ? 0f : pedal < 0f && Speed > 0.3f || handbrake ? 5f : 1.1f, ref seenBrakes);
         }
 

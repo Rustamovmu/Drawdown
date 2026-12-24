@@ -1,9 +1,9 @@
-"""Cuts Wren's footsteps, the sounds of the forest, the cars and the weapons, and the music out of free recordings.
+"""Cuts Wren's footsteps, the sounds of the forest, the cars, the weapons and the monsters, and the music out of free recordings.
 
-blender --background --factory-startup --python country_sounds.py -- <download folder> <Audio folder> [steps] [nature] [music] [vehicles] [weapons]
+blender --background --factory-startup --python country_sounds.py -- <download folder> <Audio folder> [steps] [nature] [music] [vehicles] [weapons] [monsters]
 (Blender, because it can read .flac and .mp3 and write .ogg.) Everything used is CC0:
 
-- steps/, nature/, cars/, guns/   the BigSoundBank, by Joseph Sardin; the number of each file is in its address, for example
+- steps/, nature/, cars/, guns/, monsters/   the BigSoundBank, by Joseph Sardin; the number of each file is in its address, for example
                     https://bigsoundbank.com/search?q=1318
 - music/            80s Mysterywave (five separate tracks)   https://opengameart.org/content/80s-mysterywave-music
                     Echoes of the Past                       https://opengameart.org/node/179959
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_sounds import RATE, highpass, lowpass, save  # noqa: E402
 
 FROM, TO, *PARTS = sys.argv[sys.argv.index("--") + 1:]
-PARTS = PARTS or ["steps", "nature", "music", "vehicles", "weapons"]
+PARTS = PARTS or ["steps", "nature", "music", "vehicles", "weapons", "monsters"]
 
 
 def read(folder, name, mono=True, start=0.0, length=None):
@@ -267,3 +267,78 @@ if "weapons" in PARTS:
         x = read("guns", source)
         peak = int(np.argmax(np.abs(x)))
         piece(source, max(0, peak / RATE - 0.03), 0.5, "Hit%d" % (i + 1), 45, 0.85, high=5000, fall=0.7)
+
+if "monsters" in PARTS:
+    def slower(x, times):
+        """The same thing, bigger: lower and longer."""
+        n = int(len(x) * times)
+        return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x)
+
+    def loudest(x, before, length, after=0.0):
+        """The moment something lands, and what follows it."""
+        k = int(after * RATE)
+        at = k + int(np.argmax(np.abs(x[k:]) > 0.6 * np.abs(x[k:]).max()))
+        a = max(0, at - int(before * RATE))
+        return x[a:a + int(length * RATE)]
+
+    def layers(length, *parts):
+        """(sound, when it begins, how loud) laid over each other."""
+        y = np.zeros(int(length * RATE))
+        for x, start, loud in parts:
+            k = int(start * RATE)
+            x = x[:max(0, len(y) - k)] / np.abs(x).max() * loud
+            y[k:k + len(x)] += x
+        return y
+
+    def sink(seconds, start, end, seed=0):
+        """The part of a heavy step that is felt more than heard."""
+        t = np.arange(int(seconds * RATE)) / RATE
+        f = end + (start - end) * np.exp(-t * 9)
+        return np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.exp(-t * 4.5) * np.minimum(1, t / 0.006)
+
+    def keep(name, x, loud=0.85, fall=0.35, low=28):
+        x = highpass(x, low)
+        rise, away = int(0.004 * RATE), int(len(x) * fall)
+        x[:rise] *= np.linspace(0, 1, rise)
+        x[-away:] *= np.linspace(1, 0, away) ** 1.5
+        write_ogg("Monsters/" + name, x / np.abs(x).max() * loud)
+
+    grab = lambda number, start=0.0, length=None: read("nature" if number in ("3617", "3618") else "monsters", number, start=start, length=length)  # noqa: E731
+
+    # The Drowned: mud that lets go of a foot, and water where a voice should be.
+    mud = grab("0495")
+    for i, piece_ in enumerate(loudest(mud[int(a * RATE):int((a + 1.3) * RATE)], 0.07, 0.6) for a in (1.0, 3.6, 6.2)):
+        keep("DrownedStep%d" % (i + 1), layers(0.9, (slower(lowpass(piece_, 5200), 1.25), 0, 1.0), (lowpass(slower(grab("1280", 0.05 + 0.5 * i, 0.5), 1.3), 1500), 0.12, 0.30)), 0.7)
+    for i, (voice, start, length) in enumerate((("2106", 5.2, 2.0), ("2107", 6.6, 1.9), ("2108", 0.0, 1.5), ("2110", 0.0, 2.0))):
+        dull = lowpass(slower(grab(voice, start, length), 1.45), 900)
+        keep("Drowned%d" % (i + 1), layers(len(dull) / RATE + 0.3, (dull, 0, 0.8), (lowpass(slower(grab("3177", 0.2, 1.6), 1.2), 1700), 0.1, 0.55)), 0.7, 0.5)
+    keep("DrownedTake", layers(3.4, (lowpass(slower(grab("2112"), 1.35), 1500), 0, 0.9), (lowpass(grab("1520", 0, 3.0), 3800), 0.35, 0.8), (slower(grab("1280"), 1.2), 0.8, 0.4)), 0.85, 0.4)
+    for i, start in enumerate((0.0, 3.3, 7.0)):
+        keep("Drip%d" % (i + 1), loudest(grab("1384", start, 2.4), 0.01, 0.7), 0.4, 0.6, 200)
+
+    # The stag: a horse's breath and a stag's voice, both lower than they were.
+    keep("Snort1", slower(grab("1543"), 1.35), 0.9, 0.3, 50)
+    keep("Snort2", slower(grab("0286"), 1.5), 0.85, 0.3, 50)
+    keep("StagCall", layers(5.2, (lowpass(slower(grab("3617", 0.2, 2.9), 1.7), 3500), 0, 1.0)), 0.8, 0.4, 45)
+    x = lowpass(slower(grab("1850", 8.0, 9.0), 1.12), 6000)
+    write_ogg("Monsters/Gallop", even(ring(x, 6.0, 0.4), 0.26))
+    keep("StagHit", layers(1.8, (sink(0.9, 130, 38), 0, 1.0), (loudest(grab("1022"), 0.01, 0.9), 0.0, 0.8), (lowpass(slower(loudest(grab("2750", 24.5), 0.02, 0.9), 0.8), 3000), 0.02, 0.8)), 0.95, 0.5)
+
+    # The hill: a falling tree, falling stones, and a breath too slow for anything that size to be asleep.
+    fall_ = grab("2750", 25.0, 3.6)
+    stones = grab("1022")
+    for i, (deep, start) in enumerate(((1.7, 0.0), (1.55, 0.3), (1.85, 0.15))):
+        keep("GiantStep%d" % (i + 1), layers(2.2, (sink(1.4, 78 + 6 * i, 27), 0, 1.0), (lowpass(slower(loudest(fall_, 0.03, 0.9), deep), 1500), 0, 0.75), (lowpass(slower(loudest(stones, 0.01, 0.7, 2 + 3 * i), 1.5), 2500), 0.05, 0.25)), 0.95, 0.5)
+    crack = grab("2750", 20.5, 4.5)
+    groan = lowpass(slower(grab("0486", 0.0, 1.6), 3.2), 700)
+    for i, start in enumerate((4.0, 9.0, 15.0)):
+        keep("GiantStir%d" % (i + 1), layers(3.6, (lowpass(slower(stones[int(start * RATE):int((start + 1.6) * RATE)], 1.7), 2600), 0, 0.6), (slower(groan, 1.0 + 0.12 * i), 0.2, 0.55), (lowpass(sink(2.2, 44, 30), 120), 0.0, 0.5)), 0.7, 0.5)
+    roar = layers(5.6, (groan, 0.2, 0.9), (lowpass(slower(grab("3617", 0.2, 1.8), 2.9), 1100), 0.5, 0.8))
+    keep("GiantRise", layers(7.0, (lowpass(slower(crack, 1.3), 3500), 0, 0.8), (lowpass(slower(stones[:int(4.2 * RATE)], 1.4), 2800), 0.3, 0.6), (roar, 1.6, 0.9), (sink(2.4, 60, 26), 1.0, 0.9)), 0.95, 0.3)
+    keep("GiantSmash", layers(3.4, (sink(2.0, 96, 24), 0, 1.0), (lowpass(slower(loudest(fall_, 0.02, 1.4), 1.35), 2800), 0, 0.9), (slower(stones[int(6 * RATE):int(8 * RATE)], 1.2), 0.15, 0.45)), 0.98, 0.5)
+    keep("GiantCall", roar, 0.85, 0.35)
+    n = int(7.0 * RATE)
+    t = np.arange(n + RATE) / RATE
+    air = lowpass(np.random.default_rng(4).normal(size=n + RATE), 260)
+    breath = air / np.abs(air).max() * (0.08 + 0.92 * np.clip(np.sin(2 * np.pi * t / 7.0), 0, 1) ** 1.5 + 0.45 * np.clip(-np.sin(2 * np.pi * t / 7.0), 0, 1) ** 2)
+    write_ogg("Monsters/GiantBreath", ring(breath / np.abs(breath).max() * 0.8, 7.0, 0.5))

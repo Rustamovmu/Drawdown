@@ -74,6 +74,7 @@ namespace Drawdown.EditorTools
             WeaponSetup.Give(wren);
             WeaponSetup.Leave(Today("Things people left"));
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
+            MonsterSetup.Add(Today("What lives here"), wren);
             LowTownSetup.Add(wren);
             VehicleSetup.Cross(wren);
             WeaponSetup.Cross(wren);
@@ -287,6 +288,7 @@ namespace Drawdown.EditorTools
             orbit.VerticalAxis.Range = new Vector2(-20f, 60f);
             orbit.VerticalAxis.Value = 12f;
             rig.AddComponent<CinemachineRotationComposer>();
+            rig.AddComponent<Trembling>();
             var sees = rig.AddComponent<CinemachineDeoccluder>();
             sees.IgnoreTag = "Player";
             sees.CollideAgainst &= ~(1 << Townsperson.Layer); // people walk through the picture without pushing the camera about

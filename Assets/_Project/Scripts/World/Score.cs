@@ -65,6 +65,9 @@ namespace Drawdown
         {
             since += deltaTime;
             Now = Feel(crossing.LowTownShare, it.State, it.Nearness, since);
+            float threat = Hunters.Threat;
+            if (threat > 0.7f) Now = Feeling.Hunted;
+            else if (threat > 0.3f && Now < Feeling.Uneasy) Now = Feeling.Uneasy;
             float breath = Now == Feeling.Wandering ? Mathf.Lerp(0.3f, 1f, 0.5f + 0.5f * Mathf.Cos((since - OpeningLasts) / Breath * 2f * Mathf.PI)) : 1f;
             float seconds = Now == Feeling.Hunted ? 0.7f : Now == Feeling.Opening ? 3f : 6f;
             for (int i = 0; i < parts.Length; i++)

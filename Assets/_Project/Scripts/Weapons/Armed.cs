@@ -59,6 +59,13 @@ namespace Drawdown
         public event Action<Weapon, RaycastHit> Landed;
         public event Action<Weapon> Empty, Reloading, Loaded, Drawn;
         public event Action<Found> Took;
+        /// <summary>A muzzle has lit up everything around this place.</summary>
+        public static event Action<Vector3> Flashed;
+
+        public static void Flash(Vector3 at) => Flashed?.Invoke(at);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ForgetListeners() => Flashed = null;
 
         public void Configure(Weapon[] everything, RecorderCarrier recorder, Transform hangsRecorderHere)
         {
@@ -248,6 +255,7 @@ namespace Drawdown
             }
             InHand.Spend();
             Fired?.Invoke(InHand, take);
+            Flash(transform.position + Vector3.up * Shoulder + transform.forward * 0.8f);
             Vector3 straight = (Mark - Sight).normalized;
             for (int i = 0; i < can.Pellets; i++)
             {

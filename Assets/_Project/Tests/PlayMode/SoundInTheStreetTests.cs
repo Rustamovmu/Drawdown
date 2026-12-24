@@ -61,7 +61,7 @@ namespace Drawdown.Tests
             float street = nature.Wind;
             Assert.Greater(street, 0.05f, "no wind in the street");
             Assert.IsFalse(nature.Indoors);
-            yield return Stand(new Vector3(-100f, Land.Drawn(-100f, -100f) + 0.2f, -100f));
+            yield return Stand(new Vector3(-190f, Land.Drawn(-190f, -150f) + 0.2f, -150f));
             Assert.Greater(nature.Wind, street * 1.3f, "the forest does not rustle");
             Assert.AreEqual(Surface.Leaves, wren.Underfoot);
             var diner = Land.Plot.Named("Diner");

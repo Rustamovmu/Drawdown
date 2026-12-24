@@ -6,6 +6,7 @@ Shader "Drawdown/Puff"
         [Enum(Smoke, 0, Flash, 1, Hole, 2, Spark, 3)] _What ("What it is", Float) = 0
         [HDR] _Colour ("Colour", Color) = (1, 1, 1, 1)
         [HideInInspector] _Onto ("Blend", Float) = 10
+        [Enum(Both, 0, Pell Lake, 1, Low Town, 2)] _World ("Which town", Float) = 0
     }
 
     SubShader
@@ -26,11 +27,7 @@ Shader "Drawdown/Puff"
             #pragma fragment Frag
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-
-            CBUFFER_START(UnityPerMaterial)
-                float _What;
-                half4 _Colour;
-            CBUFFER_END
+            #include "Assets/_Project/Art/PellLake/Shaders/TwoTowns.hlsl"
 
             struct Attributes
             {
@@ -75,6 +72,7 @@ Shader "Drawdown/Puff"
 
             half4 Frag(Varyings input) : SV_Target
             {
+                KeepToItsTown(input.positionWS);
                 float2 at = input.uv.xy * 2.0 - 1.0;
                 float seed = input.uv.z * 37.0, away = length(at);
                 half4 paint = _Colour * input.colour;

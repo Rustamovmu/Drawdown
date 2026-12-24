@@ -13,7 +13,7 @@ namespace Drawdown
         const float Dimmest = 5f, Brightest = 44f, Shortest = 7f, Furthest = 17f;
         const float QuietestHum = 0.10f, LoudestHum = 0.7f;
         const float StepCarry = 22f;
-        const float ThrownBack = 7.5f, HangsBack = 0.45f, Springs = 70f, Settles = 7f, BendsBy = 46f; // when something hits it
+        const float ThrownBack = 7.5f, HangsBack = 0.45f, BendsBy = 46f; // when something hits it
         const float Guttering = -0.09f, FlaresUp = 1.5f;
 
         static readonly int GaitValue = Animator.StringToHash("Gait");
@@ -36,7 +36,7 @@ namespace Drawdown
         MaterialPropertyBlock paint;
         Color[] glow;
         float phase, seed, untilCreak = 4f, untilHuntCry, burning;
-        float bent, bends;
+        readonly Recoil recoil = new Recoil();
         int blows;
         bool reeled;
         Lamplighter.Mood last;
@@ -55,7 +55,7 @@ namespace Drawdown
         }
 
         /// <summary>How far a blow has bent it back: 0 when it stands as it always does.</summary>
-        public float Bent => bent;
+        public float Bent => recoil.Bent;
         /// <summary>How bright its lamp is now, from 0 to about 1.</summary>
         public float Burning => burning;
 
@@ -78,21 +78,12 @@ namespace Drawdown
             if (blows != mind.Blows)
             {
                 blows = mind.Blows;
-                bends = Mathf.Max(bends, ThrownBack);
+                recoil.Kick(ThrownBack);
                 burning = Guttering;
                 if (creaks.Length > 0) voice.PlayOneShot(creaks[Random.Range(0, creaks.Length)]);
             }
-            float rest = mind.State == Lamplighter.Mood.Reeling ? HangsBack : 0f;
-            for (float left = Mathf.Min(deltaTime, 0.1f); left > 0f; left -= 0.01f)
-            {
-                float step = Mathf.Min(left, 0.01f);
-                bends += ((rest - bent) * Springs - bends * Settles) * step;
-                bent += bends * step;
-            }
-            if (Mathf.Abs(bent) < 0.002f || back.Length == 0) return;
-            Vector3 axis = Vector3.Cross(Vector3.up, mind.Pushed == Vector3.zero ? -mind.transform.forward : mind.Pushed);
-            var turn = Quaternion.AngleAxis(bent * BendsBy / back.Length, axis);
-            foreach (Transform bone in back) bone.rotation = turn * bone.rotation;
+            recoil.Tick(deltaTime, mind.State == Lamplighter.Mood.Reeling ? HangsBack : 0f);
+            recoil.Bend(back, mind.Pushed == Vector3.zero ? -mind.transform.forward : mind.Pushed, BendsBy);
         }
 
         void Walk()

@@ -125,6 +125,7 @@ namespace Drawdown
             if (x > Land.DamX - 6f && z > Land.DamSouth - 12f && z < Land.DamNorth + 12f) room = Mathf.Min(room, x - Land.DamX - 24f);
             if (z > -34f && z < 104f) room = Mathf.Min(room, Mathf.Abs(x) - 25f);
             foreach (var plot in Land.Plots) room = Mathf.Min(room, plot.Outside(x, z) - 4f);
+            room = Mathf.Min(room, Haunts.Outside(x, z));
             if (room <= 0f) return 0f;
             float clearing = Land.Smooth(0.30f, 0.44f, Mathf.PerlinNoise(x / 47f + 13.1f, z / 47f + 57.7f));
             return Land.Smooth(0f, 9f, room) * Mathf.Lerp(0.18f, 1f, clearing);

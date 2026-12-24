@@ -57,7 +57,7 @@ namespace Drawdown
             inside = Mathf.MoveTowards(inside, Indoors ? 1f : 0f, step / 0.5f);
 
             float here = (1f - crossing.LowTownShare) * Mathf.Lerp(1f, 0.3f, inside);
-            float crickets = Crickets(it.Nearness, sinceNoise, wooded);
+            float crickets = Crickets(Mathf.Max(it.Nearness, Hunters.Threat), sinceNoise, wooded);
             Hear(Bed.Wind, Mathf.Lerp(0.30f, 0.75f, wooded) * here, step);
             Hear(Bed.ForestNight, 0.6f * wooded * here, step);
             Hear(Bed.Boughs, 0.7f * wooded * here, step);

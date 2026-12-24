@@ -33,7 +33,7 @@ namespace Drawdown
         {
             if (Riding != null)
             {
-                if (!Riding.isActiveAndEnabled || (crossing != null && crossing.Underway)) Leave(Riding.WayOut(out Vector3 out_) ? out_ : Riding.transform.position + Vector3.up * 0.1f);
+                if (!Riding.isActiveAndEnabled || (crossing != null && crossing.Underway)) Fall();
                 return;
             }
             Near = null;
@@ -59,6 +59,12 @@ namespace Drawdown
             if (Mathf.Abs(Riding.Speed) > Riding.SafeToLeave || !Riding.WayOut(out Vector3 feet)) return false;
             Leave(feet);
             return true;
+        }
+
+        /// <summary>Out of it, whether she wants to or not.</summary>
+        public void Fall()
+        {
+            if (Riding != null) Leave(Riding.WayOut(out Vector3 feet) ? feet : Riding.transform.position + Vector3.up * 0.1f);
         }
 
         void Enter(Vehicle vehicle)

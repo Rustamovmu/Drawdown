@@ -55,7 +55,7 @@ namespace Drawdown.EditorTools
         {
             Outside(folder, "70_junction", new Vector2(-9f, -31f), new Vector2(40f, -37f), 2.5f);
             Outside(folder, "71_county_road_west", new Vector2(-58f, -36f), new Vector2(-120f, -48f), 3f);
-            Outside(folder, "72_in_the_forest", new Vector2(-96f, -96f), new Vector2(-110f, -120f), 2.2f);
+            Outside(folder, "72_in_the_forest", new Vector2(-190f, -150f), new Vector2(-204f, -174f), 2.2f);
             Outside(folder, "73_back_lane", new Vector2(-159f, 20f), new Vector2(-150f, 50f), 2f);
             Outside(folder, "74_the_lake", new Vector2(120f, 90f), new Vector2(90f, 190f), 0.5f);
             Outside(folder, "75_dam_road", new Vector2(170f, -14f), new Vector2(182f, 26f), 2.5f);
@@ -139,7 +139,7 @@ namespace Drawdown.EditorTools
         {
             ("top of the street", new Vector3(0.6f, 1.9f, -0.6f), new Vector3(0f, 0.6f, 12f)),
             ("the shore", new Vector3(5.5f, -3.4f, 84f), new Vector3(2f, -7f, 150f)),
-            ("deep in the forest", new Vector3(-96f, Land.Drawn(-96f, -96f) + 1.75f, -96f), new Vector3(-110f, Land.Drawn(-110f, -120f) + 2f, -120f)),
+            ("deep in the forest", new Vector3(-190f, Land.Drawn(-190f, -150f) + 1.75f, -150f), new Vector3(-204f, Land.Drawn(-204f, -174f) + 2f, -174f)),
             ("along the county road", new Vector3(-58f, Land.Drawn(-58f, -36f) + 1.75f, -36f), new Vector3(-120f, Land.Drawn(-120f, -48f) + 3f, -48f)),
         };
 

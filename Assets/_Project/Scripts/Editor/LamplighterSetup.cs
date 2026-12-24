@@ -122,7 +122,7 @@ namespace Drawdown.EditorTools
 
         // ---- how it looks and moves ----
 
-        static Transform Bone(GameObject model, string name) => model.GetComponentsInChildren<Transform>().First(t => t.name == name);
+        internal static Transform Bone(GameObject model, string name) => model.GetComponentsInChildren<Transform>().First(t => t.name == name);
 
         static Material LampMaterial(Material from)
         {
@@ -214,10 +214,11 @@ namespace Drawdown.EditorTools
             night.raycastTarget = false;
             var words = RecorderSetup.Panel("Words", dark, Vector2.zero, new Vector2(900f, 90f));
             Color chalk = new Color32(0xE4, 0xDE, 0xCF, 0xFF);
-            RecorderSetup.Lettering("Line 1", words, new Vector2(0f, 26f), new Vector2(900f, 26f), chalk, 0.5f, 1.4f).Words = "IT CAN'T SEE ME.";
-            RecorderSetup.Lettering("Line 2", words, new Vector2(0f, -26f), new Vector2(900f, 26f), chalk, 0.5f, 1.4f).Words = "IT HEARS ME.";
+            var first = RecorderSetup.Lettering("Line 1", words, new Vector2(0f, 26f), new Vector2(900f, 26f), chalk, 0.5f, 1.4f);
+            var second = RecorderSetup.Lettering("Line 2", words, new Vector2(0f, -26f), new Vector2(900f, 26f), chalk, 0.5f, 1.4f);
             RecorderSetup.Wire(screen.gameObject.AddComponent<WakeOnTheShore>(), ("lamplighter", mind), ("wren", wren.GetComponent<PlayerMotor>()),
-                ("dark", dark.gameObject.AddComponent<CanvasGroup>()), ("words", words.gameObject.AddComponent<CanvasGroup>()), ("shore", shore));
+                ("dark", dark.gameObject.AddComponent<CanvasGroup>()), ("words", words.gameObject.AddComponent<CanvasGroup>()), ("shore", shore),
+                ("lines", new[] { first, second }));
         }
     }
 }

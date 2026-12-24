@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.AI;
 using UnityHFSM;
 
 namespace Drawdown
@@ -9,7 +8,7 @@ namespace Drawdown
     /// The Lamplighter's mind. It is blind: it goes to where a sound was made, never to where Wren is,
     /// and it cannot tell a sound from a recording of one. Only touching her tells it that she is there.
     /// </summary>
-    public class Lamplighter : MonoBehaviour, ITakesAHit
+    public class Lamplighter : MonoBehaviour, ITakesAHit, IHunter
     {
         public enum Mood { Patrolling, Listening, Investigating, Hunting, Searching, Taking, Reeling }
 
@@ -20,26 +19,30 @@ namespace Drawdown
         const float Arrived = 0.9f, SameSpot = 1.7f;
         const float ArmsLength = 1.35f, Touch = 0.8f, SameFloor = 2f;
         const float Stuck = 1.5f;
-        const float MapReach = 40f;
         const float LongestReel = 6f, OneBlow = 0.15f;                      // seconds; pellets closer together than this are one blow
         const float LearnsBy = 0.68f, LeastEffect = 0.22f, ForgetsBlows = 0.012f;
 
+        static readonly string[] Learned = { "IT CAN'T SEE ME.", "IT HEARS ME." };
+
         [SerializeField] Transform prey;
         [SerializeField] SoundCue ownStep;
+        [Tooltip("Others down there who do not interest it.")]
+        [SerializeField] SoundCue[] deafTo = new SoundCue[0];
         [SerializeField] Vector3[] rounds = new Vector3[0];
         [SerializeField] LayerMask ground = Physics.DefaultRaycastLayers;
 
         StateMachine<Mood> mind;
-        NavMeshPath path;
-        Vector3[] corners = new Vector3[0];
-        Vector3 pathGoal;
-        int corner, nextLamp;
+        readonly Footpath way = new Footpath();
+        int nextLamp;
         float dt, inMood, atLamp, attention, stillFor, sated, pace;
         float reels, sinceBlow = 99f, effect = 1f, share;
         Vector3 pushed;
 
         /// <summary>Raised the moment it lays its hands on her.</summary>
         public event Action Caught;
+        public string[] Lesson => Learned;
+        public float HoldsFor => 1.5f;
+        public float Threat => State == Mood.Hunting || State == Mood.Taking ? 1f : State != Mood.Patrolling || Nearness > 0.12f ? 0.5f : 0f;
 
         public Mood State => mind == null ? Mood.Patrolling : mind.ActiveStateName;
 
@@ -73,14 +76,13 @@ namespace Drawdown
             transform.position = lamps[start];
             if (Flat(next - lamps[start]) != Vector3.zero) transform.rotation = Quaternion.LookRotation(Flat(next - lamps[start]));
             nextLamp = start;
-            corners = new Vector3[0];
+            way.Forget();
             pace = atLamp = attention = 0f;
             if (State != Mood.Taking) Turn(Mood.Patrolling);
         }
 
         void Awake()
         {
-            path = new NavMeshPath();
             mind = new StateMachine<Mood>();
             mind.AddState(Mood.Patrolling, onEnter: _ => { Begin(); attention = 0f; }, onLogic: _ => Patrol());
             mind.AddState(Mood.Listening, onEnter: _ => Begin(), onLogic: _ => { Slow(); Face(Goal, 70f); });
@@ -102,7 +104,14 @@ namespace Drawdown
             WorldSound.Made += Hear;
         }
 
+        void OnEnable() => Hunters.Wakes(this);
+        void OnDisable() => Hunters.Rests(this);
         void OnDestroy() => WorldSound.Made -= Hear;
+
+        public void LetGo()
+        {
+            if (State == Mood.Taking) Turn(Mood.Patrolling);
+        }
 
         void Update() => Tick(Time.deltaTime);
 
@@ -184,7 +193,7 @@ namespace Drawdown
         void Hear(WorldSound sound)
         {
             if (State == Mood.Taking || sated > 0f || sound.Echo) return;
-            if (sound.Cue == ownStep && !sound.FromTape) return;
+            if (!sound.FromTape && (sound.Cue == ownStep || Array.IndexOf(deafTo, sound.Cue) >= 0)) return;
             float loudness = sound.LoudnessAt(transform.position);
             if (loudness < Quietest) return;
 
@@ -211,8 +220,7 @@ namespace Drawdown
 
         // ---- legs ----
 
-        bool AtGoal => Flat(Goal - transform.position).magnitude < Arrived || (corners.Length > 0 && Same(pathGoal, Goal)
-                           && Flat(corners[corners.Length - 1] - transform.position).magnitude < Arrived);
+        bool AtGoal => way.There(transform.position, Goal, Arrived);
 
         void Patrol()
         {
@@ -240,7 +248,7 @@ namespace Drawdown
         /// <summary>Turns before it walks, the way something that tall has to.</summary>
         void Go(Vector3 goal, float speed, float turning)
         {
-            Vector3 way = Flat(NextCorner(goal) - transform.position);
+            Vector3 way = Flat(this.way.Next(transform.position, goal) - transform.position);
             if (way.sqrMagnitude < 0.0001f) { Slow(); return; }
             Face(transform.position + way, turning);
             float facing = Mathf.Clamp01((Vector3.Dot(transform.forward, way.normalized) - 0.3f) / 0.6f);
@@ -256,32 +264,8 @@ namespace Drawdown
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(way), degreesPerSecond * dt);
         }
 
-        Vector3 NextCorner(Vector3 goal)
-        {
-            if (!Same(goal, pathGoal) || corners.Length == 0)
-            {
-                pathGoal = goal;
-                corner = 1;
-                path.ClearCorners();
-                if (NavMesh.SamplePosition(transform.position, out NavMeshHit from, 3f, NavMesh.AllAreas)
-                    && NavMesh.SamplePosition(goal, out NavMeshHit to, MapReach, NavMesh.AllAreas))
-                    NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path);
-                corners = path.corners;
-            }
-            if (corners.Length < 2) return goal; // no map here: straight there
-            while (corner < corners.Length - 1 && Flat(corners[corner] - transform.position).magnitude < 0.4f) corner++;
-            return corners[Mathf.Min(corner, corners.Length - 1)];
-        }
+        void Step(Vector3 move) => transform.position = Footpath.OnGround(transform.position + move, ground);
 
-        void Step(Vector3 move)
-        {
-            Vector3 to = transform.position + move;
-            if (NavMesh.SamplePosition(to, out NavMeshHit onMap, 1.5f, NavMesh.AllAreas)) to = onMap.position;
-            if (Physics.Raycast(to + Vector3.up * 0.8f, Vector3.down, out RaycastHit floor, 2f, ground, QueryTriggerInteraction.Ignore)) to.y = floor.point.y;
-            transform.position = to;
-        }
-
-        static bool Same(Vector3 a, Vector3 b) => (a - b).sqrMagnitude < 0.09f;
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
     }
 }

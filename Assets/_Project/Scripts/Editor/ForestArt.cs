@@ -69,7 +69,7 @@ namespace Drawdown.EditorTools
 
         public static void Connect(Forest forest) => RecorderSetup.Wire(forest, ("crossing", Object.FindFirstObjectByType<Crossing>()));
 
-        static Mesh Shape(string name, string version)
+        internal static Mesh Shape(string name, string version)
         {
             string path = Folder + "/" + name + ".fbx";
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
