@@ -15,6 +15,7 @@ namespace Drawdown
             public Vector3 sunAngles;
         }
 
+        static readonly int NightShare = Shader.PropertyToID("_LowTownShare");
         const float AirVolume = 0.55f;
         const float ShockLasts = 1.6f;
 
@@ -76,6 +77,7 @@ namespace Drawdown
             RenderSettings.fogDensity = Mathf.Lerp(a.fogThickness, b.fogThickness, shown);
             RenderSettings.reflectionIntensity = Mathf.Lerp(a.reflections, b.reflections, shown);
             lowTownVolume.weight = shown;
+            Shader.SetGlobalFloat(NightShare, shown);
             if (view == null) view = Camera.main;
             if (view != null) view.backgroundColor = RenderSettings.fogColor;
         }

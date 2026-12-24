@@ -18,7 +18,11 @@ CBUFFER_START(UnityPerMaterial)
     half _Brush;
     half _Paint;
     float _BrushScale;
+    float _Scan;
+    float _Bumps;
     float _World;
+    float4 _Earth;
+    float4 _Damp;
 CBUFFER_END
 
 float4 _ThinPlace; // where it is, and how far the other town reaches from there

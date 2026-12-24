@@ -44,6 +44,45 @@ namespace Drawdown.EditorTools
             LowTown(folder);
         }
 
+        /// <summary>What one frame costs at 1920 x 1080 from the places where most can be seen. Writes one line for each.</summary>
+        [UnityEditor.MenuItem("Drawdown/Measure frame cost")]
+        public static void Measure()
+        {
+            UnityEditor.ShaderUtil.allowAsyncCompilation = false;
+            EditorSceneManager.OpenScene(GreyboxStreetBuilder.ScenePath);
+            foreach (var (name, from, to) in MeasuredFrom)
+            {
+                var camera = new GameObject("Measuring camera").AddComponent<Camera>();
+                GreyboxStreetBuilder.ConfigureCamera(camera);
+                camera.transform.position = from;
+                camera.transform.LookAt(to);
+                var target = new RenderTexture(1920, 1080, 24) { antiAliasing = 4 };
+                camera.targetTexture = target;
+                var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+                var times = new System.Collections.Generic.List<double>();
+                var clock = new System.Diagnostics.Stopwatch();
+                for (int i = 0; i < 70; i++)
+                {
+                    clock.Restart();
+                    camera.Render();
+                    RenderTexture.active = target;
+                    pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // waits until the frame is really finished
+                    if (i >= 10) times.Add(clock.Elapsed.TotalMilliseconds);
+                }
+                RenderTexture.active = null;
+                camera.targetTexture = null;
+                UnityEngine.Object.DestroyImmediate(camera.gameObject);
+                times.Sort();
+                Debug.Log(string.Format("[Drawdown] Frame cost {0}: middle {1:0.0} ms, slow {2:0.0} ms", name, times[times.Count / 2], times[times.Count * 95 / 100]));
+            }
+        }
+
+        static readonly (string, Vector3, Vector3)[] MeasuredFrom =
+        {
+            ("top of the street", new Vector3(0.6f, 1.9f, -0.6f), new Vector3(0f, 0.6f, 12f)),
+            ("the shore", new Vector3(5.5f, -3.4f, 84f), new Vector3(2f, -7f, 150f)),
+        };
+
         static void LowTown(string folder)
         {
             LowTownSetup.LookAt(Town.LowTown);
@@ -65,6 +104,8 @@ namespace Drawdown.EditorTools
 
         static void Shot(string folder, string name, Vector3 position, Vector3 lookAt)
         {
+            string only = Environment.GetEnvironmentVariable("DRAWDOWN_PREVIEW_ONLY");
+            if (!string.IsNullOrEmpty(only) && !System.Text.RegularExpressions.Regex.IsMatch(name + ".png", only)) return;
             var camera = new GameObject("Preview camera").AddComponent<Camera>();
             GreyboxStreetBuilder.ConfigureCamera(camera);
             camera.backgroundColor = RenderSettings.fogColor;

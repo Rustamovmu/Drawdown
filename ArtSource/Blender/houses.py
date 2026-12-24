@@ -88,6 +88,7 @@ def ada_house():
     return m.finish(sag=0.12, lean=(0.06, 0)), 15.0, 2.4
 
 
+@out_of(CLOTH)
 def wetsuit(m, F, a, z, d, stripe):
     """Hung up to dry by the shoulders. From a distance it is a person."""
     def part(a0, a1, z0, z1, colour=BLACK, thick=0.045, top=None):
@@ -300,6 +301,7 @@ def tamura_house():
     return m.finish(sag=0.10, lean=(0.05, -0.02)), 17.5, 3.0
 
 
+@out_of(RUSTED)
 def corrugated(m, p, u, v, colour, waves=12, rows=4, rust=0.5):
     """One loose sheet of roofing. `u` runs across the waves and `v` along them."""
     p, u, v = Vector(p), Vector(u), Vector(v)

@@ -340,7 +340,7 @@ namespace Drawdown.EditorTools
             {
                 sun = new Color(0.44f, 0.72f, 0.86f), sunStrength = 1.0f, sunAngles = new Vector3(27f, 204f, 0f), // a moon behind the wave
                 above = new Color(0.21f, 0.36f, 0.44f), around = new Color(0.15f, 0.26f, 0.32f), below = new Color(0.07f, 0.12f, 0.15f),
-                fog = new Color(0.085f, 0.195f, 0.225f), fogThickness = 0.0165f, reflections = 0.1f
+                fog = new Color(0.085f, 0.195f, 0.225f), fogThickness = 0.0165f, reflections = 0.015f
             });
         }
 

@@ -279,6 +279,7 @@ def satchel(ob, arm):
     canvas, leather = mix(SAGE, WET, 0.35), mix(OXIDE, WET, 0.4)
     band = strap(ob, arm, shoulder, hip, leather)
     m = Model("Satchel", 31)
+    m.kind = PLAIN  # painted as it is, with no scanned surface over it
     # It rides behind her left hip, out of the way of her arm.
     way = Vector((math.sin(math.radians(38)), math.cos(math.radians(38)), 0))
     high = 0.875

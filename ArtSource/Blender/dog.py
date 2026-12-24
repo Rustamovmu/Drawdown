@@ -54,6 +54,7 @@ def coat(p):
 
 def bosun():
     m = Model("Dog", 177)
+    m.kind = PLAIN  # painted as it is, with no scanned surface over it
     skin = Skin(m)
 
     # ---- body ----

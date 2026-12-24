@@ -3,6 +3,7 @@ from kit import *  # noqa: F401,F403
 from parts import *  # noqa: F401,F403
 
 
+@out_of(CONCRETE)
 def blocks(m, F, length, height, low, high, holes=(), split=1.0, w=0.46, h=0.23):
     """Painted concrete blocks. Keep holes on multiples of `h`."""
     for row in range(round(height / h)):
@@ -19,6 +20,7 @@ def blocks(m, F, length, height, low, high, holes=(), split=1.0, w=0.46, h=0.23)
                 a += w
 
 
+@out_of(ENAMELLED)
 def bicycle(m, colour):
     U, V = (1, 0, 0), (0, 0, 1)
     for wx in (-0.52, 0.52):

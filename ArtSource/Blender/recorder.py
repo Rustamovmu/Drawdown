@@ -12,6 +12,7 @@ def shrink(ob):
 def tape_recorder():
     """A shoebox recorder that has been dropped, repaired and named with masking tape. Lies on its back, keys towards -Y."""
     m = Model("TapeRecorder", 211)
+    m.kind = PLAIN  # painted as it is, with no scanned surface over it
     m.M = Matrix.Rotation(math.radians(-90), 4, "X")
     W, H, D = 3.0, 1.9, 0.56
     F = Frame((-W / 2, -D, -H / 2), (1, 0, 0))
@@ -82,6 +83,7 @@ def tape_recorder():
 
 def tape_reel():
     m = Model("TapeReel", 5)
+    m.kind = PLAIN  # painted as it is, with no scanned surface over it
     m.M = Matrix.Rotation(math.radians(-90), 4, "X")
     F = Frame((0, 0, 0), (1, 0, 0))
     p = F.pt(0, 0, 0)

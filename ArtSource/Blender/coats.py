@@ -182,6 +182,8 @@ def figure(index, name, who, motion, frame, wears, carries, tint, atlas):
     face = (square.to_3x3() @ (arm.matrix_world.to_3x3() @ arm.pose.bones["Bip01 Head"].matrix.to_3x3())).normalized()
 
     m = Model(name, 300 + index)
+
+    m.kind = PLAIN  # it keeps its own paint, no photo scan
     keep = [p for p in body.data.polygons if p.index not in gone]
     used = sorted({i for p in keep for i in p.vertices})
     where = {v: k for k, v in enumerate(used)}

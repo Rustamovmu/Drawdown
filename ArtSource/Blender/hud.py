@@ -13,6 +13,7 @@ from parts import *  # noqa: E402,F403
 
 def cassette():
     m = Model("Cassette", 61)
+    m.kind = PLAIN  # it keeps its own paint, no photo scan
     W, H = 3.2, 2.04
     F = Frame((-W / 2, 0, -H / 2), (1, 0, 0))
     shell_c, win = mix(TAR, WET, 0.15), (0.86, 2.34, 0.72, 1.18)
@@ -50,6 +51,7 @@ def cassette():
 
 def reel():
     m = Model("Reel", 62)
+    m.kind = PLAIN  # it keeps its own paint, no photo scan
     F = Frame((0, 0, 0), (1, 0, 0))
     disc(m, F, 0, 0, 0.185, 0.02, m.jit(ENAMEL, 0.02), 24)
     disc(m, F, 0, 0, 0.105, 0.03, BLACK, 20)
@@ -62,6 +64,7 @@ def reel():
 
 def pack():
     m = Model("Pack", 63)
+    m.kind = PLAIN  # it keeps its own paint, no photo scan
     F = Frame((0, 0, 0), (1, 0, 0))
     for i, r in enumerate((0.98, 0.93, 0.80, 0.77, 0.58, 0.55, 0.40)):
         disc(m, F, 0, 0, r, 0.004 * i, mix(WET, BLACK, 0.25 + 0.16 * (i % 2)), 40)
@@ -70,6 +73,7 @@ def pack():
 
 def meter():
     m = Model("Meter", 64)
+    m.kind = PLAIN  # it keeps its own paint, no photo scan
     W, H = 2.0, 1.2
     F = Frame((-W / 2, 0, -H / 2), (1, 0, 0))
     m.fbox(F, 0, W, 0, H, -0.05, 0.0, m.jit(TAR))
@@ -85,6 +89,7 @@ def meter():
 
 def lamp():
     m = Model("Lamp", 65)
+    m.kind = PLAIN  # it keeps its own paint, no photo scan
     F = Frame((0, 0, 0), (1, 0, 0))
     disc(m, F, 0, 0, 0.19, 0.0, STEEL, 20)
     disc(m, F, 0, 0, 0.15, 0.01, ENAMEL, 20)

@@ -1,10 +1,17 @@
-// The ground both towns stand on. In Low Town the asphalt is wet stone, and the grass has been under water.
+// The ground both towns stand on. In Pell Lake it is photo-scanned, after rain, with this autumn's leaves on it.
+// In Low Town the asphalt is wet stone, and the grass has been under water.
 Shader "Drawdown/Ground"
 {
     Properties
     {
         _Tint ("In Pell Lake", Color) = (0.4, 0.4, 0.4, 1)
         _Smoothness ("Smoothness in Pell Lake", Range(0, 1)) = 0.12
+        _GroundColour ("Scanned ground", 2DArray) = "" {}
+        _GroundNormal ("Scanned bumps", 2DArray) = "" {}
+        _GroundMask ("Scanned shade and roughness", 2DArray) = "" {}
+        _Scan ("Scanned ground", Range(0, 1)) = 0
+        _Earth ("Ground, what lies on it, how much of it, metres per picture", Vector) = (0, 3, 0.1, 2.5)
+        _Damp ("Puddles, wetness, leaves along the edges, painted line", Vector) = (0, 0, 0, 0)
         _LowTint ("In Low Town", Color) = (0.1, 0.12, 0.12, 1)
         _LowSmoothness ("Smoothness in Low Town", Range(0, 1)) = 0.6
         _Stones ("Stones in Low Town: across, along, how deep, how round", Vector) = (0.24, 0.16, 0, 1)
@@ -36,6 +43,9 @@ Shader "Drawdown/Ground"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "TwoTowns.hlsl"
 
+            Texture2DArray _GroundColour, _GroundNormal, _GroundMask;
+            SAMPLER(sampler_GroundColour);
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -49,6 +59,7 @@ Shader "Drawdown/Ground"
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 half fog : TEXCOORD2;
+                float2 spot : TEXCOORD3;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -61,6 +72,7 @@ Shader "Drawdown/Ground"
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.fog = ComputeFogFactor(output.positionCS.z);
+                output.spot = input.positionOS.xz * 2.0; // -1 to 1 across the slab
                 return output;
             }
 
@@ -123,6 +135,76 @@ Shader "Drawdown/Ground"
                 normal = normalize(normal + float3(rings.x, 0, rings.y));
             }
 
+            struct Patch { half3 colour, mask; half2 bump; };
+
+            Patch Taken(float2 uv, float layer, float2 dx, float2 dy)
+            {
+                Patch p;
+                float3 at = float3(uv, layer);
+                p.colour = _GroundColour.SampleGrad(sampler_GroundColour, at, dx, dy).rgb;
+                p.mask = _GroundMask.SampleGrad(sampler_GroundColour, at, dx, dy).rgb;
+                p.bump = _GroundNormal.SampleGrad(sampler_GroundColour, at, dx, dy).rg * 2.0 - 1.0;
+                return p;
+            }
+
+            /// One scanned surface, laid twice at different angles so the eye never finds the repeat. Slabs keep their lines.
+            Patch Look(float2 at, float layer, float metres, float2 dx, float2 dy)
+            {
+                float2 uv = at / metres;
+                dx /= metres;
+                dy /= metres;
+                Patch a = Taken(uv, layer, dx, dy);
+                if (abs(layer - 1.0) < 0.5) return a;
+                const float2x2 turn = float2x2(0.82, -0.572, 0.572, 0.82);
+                Patch b = Taken(mul(turn, uv) * 0.83 + 0.41, layer, mul(turn, dx) * 0.83, mul(turn, dy) * 0.83);
+                half share = smoothstep(0.4, 0.6, Noise(float3(at * 0.31, layer * 3.0 + 0.5)));
+                a.colour = lerp(a.colour, b.colour, share);
+                a.mask = lerp(a.mask, b.mask, share);
+                a.bump = lerp(a.bump, mul(b.bump, turn), share);
+                return a;
+            }
+
+            void TodaysGround(float3 positionWS, float2 spot, float2 dx, float2 dy, inout half3 normal, inout half3 albedo, inout half smoothness, inout half shade)
+            {
+                bool upright = abs(normal.y) < 0.6; // the side of a kerb or a bank: the picture hangs down it
+                float2 at = positionWS.xz;
+                if (upright)
+                {
+                    float2 along = normalize(float2(-normal.z, normal.x) + 1e-5);
+                    at = float2(dot(positionWS.xz, along), positionWS.y);
+                    dx = ddx(at);
+                    dy = ddy(at);
+                }
+                Patch ground = Look(at, _Earth.x, _Earth.w, dx, dy);
+                half broad = Noise(float3(at * 0.11, 4.0));
+                ground.colour *= 0.78 + 0.44 * broad;
+                if (_Damp.w > 0.0)
+                {
+                    // A line down the middle, painted years ago.
+                    half worn = smoothstep(0.35, 0.62, Noise(float3(at * 1.3, 2.0)) * 0.5 + Noise(float3(at * 9.0, 3.0)) * 0.5);
+                    half painted = step(abs(abs(at.x) - 0.11), 0.05) * (1.0 - 0.75 * worn) * ground.mask.r;
+                    ground.colour = lerp(ground.colour, half3(0.42, 0.27, 0.05), painted * 0.8);
+                }
+
+                Patch over = Look(at + 11.3, _Earth.y, 1.9, dx, dy);
+                half edge = smoothstep(0.72, 1.0, max(abs(spot.x), 0.0)) * _Damp.z;
+                half drift = Noise(float3(at * 0.42, 6.0)) * 0.55 + Noise(float3(at * 2.3, 7.0)) * 0.3 + Noise(float3(at * 11.0, 8.0)) * 0.15;
+                half lies = upright ? 0.0 : smoothstep(0.0, 0.16, drift - (1.0 - _Earth.z) * 0.78 + edge * 0.30 + (over.mask.r - 0.7) * 0.18);
+                half3 colour = lerp(ground.colour, over.colour, lies), mask = lerp(ground.mask, over.mask, lies);
+                half2 bump = lerp(ground.bump, over.bump, lies);
+
+                // It stopped raining an hour ago: hollows hold water, the rest is dark with it.
+                half hollow = Noise(float3(at * float2(0.5, 0.34), 9.0)) * 0.7 + Noise(float3(at * 1.7, 2.0)) * 0.3 - (mask.r - 0.8) * 0.25;
+                half pool = upright ? 0.0 : smoothstep(0.60, 0.66, hollow + (_Damp.x - 0.5) * 0.22) * step(0.001, _Damp.x) * (1.0 - lies * 0.8);
+                half wet = saturate(_Damp.y + 0.5 * smoothstep(0.48, 0.62, hollow) * step(0.001, _Damp.x));
+                colour *= lerp(1.0, 0.55, wet);
+                albedo = lerp(colour, colour * 0.35, pool);
+                smoothness = lerp(lerp((1.0 - mask.g) * 0.7, 0.62, wet * 0.8), 0.96, pool);
+                shade = mask.r;
+                bump *= lerp(1.0, 0.04, pool);
+                if (!upright) normal = normalize(normal + float3(bump.x, 0, bump.y) * 1.1);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -130,12 +212,15 @@ Shader "Drawdown/Ground"
                 half smoothness = _Smoothness;
                 half3 sky = 0;
                 half daylight = 1;
+                float2 dx = ddx(input.positionWS.xz), dy = ddy(input.positionWS.xz);
+                bool drowned = false;
                 float edge = 1000.0;
                 if (_ThinEdge.x > 0.5)
                 {
                     float inside = InsideBy(input.positionWS);
                     edge = abs(inside);
-                    if ((TownInside() > 1.5) == (inside > 0.0))
+                    drowned = (TownInside() > 1.5) == (inside > 0.0);
+                    if (drowned)
                     {
                         DrownedGround(input.positionWS, normal, albedo, smoothness);
                         sky = Sky(input.positionWS, normal, smoothness);
@@ -143,6 +228,8 @@ Shader "Drawdown/Ground"
                         albedo *= lerp(0.3, 1.0, _ThinEdge.w);
                     }
                 }
+
+                if (!drowned && _Scan > 0.0) TodaysGround(input.positionWS, input.spot, dx, dy, normal, albedo, smoothness, daylight);
 
                 SurfaceData surface = (SurfaceData)0;
                 surface.albedo = albedo;

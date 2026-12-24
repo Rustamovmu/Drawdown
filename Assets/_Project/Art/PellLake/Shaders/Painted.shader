@@ -1,10 +1,16 @@
-// Vertex colours painted in Blender, lit by URP, with a little uneven brushwork on top.
+// Colours painted in Blender, with real wood, shingle, stone, metal and cloth from photo scans laid over them.
+// Each piece says in its vertex alpha which scan it is made of (see ArtSource/Blender/kit.py); 15 means none.
 Shader "Drawdown/Painted"
 {
     Properties
     {
         _Tint ("Tint", Color) = (1, 1, 1, 1)
         _BaseMap ("Picture", 2D) = "white" {}
+        _SurfaceColour ("Scanned colour, compared with its middle", 2DArray) = "" {}
+        _SurfaceNormal ("Scanned bumps", 2DArray) = "" {}
+        _SurfaceMask ("Scanned shade, roughness, metal", 2DArray) = "" {}
+        _Scan ("Scanned surfaces", Range(0, 1)) = 0
+        _Bumps ("How deep the bumps are", Range(0, 2)) = 1
         [HDR] _Emission ("Glow", Color) = (0, 0, 0, 1)
         _Smoothness ("Smoothness", Range(0, 1)) = 0.12
         _Paint ("Painted colours", Range(0, 1)) = 1
@@ -38,6 +44,26 @@ Shader "Drawdown/Painted"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
+            TEXTURE2D_ARRAY(_SurfaceColour);
+            SAMPLER(sampler_SurfaceColour);
+            TEXTURE2D_ARRAY(_SurfaceNormal);
+            SAMPLER(sampler_SurfaceNormal);
+            TEXTURE2D_ARRAY(_SurfaceMask);
+            SAMPLER(sampler_SurfaceMask);
+
+            // The bump map's own directions, worked out from how the picture lies on the surface.
+            half3 Bumped(half3 bump, half3 normal, float3 positionWS, float2 uv)
+            {
+                float3 px = ddx(positionWS), py = ddy(positionWS);
+                float2 ux = ddx(uv), uy = ddy(uv);
+                float3 a = cross(py, normal), b = cross(normal, px);
+                float side = dot(px, a) < 0.0 ? -1.0 : 1.0;
+                float3 t = (a * ux.x + b * uy.x) * side, u = (a * ux.y + b * uy.y) * side;
+                float size = max(dot(t, t), dot(u, u));
+                if (size < 1e-20) return normal;
+                size = rsqrt(size);
+                return normalize(t * size * bump.x + u * size * bump.y + normal * max(bump.z, 0.05));
+            }
 
             struct Attributes
             {
@@ -57,6 +83,7 @@ Shader "Drawdown/Painted"
                 half3 paint : TEXCOORD3;
                 half fog : TEXCOORD4;
                 float2 uv : TEXCOORD5;
+                nointerpolation half made : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -74,6 +101,7 @@ Shader "Drawdown/Painted"
                 output.paint = lerp(1.0, SRGBToLinear(input.colour.rgb), _Paint);
                 output.fog = ComputeFogFactor(output.positionCS.z);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.made = round(input.colour.a * 15.0);
                 return output;
             }
 
@@ -93,6 +121,19 @@ Shader "Drawdown/Painted"
                 surface.albedo = input.paint * _Tint.rgb * brush * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
                 surface.smoothness = _Smoothness;
                 surface.occlusion = 1;
+                half3 normal = normalize(input.normalWS);
+                if (_Scan > 0.0 && input.made < 14.5)
+                {
+                    half3 scan = SAMPLE_TEXTURE2D_ARRAY(_SurfaceColour, sampler_SurfaceColour, input.uv, input.made).rgb * 4.0;
+                    half3 mask = SAMPLE_TEXTURE2D_ARRAY(_SurfaceMask, sampler_SurfaceMask, input.uv, input.made).rgb;
+                    half3 bump = SAMPLE_TEXTURE2D_ARRAY(_SurfaceNormal, sampler_SurfaceNormal, input.uv, input.made).rgb * 2.0 - 1.0;
+                    surface.albedo *= lerp(1.0, scan, _Scan);
+                    surface.occlusion = lerp(1.0, mask.r, _Scan);
+                    surface.smoothness = saturate((1.0 - mask.g) * 0.75 + _Smoothness * 0.5);
+                    surface.metallic = input.made > 5.5 && input.made < 7.5 ? mask.b * 0.6 : 0.0;
+                    bump.xy *= _Bumps;
+                    normal = Bumped(bump, normal, input.positionWS, input.uv);
+                }
                 surface.alpha = 1;
                 surface.normalTS = half3(0, 0, 1);
                 surface.emission = _Emission.rgb + EdgeLight(edge, input.positionWS);
@@ -100,7 +141,7 @@ Shader "Drawdown/Painted"
                 InputData lighting = (InputData)0;
                 lighting.positionWS = input.positionWS;
                 lighting.positionCS = input.positionCS;
-                lighting.normalWS = normalize(input.normalWS);
+                lighting.normalWS = normal;
                 lighting.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 lighting.shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 lighting.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1), input.fog);

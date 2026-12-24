@@ -2,8 +2,10 @@
 
 Everything is in metres, Z up, with the front of a building facing -Y.
 """
+import functools
 import math
 import random
+from contextlib import contextmanager
 
 import bpy
 from mathutils import Matrix, Vector, noise
@@ -23,6 +25,38 @@ RED, ENAMEL, STEEL, BLACK = rgb("B5402E"), rgb("E4DECF"), rgb("5E6262"), rgb("1E
 BRICK, CURTAIN = rgb("85503C"), rgb("A8743C")
 SILT, WEED, LAKEBED = rgb("6E6A58"), rgb("3E4A34"), rgb("40362B")
 PAINTED, GLOW, GLASS, OLDGLOW = 0, 1, 2, 3
+
+# What a piece is made of: the layer it takes from the scanned surfaces (see ArtSource/Materials/make_surfaces.py).
+WOOD, BARE, SHINGLE, BRICKS, ROCK, CONCRETE, ENAMELLED, RUSTED, CLOTH, SOIL, PLAIN = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15
+ACROSS = {SHINGLE: 0.55, BRICKS: 0.6, ROCK: 0.9, CONCRETE: 1.8, ENAMELLED: 1.1, RUSTED: 0.9, CLOTH: 0.45, SOIL: 1.4}  # metres per picture
+# Where single planks lie in the two photos of wood, from the top, so every board gets a real board.
+PLANKS = {WOOD: [(224, 571), (571, 916), (916, 1253), (1253, 1587), (1587, 1924)],
+          BARE: [(80, 220), (220, 368), (368, 517), (517, 656), (656, 808), (808, 947), (947, 1104), (1104, 1250), (1250, 1404),
+                 (1404, 1534), (1534, 1685), (1685, 1835), (1835, 1990)]}
+USUALLY = {BONE: WOOD, BLUE: WOOD, MUSTARD: WOOD, SAGE: WOOD, OXIDE: WOOD, TAR: PLAIN, RUST: RUSTED, WET: BARE, DRY: BARE, STONE: ROCK,
+           MUD: SOIL, RED: ENAMELLED, ENAMEL: ENAMELLED, STEEL: ENAMELLED, BLACK: PLAIN, BRICK: BRICKS, CURTAIN: CLOTH, SILT: SOIL,
+           WEED: SOIL, LAKEBED: SOIL}
+
+
+@functools.lru_cache(None)
+def usually(colour):
+    """What something of this colour is made of, when nobody said."""
+    def look(c):
+        whole = sum(c) + 1e-6
+        return (3 * c[0] / whole, 3 * c[1] / whole, 3 * c[2] / whole, 0.35 * math.log(whole))
+    here = look(colour)
+    return USUALLY[min(USUALLY, key=lambda c: sum((a - b) ** 2 for a, b in zip(look(c), here)))]
+
+
+def out_of(kind):
+    """Everything the function builds is made of `kind`, unless the caller has already said otherwise."""
+    def wrap(build):
+        @functools.wraps(build)
+        def built(m, *args, **options):
+            with m.made_of(kind if m.kind is None else m.kind):
+                return build(m, *args, **options)
+        return built
+    return wrap
 
 
 def crosses_itself(corners):
@@ -58,8 +92,17 @@ class Frame:
 class Model:
     def __init__(self, name, seed):
         self.name, self.rng = name, random.Random(seed)
-        self.v, self.f, self.c, self.m, self.s = [], [], [], [], []
+        self.v, self.f, self.c, self.m, self.s, self.k = [], [], [], [], [], []
+        self.kind = None
         self.M = Matrix.Identity(4)
+
+    @contextmanager
+    def made_of(self, kind):
+        before, self.kind = self.kind, kind
+        try:
+            yield
+        finally:
+            self.kind = before
 
     # ---- raw shapes ----
     def jit(self, colour, amount=0.09):
@@ -74,6 +117,7 @@ class Model:
         self.c.append(colour)
         self.m.append(mat)
         self.s.append(smooth)
+        self.k.append(usually(tuple(colour[:3])) if self.kind is None else self.kind)
 
     def hexa(self, p, colour, mat=PAINTED):
         """Eight corners: the lower four anticlockwise seen from above, then the upper four."""
@@ -118,6 +162,7 @@ class Model:
             self.poly(rings[-1][::-1], colour, mat)
 
     # ---- walls ----
+    @out_of(WOOD)
     def clapboard(self, F, length, height, colour, holes=(), gable=0.0, row=0.15, profile=None):
         z, rng = 0.0, self.rng
         while z < height + gable - 0.03:
@@ -148,6 +193,7 @@ class Model:
                               shade, d1_top=0.014, a_top=(t0, t1))
             z += row
 
+    @out_of(WOOD)
     def battens(self, F, length, height, colour, holes=(), board=0.24):
         a, rng = 0.0, self.rng
         while a < length - 0.02:
@@ -162,6 +208,7 @@ class Model:
                 self.fbox(F, b - 0.03, b + 0.02, lo - drop * 0.5, hi, 0.02, 0.055, self.jit(colour, 0.1))
             a = b
 
+    @out_of(WOOD)
     def window(self, F, a, z, w, h, trim, lit=True, bars=(1, 1), curtain=0.3, ajar=0.0, glow=GLOW):
         """Centred at (a, z). Curtains hang unevenly because someone pulled them."""
         l, r, b, t = a - w / 2, a + w / 2, z - h / 2, z + h / 2
@@ -172,7 +219,8 @@ class Model:
             pinch = cover * 0.35
             top = (l, l + cover) if side < 0 else (r - cover, r)
             bottom = (e0, e1 - pinch) if side < 0 else (e0 + pinch, e1)
-            self.fbox(F, bottom[0], bottom[1], b, t, 0.005, 0.012, self.jit(CURTAIN), a_top=top)
+            with self.made_of(CLOTH):
+                self.fbox(F, bottom[0], bottom[1], b, t, 0.005, 0.012, self.jit(CURTAIN), a_top=top)
         for i in range(1, bars[0] + 1):
             x = l + w * i / (bars[0] + 1)
             self.fbox(F, x - 0.014, x + 0.014, b, t, 0.01, 0.034, trim)
@@ -185,6 +233,7 @@ class Model:
         self.fbox(F, l - k - 0.03, r + k + 0.03, t, t + 0.13, -0.02, 0.075, self.jit(trim, 0.05))
         self.fbox(F, l - k - 0.05, r + k + 0.05, b - 0.06, b, -0.02, 0.125, self.jit(trim, 0.05), d1_top=0.105)
 
+    @out_of(WOOD)
     def door(self, F, a, z, colour, trim, w=0.92, h=2.05, pane=True):
         l, r = a - w / 2, a + w / 2
         self.fbox(F, l, r, z, z + h, -0.02, 0.015, colour)
@@ -200,6 +249,7 @@ class Model:
         self.fbox(F, l - 0.1, r + 0.1, z - 0.05, z, -0.02, 0.14, self.jit(WET))
 
     # ---- roofs ----
+    @out_of(SHINGLE)
     def slope(self, eave0, eave1, ridge0, ridge1, colour, course=0.24, missing=0.012, thick=0.026):
         """Shingles between an eave and a ridge. Corners run anticlockwise seen from outside."""
         e0, e1, r0, r1 = (Vector(p) for p in (eave0, eave1, ridge0, ridge1))
@@ -262,6 +312,7 @@ class Model:
                    (down_x, y + back - math.copysign(0.16, back), ground + 0.08)], 0.038, self.jit(STEEL), 6)
 
     # ---- parts ----
+    @out_of(PLAIN)
     def core(self, x0, x1, y0, y1, z0, z1, rise=0.0, inset=0.015):
         """Dark tar paper behind the boards, so gaps look like gaps."""
         x0, x1, y0, y1 = x0 + inset, x1 - inset, y0 + inset, y1 - inset
@@ -271,6 +322,7 @@ class Model:
             self.poly([(x1, y0, z1), (x1, y1, z1), (x1, ym, z1 + rise - 0.03)], TAR)
             self.poly([(x0, y1, z1), (x0, y0, z1), (x0, ym, z1 + rise - 0.03)], TAR)
 
+    @out_of(ROCK)
     def stones(self, F, length, height, colour=STONE):
         z = -0.25
         while z < height:
@@ -282,6 +334,7 @@ class Model:
                 a += w
             z += h
 
+    @out_of(BRICKS)
     def chimney(self, x, y, z0, z1, w=0.62, d=0.5):
         z, i = z0, 0
         while z < z1:
@@ -296,6 +349,7 @@ class Model:
         self.box((x, y, z1 + 0.05), (w + 0.12, d + 0.12, 0.07), self.jit(STONE), rot=(0.02, 0.015, 0))
         self.tube([(x, y, z1), (x, y, z1 + 0.34)], [0.13, 0.115], self.jit(RUST), 10)
 
+    @out_of(BARE)
     def planks(self, x0, x1, y0, y1, z, colour, along="x", width=0.15, thick=0.04, gone=0.0):
         """Decking. `along` is the direction each plank runs."""
         lo, hi = (y0, y1) if along == "x" else (x0, x1)
@@ -311,6 +365,7 @@ class Model:
                     self.box((p + w / 2, (y0 + y1 + e0 + e1) / 2, z + dz), (w - 0.012, y1 - y0 + e1 - e0, thick), self.jit(colour, 0.16), rot=(0, tilt, 0))
             p += w
 
+    @out_of(PLAIN)
     def text(self, F, words, a, z, size, d, colour, wobble=0.0, thick=0.006):
         curve = bpy.data.curves.new("sign", "FONT")
         curve.body, curve.size, curve.align_x, curve.align_y = words, size, "CENTER", "CENTER"
@@ -327,6 +382,29 @@ class Model:
         bpy.data.objects.remove(ob)
 
     # ---- finish ----
+    def lay(self, corners, normal, kind):
+        """Where each corner lies on the photo of what it is made of. Grain runs along the longest side."""
+        if kind == PLAIN:
+            return kind, [(0, 0)] * len(corners)
+        sides = [b - a for a, b in zip(corners, corners[1:] + corners[:1])]
+        along = max(sides, key=lambda s: s.length)
+        if along.length < 1e-6 or normal.length < 1e-6:
+            return kind, [(0, 0)] * len(corners)
+        along = along.normalized()
+        up = normal.cross(along)
+        a, b = [p.dot(along) for p in corners], [p.dot(up) for p in corners]
+        low, wide = min(b), max(b) - min(b)
+        if kind in PLANKS and wide > 0.36:
+            kind = ENAMELLED  # too wide for one board: a smooth painted panel
+        shift = self.rng.random()
+        if kind in PLANKS:
+            top, bottom = self.rng.choice(PLANKS[kind])
+            edge = 0.13 * (bottom - top)
+            v0, v1 = 1 - (bottom - edge) / 2048, 1 - (top + edge) / 2048
+            size = 2048 * 0.17 / (bottom - top)  # a board in the photo is about 17 cm wide
+            return kind, [(x / size + shift, v0 + (y - low) / max(wide, 0.02) * (v1 - v0)) for x, y in zip(a, b)]
+        return kind, [(x / ACROSS[kind] + shift, y / ACROSS[kind] + shift * 7) for x, y in zip(a, b)]
+
     def finish(self, sag=0.05, lean=(0.0, 0.0), rays=12, reach=1.6, ground=True,
                dirt_height=0.42, dirt_colour=MUD, dirt_most=0.72):
         """Bend it slightly, then paint soft shadow, dirt and damp into the vertices."""
@@ -353,8 +431,12 @@ class Model:
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.v, [], self.f)
         layer = mesh.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+        grain = mesh.uv_layers.new(name="Grain")
         k = 0
         for poly in mesh.polygons:
+            kind, places = self.lay([self.v[i] for i in poly.vertices], poly.normal, self.k[poly.index])
+            for loop, place in zip(poly.loop_indices, places):
+                grain.data[loop].uv = place
             base, n, mid = self.c[poly.index], poly.normal, poly.center
             poly.material_index, poly.use_smooth = self.m[poly.index], self.s[poly.index]
             t1 = n.orthogonal().normalized()
@@ -379,7 +461,7 @@ class Model:
                     v = base[ch] * (1 - dirt) + dirt_colour[ch] * dirt
                     v = v * (1 - damp) + v * 0.45 * damp
                     out.append(max(0, v * (0.9 + 0.2 * blotch) * light))
-                layer.data[k].color = (*out, 1.0)
+                layer.data[k].color = (*out, kind / 15)
                 k += 1
         for name in ("Painted", "Glow", "Glass", "OldGlow"):
             mesh.materials.append(material(name))

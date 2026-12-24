@@ -45,6 +45,7 @@ def bring(name, file, share, start, light):
     with bpy.data.libraries.load(os.path.join(POLY, file + ".blend")) as (theirs, ours):
         ours.objects = [o for o in theirs.objects if o.startswith(start or file)]
     m = Model(name, len(name))
+    m.kind = PLAIN  # it keeps its own paint, no photo scan
     parts = [o for o in ours.objects if o.type == "MESH"]
     for o in parts:
         bpy.context.scene.collection.objects.link(o)

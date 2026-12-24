@@ -192,20 +192,25 @@ namespace Drawdown.EditorTools
             var sun = new GameObject("Low sun").AddComponent<Light>();
             sun.transform.SetParent(parent);
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.74f, 0.52f);
-            sun.intensity = 1.5f;
+            sun.color = new Color(1f, 0.62f, 0.36f);
+            sun.intensity = 2.4f;
             sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(13f, 118f, 0f);
+            sun.transform.rotation = Quaternion.Euler(PellLakeArt.EveningSun);
 
             RenderSettings.sun = sun;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.66f, 0.74f);
-            RenderSettings.ambientEquatorColor = new Color(0.60f, 0.56f, 0.53f);
-            RenderSettings.ambientGroundColor = new Color(0.36f, 0.33f, 0.30f);
+            var (sky, reflections) = PellLakeArt.Evening();
+            RenderSettings.skybox = sky;
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = reflections;
+            RenderSettings.reflectionIntensity = 0.42f;
+            RenderSettings.ambientSkyColor = new Color(0.50f, 0.53f, 0.68f); // measured from the photo, a little calmer
+            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.41f, 0.45f);
+            RenderSettings.ambientGroundColor = new Color(0.17f, 0.14f, 0.13f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = FogColour;
-            RenderSettings.fogDensity = 0.0075f;
+            RenderSettings.fogDensity = 0.0068f;
 
             const string profilePath = ArtFolder + "/PellLakeEvening.asset";
             AssetDatabase.DeleteAsset(profilePath);
@@ -226,7 +231,7 @@ namespace Drawdown.EditorTools
             volume.sharedProfile = profile;
         }
 
-        public static Color FogColour => new Color(0.62f, 0.59f, 0.57f);
+        public static Color FogColour => new Color(0.40f, 0.365f, 0.41f);
 
         static GameObject BuildPlayer()
         {
@@ -265,7 +270,7 @@ namespace Drawdown.EditorTools
 
         public static void ConfigureCamera(Camera camera)
         {
-            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.clearFlags = CameraClearFlags.Skybox;
             camera.backgroundColor = FogColour;
             camera.fieldOfView = 50f;
             camera.nearClipPlane = 0.1f;
@@ -345,6 +350,20 @@ namespace Drawdown.EditorTools
             wall.AddComponent<BoxCollider>().size = size;
         }
 
+        /// <summary>Which scans a kind of ground is made of (the list in ArtSource/Materials/make_ground.py), and how the rain left it.</summary>
+        static (Vector4 earth, Vector4 damp) Earth(string name)
+        {
+            const float asphalt = 0f, slabs = 1f, moss = 2f, leaves = 3f, mud = 5f, gravel = 6f, path = 7f;
+            switch (name)
+            {
+                case "Road": return (new Vector4(asphalt, leaves, 0.30f, 2.8f), new Vector4(0.55f, 0.35f, 1f, 1f));
+                case "Pavement": return (new Vector4(slabs, leaves, 0.36f, 2.6f), new Vector4(0.30f, 0.30f, 0.6f, 0f));
+                case "Gravel": return (new Vector4(gravel, leaves, 0.32f, 2f), new Vector4(0.3f, 0.25f, 0.5f, 0f));
+                case "Mud": return (new Vector4(mud, path, 0.42f, 3f), new Vector4(0.6f, 0.45f, 0f, 0f));
+                default: return (new Vector4(moss, leaves, 0.52f, 2.4f), new Vector4(0f, 0.12f, 0f, 0f));
+            }
+        }
+
         static Material Mat(string name, float r, float g, float b)
         {
             if (Materials.TryGetValue(name, out var cached)) return cached;
@@ -359,6 +378,11 @@ namespace Drawdown.EditorTools
             material.shader = shader;
             material.SetColor("_Tint", new Color(r, g, b));
             material.SetFloat("_Smoothness", 0.12f);
+            foreach (string part in new[] { "Colour", "Normal", "Mask" }) material.SetTexture("_Ground" + part, PellLakeArt.Scans("Ground", part, 8));
+            var (earth, damp) = Earth(name);
+            material.SetFloat("_Scan", 1f);
+            material.SetVector("_Earth", earth);
+            material.SetVector("_Damp", damp);
             var (colour, wet, stones) = LowTownSetup.Underfoot(name);
             material.SetColor("_LowTint", colour);
             material.SetFloat("_LowSmoothness", wet);

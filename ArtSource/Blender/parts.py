@@ -103,6 +103,7 @@ def stoop(m, x, y, top, width, colour=STONE, depth=0.95):
         m.box((x + m.rng.uniform(-0.02, 0.02), y - depth - i * 0.29 + 0.145, h / 2 - 0.2), (width, 0.3, h + 0.4), m.jit(colour, 0.12))
 
 
+@out_of(BARE)
 def boarded(m, F, a, z, w, h, trim):
     """A window somebody else has nailed shut, in a hurry."""
     m.window(F, a, z, w, h, trim, lit=False, curtain=0)
@@ -113,6 +114,7 @@ def boarded(m, F, a, z, w, h, trim):
             y + m.rng.uniform(-0.09, 0.09), m.rng.uniform(0.17, 0.23), 0.07, 0.095, m.jit(DRY, 0.2))
 
 
+@out_of(SOIL)
 def weed(m, p, length, sway):
     """A strip of dried lakeweed left hanging when the water went down."""
     p, w = Vector(p), m.rng.uniform(0.03, 0.06)
@@ -124,6 +126,7 @@ def weed(m, p, length, sway):
         p, side = q, side * 0.8
 
 
+@out_of(SOIL)
 def mound(m, hw, hd, height, spread=1.7, colour=LAKEBED):
     """Mud banked against something that has stood still for a long time."""
     n, rings = 40, []
@@ -155,6 +158,7 @@ def ring(m, centre, u, v, R, r, colours, n=20, k=6):
             m.poly([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], shade, smooth=True)
 
 
+@out_of(ROCK)
 def masonry(m, F, length, z0, z1, colour, holes=(), h=(0.17, 0.27), w=(0.35, 0.75), depth=0.07):
     """Rough coursed stone. `colour` may be a function of height."""
     z = z0
@@ -194,6 +198,7 @@ def plot(m, x0, x1, y0, y1, gate, path_end, width=1.3, base=-0.85):
         y += 0.47
 
 
+@out_of(SHINGLE)
 def ruin_slope(m, e0, e1, r0, r1, colour, holes=(), missing=0.06, course=0.34):
     """A roof the water got into. Holes are (across, up, half width, half height) as fractions, and show the rafters."""
     e0, e1, r0, r1 = (Vector(p) for p in (e0, e1, r0, r1))

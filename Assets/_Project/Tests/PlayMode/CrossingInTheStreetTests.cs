@@ -98,6 +98,7 @@ namespace Drawdown.Tests
             Assert.AreEqual(street, SceneManager.GetActiveScene());
             Assert.Greater(RenderSettings.fogDensity, dayFogThickness * 1.5f, "the air is the same");
             Assert.Greater(RenderSettings.fogColor.g, RenderSettings.fogColor.r * 1.3f, "the air should be deep teal");
+            Assert.AreEqual(1f, Shader.GetGlobalFloat("_LowTownShare"), "the evening sky of 1987 still hangs over 1954");
             yield return Picture("64_low_town", thin + new Vector3(1.9f, 2.1f, -8.5f), thin + new Vector3(-0.6f, 1.6f, 6f));
             Transform view = Camera.main.transform;
             yield return Picture("67_what_she_sees", view.position, view.position + view.forward, withScreen: true);
@@ -115,6 +116,7 @@ namespace Drawdown.Tests
             for (int i = 0; i < 30 * 15 && (crossing.Underway || crossing.Here == Town.LowTown); i++) yield return null;
             Assert.AreEqual(Town.PellLake, crossing.Here, "she cannot get home");
             Assert.AreEqual(dayFogThickness, RenderSettings.fogDensity, 0.0002f);
+            Assert.AreEqual(0f, Shader.GetGlobalFloat("_LowTownShare"), "the evening sky did not come back");
             Assert.Less(Mathf.Abs(dayFog.g - RenderSettings.fogColor.g), 0.01f, "home does not look like home");
             Assert.AreEqual(0, scenesLoaded);
             yield return Picture("65_home_again", thin + new Vector3(1.9f, 2.1f, -8.5f), thin + new Vector3(-0.6f, 1.6f, 6f));

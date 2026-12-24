@@ -91,9 +91,42 @@ namespace Drawdown.EditorTools
             material.SetColor("_Emission", kind == "Glow" ? Amber * 1.15f : kind == "OldGlow" ? OldPellGreen * (town == Town.LowTown ? 1.8f : 1f) : Color.black);
             material.SetFloat("_Smoothness", glass ? 0.9f : paint ? town == Town.LowTown ? 0.42f : 0.12f : 0.1f); // it was raining
             material.SetFloat("_Paint", paint ? 1f : 0f);
-            material.SetFloat("_Brush", paint ? 0.16f : 0f);
+            material.SetFloat("_Brush", paint ? 0.10f : 0f);
+            material.SetFloat("_Scan", paint ? 1f : 0f);
+            if (paint)
+                foreach (string part in new[] { "Colour", "Normal", "Mask" })
+                    material.SetTexture("_Surface" + part, Scans("Surface", part, ScannedSurfaces));
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>How many scanned surfaces are packed on top of each other: the list in ArtSource/Materials/make_surfaces.py.</summary>
+        public const int ScannedSurfaces = 10;
+
+        /// <summary>The scanned surfaces, one below the other in a tall picture, read as a stack of separate ones.</summary>
+        public static Texture2DArray Scans(string set, string part, int layers)
+        {
+            string path = Root + "/Surfaces/" + set + part + ".jpg";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) throw new System.IO.FileNotFoundException("Run the scripts in ArtSource/Materials first", path);
+            var settings = new TextureImporterSettings();
+            importer.ReadTextureSettings(settings);
+            if (importer.textureShape != TextureImporterShape.Texture2DArray || settings.flipbookRows != layers || importer.maxTextureSize != 16384)
+            {
+                settings.textureShape = TextureImporterShape.Texture2DArray;
+                settings.flipbookColumns = 1;
+                settings.flipbookRows = layers;
+                settings.sRGBTexture = part == "Colour";
+                settings.mipmapEnabled = true;
+                settings.wrapMode = TextureWrapMode.Repeat;
+                settings.filterMode = FilterMode.Trilinear;
+                settings.aniso = 8;
+                importer.SetTextureSettings(settings);
+                importer.maxTextureSize = 16384;
+                importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2DArray>(path);
         }
 
         /// <summary>Real cloth from photographs, drained of its warmth.</summary>
@@ -110,6 +143,48 @@ namespace Drawdown.EditorTools
             EditorUtility.SetDirty(material);
             return material;
         }
+
+        /// <summary>The photographed evening: what the sky shows, and what puddles and window panes show of it.</summary>
+        public static (Material sky, Cubemap reflections) Evening()
+        {
+            string photo = Root + "/Surfaces/EveningSky.hdr", round = Root + "/Surfaces/EveningReflections.hdr";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(photo);
+            if (importer.maxTextureSize != 4096 || importer.wrapModeV != TextureWrapMode.Clamp)
+            {
+                importer.maxTextureSize = 4096;
+                importer.mipmapEnabled = false;
+                importer.wrapModeU = TextureWrapMode.Repeat;
+                importer.wrapModeV = TextureWrapMode.Clamp;
+                importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                importer.SaveAndReimport();
+            }
+            importer = (TextureImporter)AssetImporter.GetAtPath(round);
+            if (importer.textureShape != TextureImporterShape.TextureCube)
+            {
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                settings.textureShape = TextureImporterShape.TextureCube;
+                settings.generateCubemap = TextureImporterGenerateCubemap.Cylindrical;
+                settings.cubemapConvolution = TextureImporterCubemapConvolution.Specular;
+                settings.mipmapEnabled = true;
+                settings.seamlessCubemap = true;
+                importer.SetTextureSettings(settings);
+                importer.maxTextureSize = 256;
+                importer.SaveAndReimport();
+            }
+            var sky = LoadOrCreate("Sky", Shader.Find("Drawdown/Sky"));
+            sky.SetTexture("_Evening", AssetDatabase.LoadAssetAtPath<Texture2D>(photo));
+            sky.SetFloat("_Turn", SunInPhoto - Mathf.DeltaAngle(0f, EveningSun.y + 180f) / 360f);
+            sky.SetFloat("_Bright", 0.34f);
+            sky.SetFloat("_Colourful", 0.72f);
+            sky.SetFloat("_Mist", 0.07f);
+            EditorUtility.SetDirty(sky);
+            return (sky, AssetDatabase.LoadAssetAtPath<Cubemap>(round));
+        }
+
+        const float SunInPhoto = 0.605f; // how far along the picture the sun is
+        /// <summary>The way the last light falls: up the street from over the empty lake.</summary>
+        public static readonly Vector3 EveningSun = new Vector3(9f, 142f, 0f);
 
         /// <summary>The same thing, standing in the other town.</summary>
         public static void Repaint(GameObject thing, Town town)
