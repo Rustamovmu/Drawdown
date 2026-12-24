@@ -100,7 +100,7 @@ namespace Drawdown.EditorTools
 
         // ---- where it can walk ----
 
-        internal static NavMeshSurface DrawMap(Transform parent, Bounds within, string path)
+        internal static NavMeshSurface DrawMap(Transform parent, Bounds within, string path, int number = 0, int without = 0)
         {
             var surface = new GameObject("Where it can walk").AddComponent<NavMeshSurface>();
             surface.transform.SetParent(parent, false);
@@ -108,6 +108,8 @@ namespace Drawdown.EditorTools
             surface.center = within.center;
             surface.size = within.size;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+            surface.defaultArea = number;
+            surface.layerMask = ~without;
             Physics.SyncTransforms();
             surface.BuildNavMesh();
             AssetDatabase.DeleteAsset(path);

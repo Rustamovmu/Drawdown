@@ -8,7 +8,8 @@ namespace Drawdown
         const float FadePerSecond = 4f, Shortest = 2.6f, EachLetter = 0.075f;
 
         [SerializeField] CanvasGroup all;
-        [SerializeField] HandLettering who, what;
+        [SerializeField] HandLettering who;
+        [SerializeField] HandLettering[] rows = new HandLettering[2];
 
         float left;
 
@@ -21,12 +22,14 @@ namespace Drawdown
         {
             Townsperson.Said += Show;
             Broadcast.Understand += Hear;
+            Roll.Speaks += Write;
         }
 
         void OnDisable()
         {
             Townsperson.Said -= Show;
             Broadcast.Understand -= Hear;
+            Roll.Speaks -= Write;
         }
 
         void Hear(string words, float seconds) => Write("THE VOICE", words, seconds);
@@ -36,7 +39,9 @@ namespace Drawdown
         void Write(string speaker, string words, float seconds)
         {
             who.Words = speaker;
-            what.Words = Words = words;
+            Words = words;
+            string[] parts = Lines.Wrap(words, Lines.RowLength);
+            for (int i = 0; i < rows.Length; i++) rows[i].Words = i < parts.Length ? parts[i] : "";
             left = seconds;
         }
 

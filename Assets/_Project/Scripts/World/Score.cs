@@ -7,7 +7,7 @@ namespace Drawdown
     public class Score : MonoBehaviour
     {
         public enum Part { Piano, Bass, Drums, Lead, Guitar, Echoes }
-        public enum Feeling { Opening, Wandering, Uneasy, Hunted, LowTown }
+        public enum Feeling { Opening, Wandering, Uneasy, Hunted, LowTown, Listening, Mourning }
 
         const float OpeningLasts = 96f; // once through the theme
         const float Master = 0.6f;
@@ -20,7 +20,9 @@ namespace Drawdown
             new[] { 0.65f, 0f,    0f,    0.22f, 0.25f, 0f },  // wandering
             new[] { 0f,    0.80f, 0f,    0.50f, 0f,    0f },  // uneasy
             new[] { 0f,    1.00f, 0.95f, 0.85f, 0f,    0f },  // hunted
-            new[] { 0f,    0f,    0f,    0f,    0f,    0.8f } // Low Town
+            new[] { 0f,    0f,    0f,    0f,    0f,    0.8f }, // Low Town
+            new[] { 0f,    0f,    0f,    0f,    0f,    0f },   // something is near: nothing plays, so that she hears it
+            new[] { 0.75f, 0f,    0f,    0f,    0.15f, 0f }    // one of them has been ended
         };
 
         [SerializeField] AudioSource[] parts;
@@ -71,8 +73,10 @@ namespace Drawdown
             float threat = Hunters.Threat;
             if (threat > 0.7f) Now = Feeling.Hunted;
             else if (threat > 0.3f && Now < Feeling.Uneasy) Now = Feeling.Uneasy;
+            if (Dread.Mourning > 0f && Now != Feeling.Hunted) Now = Feeling.Mourning;
+            else if (Dread.Level > 0.05f && Now != Feeling.Hunted && Now != Feeling.LowTown) Now = Feeling.Listening;
             float breath = Now == Feeling.Wandering ? Mathf.Lerp(0.3f, 1f, 0.5f + 0.5f * Mathf.Cos((since - OpeningLasts) / Breath * 2f * Mathf.PI)) : 1f;
-            float seconds = Now == Feeling.Hunted ? 0.7f : Now == Feeling.Opening ? 3f : 6f;
+            float seconds = Now == Feeling.Hunted ? 0.7f : Now == Feeling.Listening ? 1.5f : Now == Feeling.Mourning ? 2.5f : Now == Feeling.Opening ? 3f : 6f;
             for (int i = 0; i < parts.Length; i++)
                 parts[i].volume = Mathf.MoveTowards(parts[i].volume, Level(Now, (Part)i) * breath * Master * (Hushed ? 0.12f : 1f), deltaTime / (Hushed ? 2f : seconds));
         }

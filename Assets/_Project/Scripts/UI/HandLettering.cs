@@ -55,11 +55,11 @@ namespace Drawdown
             get
             {
                 Rect box = rectTransform.rect;
-                return Mathf.Min(box.width, Letters() * box.height / HandAlphabet.LetterHeight);
+                return Mathf.Min(box.width, Letters(words) * box.height / HandAlphabet.LetterHeight);
             }
         }
 
-        float Letters()
+        static float Letters(string words)
         {
             float width = -Gap;
             foreach (char letter in words) width += Advance(letter);
@@ -69,10 +69,16 @@ namespace Drawdown
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
-            float width = Letters();
+            Put(mesh, words, rectTransform.rect, align, penWidth, color, written);
+        }
+
+        /// <summary>The same hand, wherever it writes.</summary>
+        /// <param name="shake">Another number, and the hand shakes in another way.</param>
+        public static void Put(VertexHelper mesh, string words, Rect box, float align, float pen, Color32 color, int written = int.MaxValue, int shake = 0)
+        {
+            float width = Letters(words);
             if (width <= 0f) return;
 
-            Rect box = rectTransform.rect;
             float scale = box.height / HandAlphabet.LetterHeight;
             if (width * scale > box.width) scale = box.width / width;
             float x = box.xMin + (box.width - width * scale) * align;
@@ -80,7 +86,7 @@ namespace Drawdown
 
             for (int i = 0; i < words.Length && i < written; i++)
             {
-                if (HandAlphabet.CanWrite(words[i])) Write(mesh, i, new Vector2(x, y), scale);
+                if (HandAlphabet.CanWrite(words[i])) Write(mesh, words[i], i + shake, new Vector2(x, y), scale, pen, color);
                 x += Advance(words[i]) * scale;
             }
         }
@@ -91,9 +97,8 @@ namespace Drawdown
             return (letter == 'I' || letter == '1' || letter == '\'' || letter == '.' || letter == ',' || letter == '!' ? 2f : HandAlphabet.LetterWidth) + Gap;
         }
 
-        void Write(VertexHelper mesh, int index, Vector2 origin, float scale)
+        static void Write(VertexHelper mesh, char letter, int index, Vector2 origin, float scale, float pen, Color32 color)
         {
-            char letter = words[index];
             float inset = Advance(letter) < HandAlphabet.LetterWidth ? -1f : 0f;
             Vector2 lift = new Vector2(inset, Shaken(index, 7) * 0.9f);
             int point = 0;
@@ -104,7 +109,7 @@ namespace Drawdown
                 {
                     Vector2 at = stroke[p] + lift + new Vector2(Shaken(index, point * 2), Shaken(index, point * 2 + 1));
                     at = origin + new Vector2(at.x + at.y * Slant, at.y) * scale;
-                    if (p > 0) Line(mesh, last, at, penWidth * 0.5f * scale);
+                    if (p > 0) Line(mesh, last, at, pen * 0.5f * scale, color);
                     last = at;
                 }
             }
@@ -117,7 +122,7 @@ namespace Drawdown
             return (n - Mathf.Floor(n) - 0.5f) * 2f * Shake;
         }
 
-        void Line(VertexHelper mesh, Vector2 a, Vector2 b, float half)
+        static void Line(VertexHelper mesh, Vector2 a, Vector2 b, float half, Color32 color)
         {
             Vector2 along = (b - a).normalized * half, across = new Vector2(-along.y, along.x);
             // A chisel tip: the ends run past the corner so strokes join up.

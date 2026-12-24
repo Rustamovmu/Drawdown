@@ -30,6 +30,7 @@ namespace Drawdown.EditorTools
             Fill(nature, "beds", beds);
             Fill(nature, "walls", walls);
             Fill(nature, "calls", Calls.Select(name => Clip("Nature/" + name)).ToArray());
+            Fill(nature, "loons", Enumerable.Range(1, 3).Select(i => Clip("Nature/Loon" + i)).ToArray());
         }
 
         static AudioSource Everywhere(string name, Transform parent, string clip, int priority)

@@ -54,8 +54,8 @@ namespace Drawdown.EditorTools
             var group = panel.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;
             var who = RecorderSetup.Lettering("Who", panel, new Vector2(0f, 24f), new Vector2(500f, 15f), RecorderSetup.Mustard, 0.5f, 1.1f);
-            var what = RecorderSetup.Lettering("What", panel, new Vector2(0f, -8f), new Vector2(1080f, 20f), RecorderSetup.Bone, 0.5f, 0.95f);
-            RecorderSetup.Wire(screen.gameObject.AddComponent<SpeechHud>(), ("all", group), ("who", who), ("what", what));
+            var rows = new[] { -8f, -38f }.Select((y, i) => RecorderSetup.Lettering("Row " + (i + 1), panel, new Vector2(0f, y), new Vector2(1080f, 20f), RecorderSetup.Bone, 0.5f, 0.95f)).ToArray();
+            RecorderSetup.Wire(screen.gameObject.AddComponent<SpeechHud>(), ("all", group), ("who", who), ("rows", rows));
         }
 
         static Townsperson Person(Transform parent, string name, string calledBy, bool woman, Stop[] round, Vector3 refuge, params string[] says)

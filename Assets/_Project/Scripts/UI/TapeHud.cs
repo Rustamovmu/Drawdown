@@ -12,6 +12,7 @@ namespace Drawdown
         const float FadePerSecond = 5f;
 
         [SerializeField] RecorderCarrier carrier;
+        [SerializeField] Roll roll;
         [SerializeField] CanvasGroup tape, meter;
         [SerializeField] HandLettering label;
         [SerializeField] RectTransform[] reels = new RectTransform[2];
@@ -48,13 +49,15 @@ namespace Drawdown
         static void Fade(CanvasGroup group, bool visible) =>
             group.alpha = Mathf.MoveTowards(group.alpha, visible ? 1f : 0f, FadePerSecond * Time.deltaTime);
 
-        static string Label(TapeRecorder recorder)
+        string Label(TapeRecorder recorder)
         {
             string number = (recorder.Selected + 1) + " ";
             if (recorder.Mode == TapeRecorder.State.Recording) return number + "...";
             if (recorder.Current.IsBlank) return number + "-";
             SoundCue sound = recorder.Current.Loudest;
-            return number + (sound != null ? sound.label : "JUST HISS");
+            if (sound == null) return number + "JUST HISS";
+            Lost one = Lost.On(sound);
+            return number + (one != null && roll != null && roll.Knows(one.Key) ? one.Name : sound.label);
         }
 
         void ShowKeys(TapeRecorder recorder)

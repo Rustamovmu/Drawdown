@@ -14,6 +14,8 @@ namespace Drawdown.EditorTools
     static class MonsterSetup
     {
         const string Folder = "Assets/_Project/Art/Monsters";
+        /// <summary>What those look like who come after her: a man, a woman, a man, and three women.</summary>
+        static readonly int[] Followers = { 0, 1, 2, 3, 3, 1 };
         static readonly Color EyeShine = new Color(0.62f, 0.86f, 0.66f);
 
         public static void Add(Transform parent, GameObject wren)
@@ -26,8 +28,17 @@ namespace Drawdown.EditorTools
             var tall = (SoundCue)new SerializedObject(lamplighter).FindProperty("ownStep").objectReferenceValue;
             RecorderSetup.Wire(lamplighter, ("deafTo", new[] { step }));
 
+            var dog = AssetDatabase.LoadAssetAtPath<SoundCue>("Assets/_Project/Audio/Recordings/DogBark.asset");
             var all = new List<Behaviour>();
-            for (int i = 0; i < Haunts.Mud.Length; i++) all.Add(TheDrowned(parent, wren, i, step, tall));
+            for (int i = 0; i < Haunts.Mud.Length; i++) all.Add(TheDrowned(parent, wren, i, i % 4, step, tall));
+            for (int i = 0; i < Followers.Length; i++)
+            {
+                Drowned one = TheDrowned(parent, wren, Haunts.Mud.Length + i, Followers[i], step, tall);
+                one.Configure(wren.transform, new[] { step, tall, dog }, Mathf.Repeat(0.07f + i * 0.381f, 1f)); // they have heard him bark for years; a tape of him is something else
+                one.Sharpen(Director.Ears, Director.Legs);
+                one.gameObject.SetActive(false); // the director decides when, and where
+                all.Add(one);
+            }
             all.Add(TheStag(parent, wren, fog));
             all.Add(TheHill(parent, wren, soil));
             parent.GetComponent<BelongsTo>().minds = all.ToArray();
@@ -41,9 +52,9 @@ namespace Drawdown.EditorTools
 
         // ---- the Drowned ----
 
-        static Drowned TheDrowned(Transform parent, GameObject wren, int i, SoundCue step, SoundCue tall)
+        static Drowned TheDrowned(Transform parent, GameObject wren, int i, int looks, SoundCue step, SoundCue tall)
         {
-            Vector2 spot = Haunts.Mud[i];
+            Vector2 spot = Haunts.Mud[i % Haunts.Mud.Length];
             var there = new Vector3(spot.x, GreyboxStreetBuilder.LakebedY, spot.y);
             if (!NavMesh.SamplePosition(there, out NavMeshHit ground, 2f, NavMesh.AllAreas)) throw new InvalidOperationException("Nobody can stand at " + there);
             if (Physics.Raycast(ground.position + Vector3.up, Vector3.down, out RaycastHit floor, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) ground.position = floor.point;
@@ -55,7 +66,7 @@ namespace Drawdown.EditorTools
             mind.Configure(wren.transform, new[] { step, tall }, Mathf.Repeat(0.07f + i * 0.381f, 1f));
 
             var silt = new Color(1.35f, 1.3f, 1.2f);
-            string name = "Drowned" + (i % 4 + 1), path = Folder + "/" + name + ".fbx";
+            string name = "Drowned" + (looks + 1), path = Folder + "/" + name + ".fbx";
             var wears = new Dictionary<string, Material> { [name + "_Body"] = Painted(name + "_Body", 0.42f, silt), ["Drowned_Head"] = Painted("Drowned_Head", 0.5f, silt), ["Weed"] = Weed() };
             var importer = FolkArt.Skeleton(path);
             importer.importAnimation = false;

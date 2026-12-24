@@ -24,6 +24,10 @@ namespace Drawdown
         public string[] taken = new string[0];
         /// <summary>Which of the monsters will not get up again.</summary>
         public string[] fallen = new string[0];
+        /// <summary>Whose voices she has on tape, and which names stand on the stone.</summary>
+        public string[] known = new string[0], written = new string[0];
+        /// <summary>Where something has come up behind her already.</summary>
+        public Vector3[] places = new Vector3[0];
         /// <summary>How badly she is hurt, and how many bandages she has left.</summary>
         public int hurt, bandages;
 

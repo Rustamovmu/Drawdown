@@ -33,6 +33,15 @@ namespace Drawdown
             }
         }
 
+        /// <summary>Metres to the nearest of them.</summary>
+        public static float Nearest(Vector3 to)
+        {
+            float best = float.MaxValue;
+            foreach (IHunter one in awake)
+                if (one is Component it && it != null) best = Mathf.Min(best, Vector3.Distance(it.transform.position, to));
+            return best;
+        }
+
         public static void Wakes(IHunter one)
         {
             if (!awake.Contains(one)) awake.Add(one);

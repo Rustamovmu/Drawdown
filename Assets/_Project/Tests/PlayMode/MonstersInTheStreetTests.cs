@@ -89,9 +89,9 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheirFeetDoNotSkate()
+        public IEnumerator TheirFeetDoNotSkate([Values(1, 2, 3, 4)] int body)
         {
-            var one = Drowned().First();
+            var one = Drowned().Single(d => d.name == "The Drowned " + body);
             Alone(one);
             Put(one.transform.position + Vector3.forward * 40f);
             Vector3 there = Walkable(one.transform.position, 14f);
@@ -109,7 +109,7 @@ namespace Drawdown.Tests
                     if (goes) walked++;
                 }
                 Assert.Greater(walked, 20, "it hardly walked");
-                Debug.Log($"[wren] drowned at {one.Speed:F1} m/s: a planted foot slides {feet.Slide:F2} m/s");
+                Debug.Log($"[wren] {one.name} at {one.Speed:F1} m/s: a planted foot slides {feet.Slide:F2} m/s");
                 Assert.Less(feet.Slide, loud > 100f ? 1f : 0.45f, "its feet skate");
                 there = Walkable(one.transform.position, 14f);
             }

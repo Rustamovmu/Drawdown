@@ -70,7 +70,7 @@ namespace Drawdown.EditorTools
             return hits[0];
         }
 
-        static GameObject Model(string name, Transform parent, Town town)
+        internal static GameObject Model(string name, Transform parent, Town town)
         {
             string path = Art + "/" + name + ".fbx";
             var importer = (ModelImporter)AssetImporter.GetAtPath(path) ?? throw new FileNotFoundException("Run ArtSource/Blender/story_props.py first", path);
@@ -219,7 +219,7 @@ namespace Drawdown.EditorTools
                 ("station", station), ("cottage", cottage), ("chapel", toll), ("bell", bell), ("tune", tune), ("paper", paper), ("sounds", sounds), ("mud", mud), ("returns", returns),
                 ("overTheAir", overTheAir), ("facing", facing), ("air", air), ("face", face), ("shoulders", shoulders),
                 ("game", GameScreen()), ("title", title), ("page", page), ("black", black), ("card", card), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
-                ("hands", hands), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
+                ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
             Object.FindFirstObjectByType<CinemachineBrain>().DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 1.1f);
         }
@@ -232,7 +232,7 @@ namespace Drawdown.EditorTools
             return place;
         }
 
-        static AudioSource Everywhere(Transform parent, string name, string clip, float volume)
+        internal static AudioSource Everywhere(Transform parent, string name, string clip, float volume)
         {
             var source = RecorderSetup.Source(name, parent, 1f, 10f, volume);
             source.spatialBlend = 0f;

@@ -62,7 +62,15 @@ namespace Drawdown
         [SerializeField] AudioSource hands;
         [SerializeField] AudioClip unfold, tear;
 
+        [Header("Fear")]
+        [SerializeField] Roll roll;
+        [SerializeField] Director director;
+        [SerializeField] Static radio;
+
+        static readonly string[] Thoughts = { "Tore", "Murmur", "BrokeOff" }; // nobody hears those
+
         readonly Queue<string> calls = new Queue<string>();
+        readonly Queue<string> voices = new Queue<string>(); // whom Odell still has to tell her about; that keeps
         PlayerInputReader input;
         Armed armed;
         WrenBody body;
@@ -71,7 +79,7 @@ namespace Drawdown
         List<string> taken = new List<string>(), fallen = new List<string>();
         Wounds wounds;
         float untilCall, blackGoal;
-        bool saidMud, paused, reading;
+        bool saidMud, saidMurmur, paused, reading;
         int began = -1; // the frame in which the key opened a talk or the notice; the same press must not answer it
 
         public Part Now { get; private set; } = Part.Title;
@@ -116,6 +124,9 @@ namespace Drawdown
             wounds = wren.GetComponent<Wounds>();
             Bandage.Took += Keep;
             Mortals.Died += Remember;
+            roll.Learned += Recognise;
+            roll.Wrote += Written;
+            roll.BrokeOff += () => Call("BrokeOff");
             face.Speaks += Speaking;
         }
 
@@ -132,7 +143,26 @@ namespace Drawdown
         }
 
         void Keep(Bandage one) => taken.Add(Bandage.KeyOf(one));
-        void Remember(IMortal one) => fallen.Add(one.name);
+        void Remember(IMortal one)
+        {
+            fallen.Add(one.name);
+            if (saidMurmur || roll.Known.Count > 0) return;
+            saidMurmur = true;
+            Call("Murmur");
+        }
+
+        void Recognise(Lost one)
+        {
+            voices.Enqueue(one.Node);
+            if (roll.Known.Count == 1) voices.Enqueue("TheStone");
+            KeepWhatCanBeKept();
+        }
+
+        void Written(Lost one)
+        {
+            if (roll.Written.Count == Lost.All.Length) voices.Enqueue("AllOfThem");
+            KeepWhatCanBeKept();
+        }
 
         void Start() => ShowTitle();
 
@@ -180,6 +210,8 @@ namespace Drawdown
             foreach (IMortal one in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None).OfType<IMortal>())
                 if (fallen.Contains(one.name)) one.Gone();
             wounds.Restore(saved.hurt, saved.bandages);
+            roll.Restore(saved.known, saved.written);
+            director.Remember(saved.places);
             crossing.Sleeping = !happened.HasFlag(Fact.HasTheBell);
             saidMud = happened.HasFlag(Fact.HasTheBell);
             Transform where = returns[happened.HasFlag(Fact.HasTheNotice) ? 2 : happened.HasFlag(Fact.MetOdell) ? 1 : 0];
@@ -224,6 +256,7 @@ namespace Drawdown
             heard.Quiet = Talking || air.Speaker != "";
             Cursor.visible = menu.IsOpen;
             Listen();
+            Frighten();
             if (Now != Part.Playing) return;
 
             if (keys.Back && !reading) Pause(!paused);
@@ -292,6 +325,15 @@ namespace Drawdown
             score.Hushed = Now == Part.Ending || Now == Part.Card || Talking;
         }
 
+        /// <summary>Whoever is listened to is not frightened. And nobody comes for her before Odell has warned her.</summary>
+        void Frighten()
+        {
+            bool alone = Now == Part.Playing && !paused && !reading && !Talking && !wake.Happening;
+            radio.Quiet = !alone || air.Speaker != "";
+            director.Bold = happened.HasFlag(Fact.MetOdell);
+            director.Watching = Director.Wanted && alone && calls.Count == 0 && !overTheAir.IsDialogueRunning;
+        }
+
         Transform PlaceOf(Aim aim)
         {
             switch (aim)
@@ -334,6 +376,9 @@ namespace Drawdown
                 weapons = armed.Rack.Where(w => w.Hers).Select(w => new SavedGame.Arm { kind = w.Is, loaded = w.Loaded, spare = w.Spare }).ToArray(),
                 taken = taken.ToArray(),
                 fallen = fallen.ToArray(),
+                known = roll.Known.ToArray(),
+                written = roll.Written.ToArray(),
+                places = director.Places.ToArray(),
                 hurt = wounds.Level,
                 bandages = wounds.Bandages
             }.Store();
@@ -378,9 +423,12 @@ namespace Drawdown
                 return;
             }
             untilCall -= dt;
-            if (untilCall > 0f || calls.Count == 0) return;
-            string node = calls.Dequeue();
-            if (node != "Tore") air.PressTheKey(); // that one she only thinks
+            if (untilCall > 0f) return;
+            string node;
+            if (calls.Count > 0) node = calls.Dequeue();
+            else if (voices.Count > 0 && crossing.Here == Town.PellLake && recorder.Mode == TapeRecorder.State.Stopped) node = voices.Dequeue();
+            else return;
+            if (!Thoughts.Contains(node)) air.PressTheKey();
             Run(overTheAir, node, null);
         }
 

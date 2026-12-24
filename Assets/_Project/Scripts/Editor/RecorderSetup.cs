@@ -310,7 +310,7 @@ namespace Drawdown.EditorTools
                     for (int i = 0; i < many.Length; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = many[i];
                 }
                 else property.objectReferenceValue = (Object)value;
-                bool empty = property.isArray ? property.arraySize == 0 : property.objectReferenceValue == null;
+                bool empty = property.isArray ? property.arraySize == 0 || ((Object[])value).Any(one => one == null) : property.objectReferenceValue == null;
                 if (empty) throw new System.InvalidOperationException(component.GetType().Name + "." + field + " was not filled in");
             }
             target.ApplyModifiedPropertiesWithoutUndo();

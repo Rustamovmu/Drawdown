@@ -78,10 +78,13 @@ namespace Drawdown.EditorTools
             WeaponSetup.LeaveBandages(left, wren.GetComponent<Wounds>());
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
             MonsterSetup.Add(Today("What lives here"), wren);
+            FearSetup.Streets(Today("The streets"), wren);
+            FearSetup.Voices(Today("What they say"), wren);
             LowTownSetup.Add(wren);
             VehicleSetup.Cross(wren);
             WeaponSetup.Cross(wren);
             SoundtrackSetup.Add(Group("Soundtrack"), wren);
+            FearSetup.Add(wren);
             ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
 
@@ -172,6 +175,7 @@ namespace Drawdown.EditorTools
             built.SetParent(parent);
             PellLakeArt.Place("Jetty", built, new Vector3(9f, LakebedY, 85f), 0f, Surface.Wood);
             PellLakeArt.Place("Rowboat", built, new Vector3(4.2f, LakebedY, 112.5f), 40f, Surface.Wood).name = "Stranded rowboat";
+            FearSetup.Stone(built, -7.7f, 85.6f);
         }
 
         static void BuildOldPell(Transform parent)

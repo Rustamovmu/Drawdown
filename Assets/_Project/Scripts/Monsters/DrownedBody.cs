@@ -8,7 +8,7 @@ namespace Drawdown
     {
         const float StepCarry = 7f, ReachesFrom = 2.7f, Grips = 0.94f;
         const float ThrownBack = 8f, HangsBack = 0.5f, BendsBy = 58f;
-        const float LiesFor = 5f, SinksFor = 9f, SinksBy = 0.75f; // seconds, seconds, metres
+        const float LiesFor = 6f, SinksFor = 12f, SinksBy = 0.75f; // seconds, seconds, metres
 
         static readonly int StrideValue = Animator.StringToHash("Stride");
         static readonly int HasteValue = Animator.StringToHash("Haste");

@@ -20,7 +20,7 @@ namespace Drawdown
         const float Takes = 2.7f, FromBehind = 0.35f;           // what it can bear: two pistol shots, or two blows with a bat
         const float HoldsHer = 2.5f, LiesFor = 2.4f, KickedBack = 1.3f, LeavesHer = 3f, ClosesOnNothing = 0.5f;
         const float Elbows = 0.8f;                              // how close to each other they stand
-        const float WalkStride = 1.80f, HurryStride = 2.31f;    // metres for two steps, measured in Blender
+        const float WalkStride = 1.53f, HurryStride = 2.08f;    // metres for two steps, measured on all four bodies in the mud
         const float WalksAt = 0.9f, HurriesAt = 3.2f;
 
         static readonly List<Drowned> all = new List<Drowned>();
@@ -31,7 +31,7 @@ namespace Drawdown
         [SerializeField] SoundCue[] deafTo = new SoundCue[0];
         [SerializeField] LayerMask ground = Physics.DefaultRaycastLayers;
 
-        readonly Footpath way = new Footpath();
+        Footpath way = new Footpath();
         Vector3 home, pushed;
         Quaternion facedHome;
         Struggle struggle;
@@ -81,9 +81,22 @@ namespace Drawdown
 
         [SerializeField] float startsAt;
 
+        [SerializeField] float ears = 1f, legs = 1f;
+        [SerializeField] bool knowsTheStreets;
+
+        /// <summary>Some have come up into the town. They listen better than the others, walk faster, and go round the houses.</summary>
+        public void Sharpen(float hearsBetter, float walksFaster)
+        {
+            knowsTheStreets = true;
+            way = new Footpath(true);
+            ears = hearsBetter;
+            legs = walksFaster;
+        }
+
         void Awake()
         {
             ground &= ~(1 << Townsperson.Layer);
+            way = new Footpath(knowsTheStreets);
             all.Add(this);
             WorldSound.Made += Hear;
             Remember();
@@ -126,7 +139,7 @@ namespace Drawdown
             {
                 down -= dt;
                 Speed = Mathf.MoveTowards(Speed, 0f, FallsBack * 2f * dt);
-                if (Speed > 0f) transform.position = Footpath.OnGround(transform.position + pushed * (Speed * dt), ground);
+                if (Speed > 0f) transform.position = Footpath.OnGround(transform.position + pushed * (Speed * dt), ground, knowsTheStreets);
                 if (!Down) Speed = 0f;
                 return;
             }
@@ -191,11 +204,11 @@ namespace Drawdown
             Vector3 to = transform.position + transform.forward * goes;
             foreach (Drowned other in all)
             {
-                if (other == this) continue;
+                if (other == this || !other.isActiveAndEnabled) continue;
                 Vector3 apart = Footpath.Flat(to - other.transform.position);
                 if (apart.sqrMagnitude < Elbows * Elbows && apart.sqrMagnitude > 0.0001f) to += apart.normalized * ((Elbows - apart.magnitude) * Mathf.Min(1f, 6f * dt));
             }
-            transform.position = Footpath.OnGround(to, ground);
+            transform.position = Footpath.OnGround(to, ground, knowsTheStreets);
             Haste = Mathf.InverseLerp(WalksAt, HurriesAt, Speed);
             Stride = Mathf.Repeat(Stride + goes / Mathf.Lerp(WalkStride, HurryStride, Haste), 1f);
         }
@@ -217,12 +230,12 @@ namespace Drawdown
         {
             if (Dead || sound.Echo || Taking || sated > 0f || sound.Carry <= 0f) return;
             if (!sound.FromTape && Array.IndexOf(deafTo, sound.Cue) >= 0) return;
-            float loud = 1f - Vector3.Distance(sound.Position, transform.position) / (sound.Carry * WorldSound.Air * Keen);
+            float loud = 1f - Vector3.Distance(sound.Position, transform.position) / (sound.Carry * WorldSound.Air * Keen * ears);
             if (loud < Least || loud < attention * 0.85f) return;
             attention = loud;
             Goal = sound.Position;
             wakes = KeepsGoing;
-            wants = Mathf.Lerp(Slowest, Fastest, loud);
+            wants = Mathf.Lerp(Slowest, Fastest, loud) * legs;
         }
 
         /// <summary>It is mud and water, and something that holds them together. Fists only push it.</summary>
@@ -252,6 +265,15 @@ namespace Drawdown
         {
             Dead = true;
             gameObject.SetActive(false);
+        }
+
+        /// <summary>It has come up out of the lake, and stands here now.</summary>
+        public void ComesUp(Vector3 at, Quaternion facing)
+        {
+            home = at;
+            facedHome = facing;
+            sated = down = 0f;
+            LetGo();
         }
 
         public void LetGo()
