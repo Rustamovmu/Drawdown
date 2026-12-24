@@ -46,6 +46,32 @@ namespace Drawdown.Tests
             Assert.IsNotNull(it, "nobody walks in Old Pell");
         }
 
+        [UnityTest]
+        public IEnumerator AShotAtItsLampPutsItOut()
+        {
+            wren.GetComponent<PlayerInputReader>().enabled = false;
+            var shell = wren.GetComponent<CharacterController>();
+            shell.enabled = false;
+            wren.transform.position = it.transform.position + Vector3.right * 28f;
+            wren.Rest();
+            yield return null;
+            var flame = it.GetComponentsInChildren<Light>().First(l => l.name == "Flame");
+            Assert.Greater(flame.intensity, 0.5f);
+            var lantern = it.GetComponentInChildren<Lantern>();
+            Assert.IsNotNull(lantern, "one cannot hit its lamp");
+            Vector3 aim = lantern.GetComponent<Collider>().bounds.center, from = it.transform.position + it.transform.forward * 9f + Vector3.up * 1.4f;
+            Assert.Less(Vector3.Distance(aim, flame.transform.position), 0.9f, "it is not where the light is");
+            Assert.IsTrue(Physics.Raycast(from, aim - from, out RaycastHit hit, 20f, ~0, QueryTriggerInteraction.Collide));
+            Assert.AreSame(lantern, hit.collider.GetComponentInParent<ITakesAHit>(), "it is hidden behind " + hit.collider.name);
+            lantern.Struck(new Blow(hit.point, (aim - from).normalized, 1.6f));
+            Assert.AreEqual(Lamplighter.Mood.Dark, it.State);
+            for (int i = 0; i < 20; i++) yield return null;
+            Assert.Less(flame.intensity, 0.05f, "it still burns");
+            for (int i = 0; i < 22 * 30 && it.State == Lamplighter.Mood.Dark; i++) yield return null;
+            for (int i = 0; i < 30; i++) yield return null;
+            Assert.Greater(flame.intensity, 0.5f, "it never burns again");
+        }
+
         [UnityTearDown]
         public IEnumerator TearDown()
         {
@@ -272,6 +298,7 @@ namespace Drawdown.Tests
             var controller = wren.GetComponent<CharacterController>();
             controller.enabled = false;
             wren.transform.SetPositionAndRotation(at + Vector3.up * 0.05f, Quaternion.identity);
+            wren.Rest(); // or she would come down on the lakebed with a thump
             controller.enabled = true;
             Physics.SyncTransforms();
         }

@@ -8,7 +8,8 @@ python3 fetch_people.py <download folder>
   and Rockingchair_01: CC0, https://polyhaven.com/a/<name>
 - Quaternius Universal Animation Library: CC0, https://opengameart.org/content/universal-animation-library
 
-Not downloaded here, because they come as archives to unpack by hand into monsters/deer and monsters/giant:
+Not downloaded here, because they come as archives to unpack by hand into ual2, monsters/deer and monsters/giant:
+- Quaternius Universal Animation Library 2 (Standard): CC0, https://quaternius.itch.io/universal-animation-library-2
 - Old Deer (Male): CC0, https://opengameart.org/content/old-deer-male
 - Forest Monster: CC0, https://opengameart.org/content/forest-monster
 """
@@ -24,8 +25,8 @@ LANTERN_FILES = ("blend/1k/Lantern_01/Lantern_01_1k.blend", "png/1k/Lantern_01/L
 GIRL = "Avatars/Children/Female_Child_01/"
 STILL, MOVING = "Animations/all_animations_max_motextr_static/", "Animations/all_animations_max_motextr_xy/"
 FILES = ([GIRL + "Export/Female_Child_01_facial.fbx"] + [GIRL + "Textures/cf001_%s.tga" % n for n in ("body_color", "body_normal", "head_color", "head_normal")]
-         + [STILL + "f_%s.max.fbx" % n for n in ("idle_neutral_01", "idle_look_around_01", "idle_look_around_02")]
-         + [MOVING + "f_%s.max.fbx" % n for n in ("walk_slow_01", "walk_neutral", "walk_fast_01", "run_neutral", "run_fast_01")]
+         + [STILL + "f_%s.max.fbx" % n for n in ("idle_neutral_01", "idle_look_around_01", "idle_look_around_02", "idle_breathe_02")]
+         + [MOVING + "f_%s.max.fbx" % n for n in ("walk_slow_01", "walk_neutral", "walk_fast_01", "run_neutral", "run_fast_01", "walk_injured", "run_injured")]
          + [STILL + "m_%s.max.fbx" % n for n in ("idle_breathe_02", "listen_door", "idle_look_around_03")] + [MOVING + "m_%s.max.fbx" % n for n in ("walk_bruised", "run_injured")])
 
 # The clothes of five adults, and the moves they were caught in. Kept as <avatar>.fbx and <avatar>_body.tga.

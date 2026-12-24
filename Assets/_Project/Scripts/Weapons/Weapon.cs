@@ -6,7 +6,7 @@ namespace Drawdown
     /// <summary>One thing Wren can hold to defend herself with: what it does, and how many rounds are left for it.</summary>
     public class Weapon : MonoBehaviour
     {
-        public enum Kind { Rifle, Shotgun, Pistol, Hatchet, Bat }
+        public enum Kind { Rifle, Shotgun, Pistol, Hatchet, Bat, Knife }
 
         /// <summary>What a kind of weapon can do. Seconds, metres and degrees.</summary>
         public readonly struct Nature
@@ -42,6 +42,7 @@ namespace Drawdown
             new Nature("PISTOL",      "PISTOL ROUNDS",  8,   1,      0.30f, 1.6f, 0.7f,  90f,  60f,  1.6f, 130f, 0.55f),
             new Nature("HATCHET",     "",               0,   1,      0.75f, 0f,   0f,    1.35f, 1f,  2.0f, 12f,  0f),
             new Nature("BAT",         "",               0,   1,      0.85f, 0f,   0f,    1.55f, 1f,  2.4f, 14f,  0f),
+            new Nature("KNIFE",       "",               0,   1,      0.55f, 0f,   0f,    1.20f, 1f,  1.1f, 2f,   0f),
         };
 
         [SerializeField] Kind kind;
@@ -53,6 +54,7 @@ namespace Drawdown
 
         public Kind Is => kind;
         public Nature Can => Natures[(int)kind];
+        public Means With => Can.Swings ? kind == Kind.Bat ? Means.Blunt : Means.Edge : Means.Shot;
         public SoundCue Report => report;
         /// <summary>Where her right palm and her left palm close round it.</summary>
         public Transform Grip => grip != null ? grip : transform;

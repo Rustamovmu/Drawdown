@@ -173,7 +173,157 @@ namespace Drawdown.Tests
             Assert.AreEqual(Vector3.zero, one.transform.position);
         }
 
+        [Test]
+        public void TwoPistolShotsEndOneOfTheDrowned()
+        {
+            var one = TheDrowned(Vector3.zero);
+            int died = 0;
+            one.Died += _ => died++;
+            one.Struck(new Blow(Vector3.up, Vector3.back, 1.6f));
+            Assert.IsFalse(one.Dead);
+            Run(one, 2f);
+            one.Struck(new Blow(Vector3.up, Vector3.back, 1.6f));
+            Assert.IsTrue(one.Dead);
+            one.Struck(new Blow(Vector3.up, Vector3.back, 1.6f));
+            Assert.AreEqual(1, died);
+            wren.position = new Vector3(0f, 0f, 1f);
+            Vector3 lies = one.transform.position;
+            Steps(one, 6f, new Vector3(0f, 0f, 8f), 60f);
+            Assert.AreEqual(0, caught);
+            Assert.Less(Vector3.Distance(lies, one.transform.position), 0.6f, "it should stay where it fell");
+            Assert.AreEqual(0f, one.Threat);
+        }
+
+        [Test]
+        public void ABladeFromBehindEndsOneOfTheDrownedWhileItStandsStill()
+        {
+            var one = TheDrowned(Vector3.zero); // it looks along z
+            one.Struck(new Blow(Vector3.up, Vector3.back, 1.1f, Means.Edge));
+            Assert.IsFalse(one.Dead, "not from the front");
+            one = TheDrowned(new Vector3(20f, 0f, 0f));
+            one.Struck(new Blow(new Vector3(20f, 1f, 0f), Vector3.forward, 1.1f, Means.Edge));
+            Assert.IsTrue(one.Dead);
+            one = TheDrowned(new Vector3(40f, 0f, 0f));
+            Steps(one, 1.5f, new Vector3(40f, 0f, 14f), 60f);
+            Assert.IsTrue(one.Moving);
+            one.Struck(new Blow(one.transform.position + Vector3.up, Vector3.forward, 1.1f, Means.Edge));
+            Assert.IsFalse(one.Dead, "not while it walks");
+        }
+
+        [Test]
+        public void FistsOnlyPushTheDrownedBack()
+        {
+            var one = TheDrowned(Vector3.zero);
+            for (int i = 0; i < 12; i++)
+            {
+                one.Struck(new Blow(one.transform.position + Vector3.up, Vector3.back, 1.1f, Means.Fist, 1.5f));
+                Run(one, 2f);
+            }
+            Assert.IsFalse(one.Dead);
+            Assert.Less(one.transform.position.z, -8f, "a kick should throw it back");
+        }
+
+        [Test]
+        public void SheCanFightFreeOfTheDrownedAndIsHurt()
+        {
+            var one = TheDrowned(Vector3.zero);
+            var (motor, wounds, struggle) = Real(new Vector3(0f, 0f, 1.4f));
+            Steps(one, 1f, wren.position, WalkOnMud);
+            Assert.IsTrue(struggle.Held);
+            Assert.AreEqual(1, wounds.Level);
+            Assert.AreEqual(0, caught, "not yet");
+            for (int i = 0; i < 20 && struggle.Held; i++) struggle.Pull();
+            Assert.IsFalse(one.Taking);
+            Assert.IsTrue(one.Down, "she should have kicked it away");
+            Run(one, 4f);
+            Assert.AreEqual(0, caught);
+        }
+
+        [Test]
+        public void TheDrownedHaveHerIfSheDoesNotGetFree()
+        {
+            var one = TheDrowned(Vector3.zero);
+            var (motor, wounds, struggle) = Real(new Vector3(0f, 0f, 1.4f));
+            Steps(one, 1f, wren.position, WalkOnMud);
+            Assert.IsTrue(struggle.Held);
+            Run(one, 4f);
+            Assert.AreEqual(1, caught);
+            Assert.IsFalse(struggle.Held);
+        }
+
+        [Test]
+        public void TheThirdTimeTheDrownedKeepHer()
+        {
+            var one = TheDrowned(Vector3.zero);
+            var (motor, wounds, struggle) = Real(new Vector3(0f, 0f, 1.4f));
+            wounds.Hurt(2);
+            for (int i = 0; i < 3; i++) wounds.Tick(1f);
+            Steps(one, 1f, wren.position, WalkOnMud);
+            Assert.AreEqual(1, caught);
+        }
+
         // ---- the stag ----
+
+        [Test]
+        public void TheStagRunsIntoTheTreeSheStoodInFrontOf()
+        {
+            var stag = Charged(out _);
+            Assert.AreEqual(Stag.Mood.Dazed, stag.State);
+            Assert.AreEqual(0f, stag.Speed);
+            Assert.Greater(stag.transform.position.z, 20f);
+            Run(stag, 8f);
+            Assert.That(stag.State, Is.EqualTo(Stag.Mood.Leaving).Or.EqualTo(Stag.Mood.Away), "it comes to itself again");
+        }
+
+        [Test]
+        public void ARifleEndsTheStagWhileItIsDazedAndOnlyThen()
+        {
+            var stag = Charged(out int crashes);
+            Assert.AreEqual(1, crashes);
+            stag.Struck(new Blow(stag.transform.position + Vector3.up, Vector3.right, 4.4f));
+            Assert.IsTrue(stag.Dead);
+            Vector3 lies = stag.transform.position;
+            Run(stag, 90f);
+            Assert.AreEqual(lies, stag.transform.position);
+            Assert.AreEqual(0f, stag.Threat);
+
+            var other = TheStag();
+            for (int i = 0; i < 4; i++) other.Struck(new Blow(Vector3.up, Vector3.back, 4.4f));
+            Assert.IsFalse(other.Dead, "while it can see her, a bullet only drives it away");
+            Assert.AreEqual(Stag.Mood.Leaving, other.State);
+        }
+
+        [Test]
+        public void TheStagKnocksHerOverAndTheSecondTimeItIsTheEnd()
+        {
+            var stag = TheStag();
+            var (motor, wounds, _) = Real(new Vector3(0f, 0f, 24f));
+            Armed.Flash(wren.position + Vector3.up * 1.4f);
+            Run(stag, 6f, () => wounds.Level > 0);
+            Assert.AreEqual(2, wounds.Level);
+            Assert.AreEqual(PlayerMotor.Act.Down, motor.Doing);
+            Assert.AreEqual(0, caught);
+            for (int i = 0; i < 3; i++) wounds.Tick(1f);
+            stag = TheStag();
+            Armed.Flash(wren.position + Vector3.up * 1.4f);
+            Run(stag, 6f, () => caught > 0);
+            Assert.AreEqual(1, caught);
+        }
+
+        [Test]
+        public void TheStagMissesHerWhileSheRolls()
+        {
+            var stag = TheStag();
+            var (motor, wounds, _) = Real(new Vector3(0f, 0f, 24f));
+            Armed.Flash(wren.position + Vector3.up * 1.4f);
+            Run(stag, 6f, () =>
+            {
+                if (stag.State == Stag.Mood.Charging && Vector3.Distance(stag.transform.position, wren.position) < 3.2f) motor.Dodge(Vector2.up, 0f); // straight at it, and under it
+                return stag.State == Stag.Mood.Leaving;
+            });
+            Assert.AreEqual(0, wounds.Level);
+            Assert.AreEqual(0, caught);
+        }
 
         [Test]
         public void TheStagLetsHerPassInTheDark()
@@ -211,12 +361,13 @@ namespace Drawdown.Tests
             var stag = TheStag();
             var car = Car(new Vector3(0f, 0f, 30f), 180f);
             var body = car.GetComponent<Rigidbody>();
-            Run(stag, 7f, () => stag.State == Stag.Mood.Leaving);
-            Assert.AreEqual(Stag.Mood.Leaving, stag.State);
+            Run(stag, 7f, () => stag.State == Stag.Mood.Dazed);
+            Assert.AreEqual(Stag.Mood.Dazed, stag.State, "a car is harder than it is");
             Assert.Greater(car.outFor, 2f, "the headlights are still on");
             Assert.AreEqual(1, stag.Hits);
             Assert.Greater(body.GetAccumulatedForce(Step).magnitude, 500f, "the car did not feel it");
             Vector3 there = stag.transform.position;
+            Run(stag, 7f, () => stag.State == Stag.Mood.Leaving);
             Run(stag, 2f);
             Assert.Greater(Vector3.Distance(there, stag.transform.position), 12f, "it should run on, not stop");
             Assert.AreEqual(1, stag.Hits);
@@ -420,7 +571,106 @@ namespace Drawdown.Tests
             Assert.Greater(hill.Goal.z, 5f, "it should look for whoever shot, on the side the bullet came from");
         }
 
+        [Test]
+        public void TheHillOpensAfterItStruckAndOnlyThenItCanBeHurt()
+        {
+            var hill = Opened();
+            hill.Struck(FromBehind(hill, 0.7f, Means.Fist));
+            hill.Struck(new Blow(hill.transform.position + Vector3.up * 2f, -hill.transform.forward, 4.5f));
+            Assert.AreEqual(0, hill.Hurts, "not with her fists, and not from the front");
+            Assert.AreEqual(MossGiant.Mood.Open, hill.State);
+            hill.Struck(FromBehind(hill, 2f, Means.Edge));
+            Assert.AreEqual(1, hill.Hurts);
+            Assert.AreNotEqual(MossGiant.Mood.Open, hill.State, "it closes as soon as it feels something");
+            hill.Struck(FromBehind(hill, 4.5f, Means.Shot));
+            Assert.AreEqual(1, hill.Hurts);
+        }
+
+        [Test]
+        public void TheHillClosesAgainByItself()
+        {
+            var hill = Opened();
+            Run(hill, 8f, () => hill.State != MossGiant.Mood.Open);
+            Assert.AreEqual(MossGiant.Mood.Listening, hill.State);
+        }
+
+        [Test]
+        public void ThreeGoodHitsAndItIsAHillForEver()
+        {
+            var hill = Opened();
+            int died = 0;
+            hill.Died += _ => died++;
+            for (int i = 0; i < 3; i++)
+            {
+                Run(hill, 60f, () =>
+                {
+                    if (hill.State == MossGiant.Mood.Listening || hill.State == MossGiant.Mood.Walking) WorldSound.Make(new WorldSound(steps, 0, new Vector3(0f, 0f, 22f), 160f));
+                    return hill.State == MossGiant.Mood.Open;
+                });
+                Assert.AreEqual(MossGiant.Mood.Open, hill.State, "it did not strike for the " + (i + 1) + ". time");
+                hill.Struck(FromBehind(hill, 2f, Means.Blunt));
+            }
+            Assert.AreEqual(3, hill.Hurts);
+            Assert.AreEqual(1, died);
+            Assert.IsTrue(hill.Dead);
+            Vector3 lies = hill.transform.position;
+            for (int i = 0; i < 20; i++)
+            {
+                WorldSound.Make(new WorldSound(steps, 0, new Vector3(0f, 0f, 8f), 160f));
+                Run(hill, 1f);
+            }
+            Assert.AreEqual(MossGiant.Mood.Dead, hill.State);
+            Assert.AreEqual(lies, hill.transform.position);
+            Assert.AreEqual(0f, hill.Threat);
+        }
+
         // ---- helpers ----
+
+        static Blow FromBehind(MossGiant hill, float power, Means with) => new Blow(hill.transform.position + Vector3.up * 2f - hill.transform.forward * 1.5f, hill.transform.forward, power, with);
+
+        MossGiant Opened()
+        {
+            var hill = TheHill();
+            WorldSound.Make(new WorldSound(steps, 0, new Vector3(0f, 0f, 26f), 160f));
+            Run(hill, 40f, () => hill.State == MossGiant.Mood.Open);
+            Assert.AreEqual(MossGiant.Mood.Open, hill.State);
+            return hill;
+        }
+
+        /// <summary>She shoots with her back to a tree, and steps aside in time.</summary>
+        Stag Charged(out int crashes)
+        {
+            var stag = TheStag();
+            var tree = Spawn("Tree").AddComponent<CapsuleCollider>();
+            tree.radius = 0.4f;
+            tree.height = 12f;
+            tree.transform.position = new Vector3(0f, 6f, 26f);
+            Physics.SyncTransforms();
+            wren.position = new Vector3(0f, 0f, 24.6f);
+            Armed.Flash(wren.position + Vector3.up * 1.4f);
+            int count = 0;
+            stag.Crashed += _ => count++;
+            Run(stag, 6f, () =>
+            {
+                if (stag.State == Stag.Mood.Charging && Vector3.Distance(stag.transform.position, wren.position) < 8f) wren.position = new Vector3(5f, 0f, 24.6f);
+                return stag.State == Stag.Mood.Dazed;
+            });
+            Assert.AreEqual(0, caught);
+            crashes = count;
+            return stag;
+        }
+
+        /// <summary>Wren with legs, wounds and hands to fight with, standing where the others look for her.</summary>
+        (PlayerMotor, Wounds, Struggle) Real(Vector3 at)
+        {
+            wren.position = at;
+            var motor = wren.gameObject.AddComponent<PlayerMotor>();
+            var wounds = wren.gameObject.AddComponent<Wounds>();
+            var struggle = wren.gameObject.AddComponent<Struggle>();
+            foreach (var part in new MonoBehaviour[] { motor, wounds, struggle }) part.enabled = false;
+            Physics.SyncTransforms();
+            return (motor, wounds, struggle);
+        }
 
         Drowned TheDrowned(Vector3 at)
         {

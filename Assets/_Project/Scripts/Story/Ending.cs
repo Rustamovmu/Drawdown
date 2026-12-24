@@ -133,6 +133,7 @@ namespace Drawdown
             var body = who.GetComponent<CharacterController>();
             if (body != null) body.enabled = false;
             who.SetPositionAndRotation(where.position, where.rotation);
+            if (who.TryGetComponent(out PlayerMotor motor)) motor.Rest();
             if (body != null) body.enabled = true;
         }
     }

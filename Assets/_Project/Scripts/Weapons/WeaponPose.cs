@@ -13,6 +13,7 @@ namespace Drawdown
         /// <summary>How far her chest turns to the right, in degrees, so that her left hand can reach.</summary>
         public static float Turn(Weapon.Kind kind, float raise, float swing)
         {
+            if (kind == Weapon.Kind.Knife) return swing >= 0f ? Mathf.Lerp(16f, -20f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.10f, 0.30f, swing))) * (1f - Mathf.InverseLerp(0.5f, 1f, swing)) : Mathf.Lerp(0f, 12f, raise);
             if (swing >= 0f) return Mathf.Lerp(24f, -26f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.08f, 0.42f, swing))) * (1f - Mathf.InverseLerp(0.6f, 1f, swing)) + 24f * Mathf.InverseLerp(0.6f, 1f, swing);
             switch (kind)
             {
@@ -27,7 +28,7 @@ namespace Drawdown
         public static bool BothHands(Weapon.Kind kind, float raise)
         {
             if (kind == Weapon.Kind.Rifle || kind == Weapon.Kind.Shotgun) return true;
-            return raise > 0.35f && kind != Weapon.Kind.Hatchet;
+            return raise > 0.35f && kind != Weapon.Kind.Hatchet && kind != Weapon.Kind.Knife;
         }
 
         /// <param name="aim">Where she aims, seen from her body.</param>
@@ -65,6 +66,7 @@ namespace Drawdown
                 case Weapon.Kind.Shotgun: return Facing(new Vector3(-0.02f, -0.34f, 0.20f), new Vector3(-0.55f, -0.50f, 0.70f), Vector3.up);
                 case Weapon.Kind.Pistol: return Facing(new Vector3(0.06f, -0.46f, 0.12f), new Vector3(0f, -0.88f, 0.48f), Vector3.up);
                 case Weapon.Kind.Hatchet: return Facing(new Vector3(0.08f, -0.47f, 0.07f), new Vector3(0f, -0.35f, 0.94f), Vector3.up);
+                case Weapon.Kind.Knife: return Facing(new Vector3(0.09f, -0.45f, 0.10f), new Vector3(-0.10f, -0.42f, 0.90f), Vector3.up);
                 default: return Facing(new Vector3(0.05f, -0.17f, 0.22f), new Vector3(0.10f, 0.74f, -0.66f), new Vector3(0f, -0.66f, -0.75f));
             }
         }
@@ -77,6 +79,7 @@ namespace Drawdown
                 case Weapon.Kind.Rifle: return new Pose(new Vector3(-0.055f, 0.015f, 0.05f) + way * new Vector3(0f, 0.035f, 0.30f), way);
                 case Weapon.Kind.Shotgun: return new Pose(new Vector3(-0.07f, -0.05f, 0f) + way * new Vector3(0f, 0f, 0.30f), way);
                 case Weapon.Kind.Pistol: return new Pose(way * new Vector3(-0.13f, 0.10f, 0.42f), way);
+                case Weapon.Kind.Knife: return Facing(new Vector3(0.05f, -0.24f, 0.24f), new Vector3(-0.22f, 0.10f, 0.97f), Vector3.up);
                 case Weapon.Kind.Hatchet: return Facing(new Vector3(0.06f, 0.12f, 0.16f), new Vector3(0.05f, 0.80f, -0.60f), new Vector3(0f, -0.60f, -0.80f));
                 default: return Facing(new Vector3(0.02f, 0.02f, 0.20f), new Vector3(0.28f, 0.84f, -0.46f), new Vector3(0f, -0.48f, -0.87f));
             }
@@ -96,6 +99,15 @@ namespace Drawdown
         static Pose Swinging(Weapon.Kind kind, float t)
         {
             Pose ready = Aimed(kind, Vector3.forward);
+            if (kind == Weapon.Kind.Knife)
+            {
+                // Back to her ribs, and straight in from below.
+                Pose drawn = Facing(new Vector3(0.10f, -0.33f, 0.02f), new Vector3(-0.10f, 0.05f, 1f), Vector3.up), stab = Facing(new Vector3(-0.12f, -0.13f, 0.55f), new Vector3(-0.06f, 0.16f, 1f), new Vector3(-0.4f, 0.9f, 0f));
+                if (t < 0.14f) return Between(ready, drawn, Mathf.SmoothStep(0f, 1f, t / 0.14f));
+                if (t < 0.29f) return Between(drawn, stab, Mathf.Sin((t - 0.14f) / 0.15f * Mathf.PI * 0.5f));
+                if (t < 0.40f) return stab;
+                return Between(stab, ready, Mathf.SmoothStep(0f, 1f, (t - 0.40f) / 0.5f));
+            }
             bool chop = kind == Weapon.Kind.Hatchet;
             Pose half = chop ? Facing(new Vector3(0.04f, 0.16f, 0.32f), new Vector3(0f, 0.95f, 0.30f), new Vector3(0f, 0.30f, -0.95f)) : Facing(new Vector3(0.08f, -0.04f, 0.30f), new Vector3(0.90f, 0.26f, 0.22f), new Vector3(0.1f, 0f, -1f));
             Pose blow = chop ? Facing(new Vector3(-0.08f, -0.08f, 0.47f), new Vector3(-0.05f, 0.10f, 1f), Vector3.up) : Facing(new Vector3(-0.17f, -0.12f, 0.44f), new Vector3(0.05f, 0.02f, 1f), Vector3.right);

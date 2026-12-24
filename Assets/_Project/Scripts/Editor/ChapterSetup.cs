@@ -203,6 +203,7 @@ namespace Drawdown.EditorTools
 
             // From the back to the front of the screen.
             var veil = Dark(screen, "Veil", 0.62f);
+            Keys(veil.transform);
             var page = Page(screen);
             var black = Dark(screen, "Black", 1f);
             var title = Title(screen);
@@ -399,6 +400,19 @@ namespace Drawdown.EditorTools
             image.color = new Color(0.012f, 0.028f, 0.024f, thick);
             image.raycastTarget = false;
             return Faded(panel);
+        }
+
+        /// <summary>Which key does what, on the right, where the list to choose from is not.</summary>
+        static void Keys(Transform veil)
+        {
+            var panel = RecorderSetup.Panel("Keys", veil, new Vector2(380f, 96f), new Vector2(620f, 500f));
+            panel.gameObject.AddComponent<KeyList>();
+            for (int i = 0; i < KeyList.Lines.Length; i++)
+            {
+                float y = 228f - i * 35f;
+                RecorderSetup.Lettering("Key " + (i + 1), panel, new Vector2(-180f, y), new Vector2(210f, 16f), RecorderSetup.Mustard, 1f, 1.1f).Words = KeyList.Lines[i].Key;
+                RecorderSetup.Lettering("Does " + (i + 1), panel, new Vector2(110f, y), new Vector2(320f, 16f), RecorderSetup.Bone, 0f, 1f).Words = KeyList.Lines[i].Does;
+            }
         }
 
         static CanvasGroup Page(Transform screen)

@@ -65,7 +65,10 @@ namespace Drawdown
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.SetPositionAndRotation(shore.position, shore.rotation);
+            wren.Rest();
             body.enabled = true;
+            if (wren.TryGetComponent(out Wounds wounds)) wounds.Restore(0, wounds.Bandages); // the night has done that much for her
+            if (wren.TryGetComponent(out Breath breath)) breath.Rest();
             yield return Pass(StaysDark, t => words.alpha = Mathf.Clamp01(Mathf.Min(t, 1f - t) * 5f));
             words.alpha = 0f;
             input.enabled = played;

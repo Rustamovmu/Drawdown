@@ -22,6 +22,10 @@ namespace Drawdown
         public Arm[] weapons = new Arm[0];
         /// <summary>What does not lie about any more.</summary>
         public string[] taken = new string[0];
+        /// <summary>Which of the monsters will not get up again.</summary>
+        public string[] fallen = new string[0];
+        /// <summary>How badly she is hurt, and how many bandages she has left.</summary>
+        public int hurt, bandages;
 
         /// <summary>Where it is kept. Tests keep theirs somewhere else.</summary>
         public static string Folder { get; set; }

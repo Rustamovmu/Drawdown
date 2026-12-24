@@ -135,6 +135,7 @@ namespace Drawdown.Tests
             var controller = motor.GetComponent<CharacterController>();
             controller.enabled = false;
             motor.transform.position = position;
+            motor.Rest();
             controller.enabled = true;
             Physics.SyncTransforms();
         }

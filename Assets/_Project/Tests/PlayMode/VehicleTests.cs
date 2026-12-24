@@ -297,6 +297,27 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void GettingOutFurtherDownTheHillIsNotAFall()
+        {
+            Floor();
+            GameObject hill = Box("Hill", new Vector3(0f, 3f, 0f), new Vector3(12f, 6f, 14f));
+            var car = NewCar(6.4f);
+            Run(car, 1f);
+            var rider = NewRider(new Vector3(-1.7f, 6.05f, 0.4f));
+            var motor = rider.GetComponent<PlayerMotor>();
+            float fell = 0f;
+            motor.Landed += metres => fell = Mathf.Max(fell, metres);
+            rider.Tick(Step);
+            Assert.IsTrue(rider.GetInOrOut());
+            Object.DestroyImmediate(hill); // and there she goes, six metres down, sitting comfortably
+            Run(car, 4f);
+            Assert.Less(rider.transform.position.y, 2f);
+            Assert.IsTrue(rider.GetInOrOut());
+            for (int i = 0; i < 60; i++) motor.Tick(Vector2.zero, false, false, 0f, Step);
+            Assert.Less(fell, 1f);
+        }
+
+        [Test]
         public void IfADoorIsBlockedSheUsesTheOther()
         {
             Floor();

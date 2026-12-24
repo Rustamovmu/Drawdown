@@ -43,7 +43,7 @@ namespace Drawdown.Tests
             carrier.Configure(Spawn("Recorder").AddComponent<TapeRecorder>(), hand);
             carrier.Recorder.enabled = false;
 
-            var rack = new[] { Make(Weapon.Kind.Rifle), Make(Weapon.Kind.Shotgun), Make(Weapon.Kind.Pistol), Make(Weapon.Kind.Hatchet), Make(Weapon.Kind.Bat) };
+            var rack = new[] { Make(Weapon.Kind.Rifle), Make(Weapon.Kind.Shotgun), Make(Weapon.Kind.Pistol), Make(Weapon.Kind.Hatchet), Make(Weapon.Kind.Bat), Make(Weapon.Kind.Knife) };
             foreach (var weapon in rack) weapon.transform.SetParent(player.transform, false);
             wren = player.AddComponent<Armed>();
             wren.enabled = false; // the tests move time along themselves
@@ -198,6 +198,33 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void AKnifeCutsAndNobodyHearsIt()
+        {
+            var near = At(new Vector3(0f, 1.2f, 0.9f));
+            Give(Weapon.Kind.Knife, 0);
+            Aim(Vector3.forward);
+            heard.Clear();
+            Assert.IsTrue(wren.Trigger());
+            Wait(0.7f, true, Vector3.up * 1.4f, Vector3.forward);
+            Assert.AreEqual(1, near.Blows.Count);
+            Assert.AreEqual(Means.Edge, near.Blows[0].With);
+            Assert.IsTrue(heard.All(s => s.Carry <= 3f), "it should not be heard ten metres away");
+        }
+
+        [Test]
+        public void SheCanStrikeWithoutRaisingItFirst()
+        {
+            var near = At(new Vector3(0f, 1.2f, 1.1f));
+            Give(Weapon.Kind.Bat, 0);
+            Assert.IsTrue(wren.Trigger(), "she knows what to do with it");
+            Wait(1.4f);
+            Assert.AreEqual(1, near.Blows.Count);
+            Assert.AreEqual(Means.Blunt, near.Blows[0].With);
+            Wait(1.5f);
+            Assert.IsFalse(wren.Aiming, "and she lets it down again");
+        }
+
+        [Test]
         public void AShotgunIsStrongCloseByAndWeakFarAway()
         {
             float Hits(float away)
@@ -326,6 +353,21 @@ namespace Drawdown.Tests
             Assert.Greater(motor.Speed, 4f);
         }
 
+        [Test]
+        public void SheCannotShootWhileSheRollsOrIsHeld()
+        {
+            var motor = wren.GetComponent<PlayerMotor>();
+            Give(Weapon.Kind.Pistol, 8);
+            Aim(Vector3.forward);
+            Assert.IsTrue(motor.Dodge(Vector2.up, 0f));
+            wren.Point(true, wren.transform.position + Vector3.up * 1.3f, Vector3.forward);
+            Assert.IsFalse(wren.Trigger(), "in the middle of a roll");
+            Assert.AreEqual(8, wren.InHand.Loaded);
+            for (int i = 0; i < 60; i++) { wren.Tick(Step); motor.Tick(Vector2.zero, false, false, 0f, Step); }
+            Aim(Vector3.forward);
+            Assert.IsTrue(wren.Trigger());
+        }
+
         // ---- helpers ----
 
         void Give(Weapon.Kind kind, int rounds, int spare = 0)
@@ -353,7 +395,7 @@ namespace Drawdown.Tests
         Weapon Make(Weapon.Kind kind)
         {
             var weapon = Spawn(kind.ToString()).AddComponent<Weapon>();
-            weapon.Configure(kind, kind == Weapon.Kind.Bat || kind == Weapon.Kind.Hatchet ? thud : report);
+            weapon.Configure(kind, Weapon.Of(kind).Swings ? thud : report);
             return weapon;
         }
 

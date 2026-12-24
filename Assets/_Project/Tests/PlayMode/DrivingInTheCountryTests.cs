@@ -215,6 +215,7 @@ namespace Drawdown.Tests
             var it = motor.GetComponent<CharacterController>();
             it.enabled = false;
             motor.transform.position = vehicle.Doors[0].position + Vector3.up * 0.2f;
+            motor.Rest();
             it.enabled = true;
         }
 

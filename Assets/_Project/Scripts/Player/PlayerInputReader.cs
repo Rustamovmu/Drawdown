@@ -24,8 +24,11 @@ namespace Drawdown
         Armed armed;
         Transform view;
         InputActionMap map;
-        InputAction move, look, run, crouch, interact, brake;
-        InputAction record, play, putDown, throwIt, nextTape, previousTape, attack, aim, draw;
+        InputAction move, look, run, crouch, interact, jump;
+        InputAction record, play, putDown, throwIt, nextTape, previousTape, attack, aim, draw, dodge, kick, bind;
+        Fists fists;
+        Wounds wounds;
+        Struggle struggle;
         bool crouching;
 
         /// <summary>Puts the camera behind her when she is set down somewhere.</summary>
@@ -49,13 +52,16 @@ namespace Drawdown
             carrier = GetComponent<RecorderCarrier>();
             rider = GetComponent<Rider>();
             armed = GetComponent<Armed>();
+            fists = GetComponent<Fists>();
+            wounds = GetComponent<Wounds>();
+            struggle = GetComponent<Struggle>();
             map = actions.FindActionMap("Player", throwIfNotFound: true);
             move = map.FindAction("Move", throwIfNotFound: true);
             look = map.FindAction("Look", throwIfNotFound: true);
             run = map.FindAction("Sprint", throwIfNotFound: true);
             crouch = map.FindAction("Crouch", throwIfNotFound: true);
             interact = map.FindAction("Interact", throwIfNotFound: true);
-            brake = map.FindAction("Jump", throwIfNotFound: true);
+            jump = map.FindAction("Jump", throwIfNotFound: true);
             record = map.FindAction("Record", throwIfNotFound: true);
             play = map.FindAction("Play", throwIfNotFound: true);
             putDown = map.FindAction("PutDown", throwIfNotFound: true);
@@ -65,6 +71,9 @@ namespace Drawdown
             attack = map.FindAction("Attack", throwIfNotFound: true);
             aim = map.FindAction("Aim", throwIfNotFound: true);
             draw = map.FindAction("Draw", throwIfNotFound: true);
+            dodge = map.FindAction("Dodge", throwIfNotFound: true);
+            kick = map.FindAction("Kick", throwIfNotFound: true);
+            bind = map.FindAction("Bind", throwIfNotFound: true);
         }
 
         void OnEnable()
@@ -82,8 +91,13 @@ namespace Drawdown
         void Update()
         {
             Turn();
-            // The story comes first, and what lies at her feet before the car next to it.
-            if (interact.WasPressedThisFrame() && !(handy != null && handy.Use()) && !(armed != null && armed.Take()) && rider != null) rider.GetInOrOut();
+            if (struggle != null && struggle.Held)
+            {
+                Fight();
+                return;
+            }
+            // The story comes first, and what lies at her feet before the car next to it. If there is nothing at all, she sees to herself.
+            if (interact.WasPressedThisFrame() && !(handy != null && handy.Use()) && !(armed != null && armed.Take()) && !(rider != null && rider.GetInOrOut())) Bind();
             Vehicle vehicle = rider != null ? rider.Riding : null;
             if (vehicle != null)
             {
@@ -91,10 +105,50 @@ namespace Drawdown
                 if (carrier != null) UseRecorder(carrier.Recorder);
                 return;
             }
-            if (crouch.WasPressedThisFrame()) crouching = !crouching;
+            Move();
             motor.Tick(move.ReadValue<Vector2>(), run.IsPressed(), crouching, orbit.HorizontalAxis.Value, Time.deltaTime);
             if (armed != null) UseWeapon();
             if (carrier != null) UseRecorder(carrier.Recorder);
+        }
+
+        /// <summary>Something holds her. Every key she would fight with helps.</summary>
+        void Fight()
+        {
+            crouching = false;
+            if (jump.WasPressedThisFrame() || attack.WasPressedThisFrame() || kick.WasPressedThisFrame() || interact.WasPressedThisFrame()) struggle.Pull();
+            if (carrier != null) carrier.Recorder.StopRecording();
+            motor.Tick(Vector2.zero, false, false, orbit.HorizontalAxis.Value, Time.deltaTime);
+        }
+
+        void Move()
+        {
+            Vector2 way = move.ReadValue<Vector2>();
+            float yaw = orbit.HorizontalAxis.Value;
+            bool low = crouch.WasPressedThisFrame(), runs = run.IsPressed() && !crouching && way != Vector2.zero;
+            if (dodge.WasPressedThisFrame() || low && runs)
+            {
+                if (motor.Dodge(way, yaw)) crouching = false;
+            }
+            else if (low) crouching = !crouching;
+            if (jump.WasPressedThisFrame())
+            {
+                if (crouching) crouching = false;
+                else motor.Jump();
+            }
+            if (bind.WasPressedThisFrame()) Bind();
+            if (fists == null) return;
+            if (kick.WasPressedThisFrame() && !crouching) fists.Kick(yaw);
+            // On a gamepad the same trigger throws the recorder, if she has it in her hand.
+            else if (attack.WasPressedThisFrame() && !throwIt.WasPressedThisFrame() && (armed == null || armed.InHand == null))
+            {
+                crouching = false;
+                fists.Punch(yaw);
+            }
+        }
+
+        void Bind()
+        {
+            if (wounds != null) wounds.Bind();
         }
 
         void UseWeapon()
@@ -113,7 +167,7 @@ namespace Drawdown
         {
             crouching = false;
             Vector2 pedals = move.ReadValue<Vector2>();
-            vehicle.Drive(pedals.x, pedals.y, vehicle.Astride ? run.IsPressed() : brake.IsPressed());
+            vehicle.Drive(pedals.x, pedals.y, vehicle.Astride ? run.IsPressed() : jump.IsPressed());
             if (throwIt.WasPressedThisFrame()) vehicle.Warn();
         }
 

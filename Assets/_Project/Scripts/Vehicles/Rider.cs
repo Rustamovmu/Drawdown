@@ -98,6 +98,7 @@ namespace Drawdown
             transform.SetPositionAndRotation(feet, Quaternion.LookRotation(looks));
             transform.localScale = Vector3.one;
             Physics.SyncTransforms();
+            motor.Rest(); // however far down the hill she got in
             body.enabled = true;
             if (carrier != null) carrier.TakeAlong();
         }

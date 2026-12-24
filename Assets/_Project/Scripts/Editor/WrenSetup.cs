@@ -16,11 +16,13 @@ namespace Drawdown.EditorTools
         const string ControllerPath = People + "/Wren.controller";
         const string RightFingers = People + "/RightFingers.mask", LeftFingers = People + "/LeftFingers.mask";
 
+        static readonly string[] Borrowed = { "Sneaking", "Fighting", "Climbing" }; // recorded on another body
+
         public static void AddBody(GameObject player)
         {
             PrepareTextures();
             Import("Wren");
-            Import("Sneaking");
+            foreach (string moves in Borrowed) Import(moves);
             FolkArt.Moves("F");
 
             var body = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(People + "/Wren.fbx"), player.transform);
@@ -164,6 +166,22 @@ namespace Drawdown.EditorTools
             sitsDown.duration = 0.2f;
             Go(riding, standing, 0.25f, (AnimatorConditionMode.IfNot, "Riding", 0f));
 
+            // With a hurt leg she walks as somebody did who had one, and out of breath she stands with her hands on her knees.
+            controller.AddParameter("Limping", AnimatorControllerParameterType.Bool);
+            controller.AddParameter("Winded", AnimatorControllerParameterType.Bool);
+            var limping = Blend(controller, "Limping", ("Wren", "Idle", 0f, 1f), ("Wren", "Limp", 1.06f, 1f), ("Wren", "LimpRun", 2.45f, 1f), ("Wren", "LimpRun", 3.4f, 3.4f / 2.45f));
+            limping.speedParameterActive = true;
+            limping.speedParameter = "Way";
+            Go(standing, limping, 0.3f, (AnimatorConditionMode.If, "Limping", 0f));
+            Go(limping, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));
+            Go(limping, standing, 0.4f, (AnimatorConditionMode.IfNot, "Limping", 0f));
+            var winded = controller.layers[0].stateMachine.AddState("Winded");
+            winded.motion = Clip("Wren", "OutOfBreath");
+            foreach (var upright in new[] { standing, limping }) Go(upright, winded, 0.5f, (AnimatorConditionMode.If, "Winded", 0f));
+            Go(winded, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));
+            Go(winded, standing, 0.3f, (AnimatorConditionMode.IfNot, "Winded", 0f));
+            Fight(controller, standing, limping);
+
             for (int i = 0; i < 2; i++)
             {
                 var look = controller.layers[0].stateMachine.AddState("Look around " + (i + 1));
@@ -193,6 +211,41 @@ namespace Drawdown.EditorTools
             controller.layers = layers;
             EditorUtility.SetDirty(controller);
             return controller;
+        }
+
+        /// <summary>What takes the whole of her. Her motor says how far through it she is, so that her body is where the game thinks it is.</summary>
+        static void Fight(AnimatorController controller, AnimatorState standing, AnimatorState limping)
+        {
+            controller.AddParameter("Take", AnimatorControllerParameterType.Int);
+            controller.AddParameter("Share", AnimatorControllerParameterType.Float);
+            var machine = controller.layers[0].stateMachine;
+            void Whole(WrenBody.Take take, string file, string clip, float begins, float ends, bool timed = true)
+            {
+                var state = machine.AddState(take.ToString());
+                state.motion = Clip(file, clip);
+                state.iKOnFeet = true;
+                state.timeParameterActive = timed;
+                state.timeParameter = timed ? "Share" : "";
+                var begin = machine.AddAnyStateTransition(state);
+                begin.AddCondition(AnimatorConditionMode.Equals, (int)take, "Take");
+                begin.hasExitTime = begin.canTransitionToSelf = false;
+                begin.hasFixedDuration = true;
+                begin.duration = begins;
+                Go(state, limping, ends, (AnimatorConditionMode.Equals, "Take", 0f), (AnimatorConditionMode.If, "Limping", 0f));
+                Go(state, standing, ends, (AnimatorConditionMode.Equals, "Take", 0f), (AnimatorConditionMode.IfNot, "Limping", 0f));
+            }
+            Whole(WrenBody.Take.Climb, "Climbing", "ClimbUp", 0.09f, 0.16f);
+            Whole(WrenBody.Take.Roll, "Fighting", "Roll", 0.05f, 0.18f);
+            Whole(WrenBody.Take.Down, "Climbing", "KnockedDown", 0.05f, 0.2f);
+            Whole(WrenBody.Take.GetUp, "Climbing", "GetUp", 0f, 0.25f); // it begins where the other one ends
+            Whole(WrenBody.Take.Held, "Climbing", "Held", 0.16f, 0.25f, false);
+            Whole(WrenBody.Take.Jab, "Fighting", "Jab", 0.06f, 0.28f);
+            Whole(WrenBody.Take.Cross, "Fighting", "Cross", 0.06f, 0.25f);
+            Whole(WrenBody.Take.Hook, "Climbing", "Hook", 0.07f, 0.25f);
+            Whole(WrenBody.Take.Kick, "Fighting", "Kick", 0.07f, 0.22f);
+            Whole(WrenBody.Take.JumpUp, "Fighting", "JumpUp", 0.05f, 0.14f);
+            Whole(WrenBody.Take.InTheAir, "Fighting", "InTheAir", 0.18f, 0.14f, false);
+            Whole(WrenBody.Take.Land, "Fighting", "Land", 0.06f, 0.2f);
         }
 
         static AnimatorState Blend(AnimatorController controller, string name, params (string file, string clip, float speed, float pace)[] steps)
@@ -256,14 +309,14 @@ namespace Drawdown.EditorTools
             foreach (var clip in clips)
             {
                 clip.name = clip.name.Substring(clip.name.LastIndexOf('|') + 1);
-                clip.loopTime = !clip.name.StartsWith("LookAround");
+                clip.loopTime = model == "Fighting" || model == "Climbing" ? clip.name == "InTheAir" || clip.name == "Held" : !clip.name.StartsWith("LookAround");
                 // Turning and bobbing stay in the pose; only the distance travelled is taken out, because the motor adds it.
-                bool travels = clip.name.StartsWith("Walk") || clip.name == "Jog" || clip.name == "Run";
+                bool travels = clip.name.StartsWith("Walk") || clip.name.StartsWith("Limp") || clip.name == "Jog" || clip.name == "Run";
                 clip.lockRootRotation = clip.keepOriginalOrientation = true;
                 clip.lockRootHeightY = clip.keepOriginalPositionY = true;
                 clip.lockRootPositionXZ = clip.keepOriginalPositionXZ = !travels;
             }
-            if (model == "Sneaking")
+            if (Borrowed.Contains(model))
                 foreach (var clip in clips)
                 {
                     clip.rotationOffset = 180f;   // that library faces the other way

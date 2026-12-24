@@ -29,6 +29,12 @@ namespace Drawdown
         const int HandLayer = 1, LeftHandLayer = 2;
         const float HipsAbove = 0.095f;     // her hip joints over whatever she sits on
         const float LeanInCar = 13f, LeanOnBicycle = 27f;
+        // Which piece of a recorded move is shown when: a roll begins as her hands go down and ends as she runs on.
+        const float RollFrom = 0.05f, RollUntil = 0.78f, LiesFor = 0.4f, JumpSeconds = 40f / 30f;
+        const float DropsFrom = 1.2f, FallsFrom = 2.5f; // metres she has to fall before one sees it in her knees
+        const float OutOfBreath = 0.4f;
+        const float HurtJerk = 6.5f, PullJerk = 4.5f, JerksBy = 34f;
+        static readonly float[] FistIsOut = { 0.25f, 0.33f, 0.53f, 0.375f }; // of each recorded blow
         const float StandsStill = 0.35f;    // slower than this she puts a foot down
         const float LegsTurnBy = 420f;      // degrees a second, when she walks one way and looks another
         const float GoesBackwards = 105f;   // beyond this she walks backwards instead of twisting further
@@ -39,6 +45,13 @@ namespace Drawdown
         static readonly int WayValue = Animator.StringToHash("Way");
         static readonly int FidgetNumber = Animator.StringToHash("Fidget");
         static readonly int FidgetTrigger = Animator.StringToHash("LookAround");
+        static readonly int TakeNumber = Animator.StringToHash("Take");
+        static readonly int ShareValue = Animator.StringToHash("Share");
+        static readonly int LimpingFlag = Animator.StringToHash("Limping");
+        static readonly int WindedFlag = Animator.StringToHash("Winded");
+
+        /// <summary>What her whole body does instead of standing and walking.</summary>
+        public enum Take { None, Climb, Roll, Down, GetUp, Held, Jab, Cross, Hook, Kick, JumpUp, InTheAir, Land }
 
         [Serializable]
         public class Limb
@@ -76,6 +89,16 @@ namespace Drawdown
         Footsteps steps;
         Rider rider;
         Armed armed;
+        Fists fists;
+        Wounds wounds;
+        Struggle struggle;
+        Breath breath;
+        readonly Recoil jerk = new Recoil();
+        Vector3 jerked = Vector3.back;
+        Take now;
+        float aloft, down = 99f, landsFrom, landsUntil, landsFor, guard, pulled;
+        int level;
+        bool jumped;
         Quaternion[] flat;
         float legs, chest, leftHold;
         float footDown;
@@ -95,6 +118,12 @@ namespace Drawdown
             steps = GetComponentInParent<Footsteps>();
             rider = GetComponentInParent<Rider>();
             armed = GetComponentInParent<Armed>();
+            fists = GetComponentInParent<Fists>();
+            wounds = GetComponentInParent<Wounds>();
+            struggle = GetComponentInParent<Struggle>();
+            breath = GetComponentInParent<Breath>();
+            motor.Began += Leap;
+            motor.Landed += ComeDown;
             flat = new[] { Quaternion.Inverse(transform.rotation) * leftLeg.end.rotation, Quaternion.Inverse(transform.rotation) * rightLeg.end.rotation };
             feet = new[] { new Foot { Limb = leftLeg, Toe = leftToe }, new Foot { Limb = rightLeg, Toe = rightToe } };
             foreach (Foot foot in feet) foot.ToeHeight = foot.Toe.position.y - transform.position.y;
@@ -106,7 +135,13 @@ namespace Drawdown
             WorldSound.Made += Hear;
         }
 
-        void OnDestroy() => WorldSound.Made -= Hear;
+        void OnDestroy()
+        {
+            WorldSound.Made -= Hear;
+            if (motor == null) return;
+            motor.Began -= Leap;
+            motor.Landed -= ComeDown;
+        }
 
         int Lid(string shape)
         {
@@ -121,16 +156,109 @@ namespace Drawdown
             moves.SetBool(RidingFlag, Riding != null);
             if (Riding != null) stillFor = 0f;
             moves.SetFloat(SpeedValue, motor.Speed, 0.07f, Time.deltaTime);
-            moves.SetBool(CrouchingFlag, motor.Stance == Stance.Crouching);
+            bool binds = wounds != null && wounds.Binding >= 0f, winded = breath != null && (breath.Spent || breath.Left < OutOfBreath);
+            moves.SetBool(CrouchingFlag, motor.Stance == Stance.Crouching || binds);
             moves.SetFloat(WayValue, Backwards ? -1f : 1f);
+            moves.SetBool(LimpingFlag, motor.Limp > 0);
+            moves.SetBool(WindedFlag, winded && Holds == null && motor.Speed < 0.1f);
+            now = Now(Time.deltaTime, out float share);
+            moves.SetInteger(TakeNumber, (int)now);
+            if (now != Take.None) moves.SetFloat(ShareValue, share); // or it would begin again while it fades
 
-            stillFor = motor.Speed > 0.1f || Holds != null || motor.Stance == Stance.Crouching ? 0f : stillFor + Time.deltaTime;
+            stillFor = motor.Speed > 0.1f || Holds != null || motor.Stance == Stance.Crouching || now != Take.None || binds || winded || motor.Limp > 0 ? 0f : stillFor + Time.deltaTime;
             if (stillFor < nextFidget) return;
             stillFor = 0f;
             nextFidget = Random.Range(8f, 18f);
             moves.SetInteger(FidgetNumber, Random.Range(0, 2));
             moves.SetTrigger(FidgetTrigger);
         }
+
+        // ---- jumping, falling, fighting ----
+
+        void Leap(PlayerMotor.Act act)
+        {
+            if (act == PlayerMotor.Act.None) jumped = true;
+        }
+
+        void ComeDown(float metres)
+        {
+            if (!jumped && metres < DropsFrom) return;
+            bool hard = metres > FallsFrom;
+            landsFrom = hard ? 0.05f : 0.32f;
+            landsUntil = hard ? 0.68f : 0.64f;
+            landsFor = hard ? 0.75f : 0.3f;
+            down = 0f;
+            jumped = false;
+        }
+
+        Take Now(float deltaTime, out float share)
+        {
+            share = 0f;
+            down += deltaTime;
+            aloft = motor.Airborne ? aloft + deltaTime : 0f;
+            if (Riding != null) return Take.None;
+            if (struggle != null && struggle.Held) return Take.Held;
+            if (motor.Doing == PlayerMotor.Act.Climbing)
+            {
+                share = motor.Share;
+                return Take.Climb;
+            }
+            if (motor.Doing == PlayerMotor.Act.Dodging)
+            {
+                share = Mathf.Lerp(RollFrom, RollUntil, motor.Share);
+                return Take.Roll;
+            }
+            if (motor.Doing == PlayerMotor.Act.Down)
+            {
+                bool lies = motor.Share < LiesFor;
+                share = lies ? motor.Share / LiesFor : (motor.Share - LiesFor) / (1f - LiesFor);
+                return lies ? Take.Down : Take.GetUp;
+            }
+            if (motor.Airborne)
+            {
+                share = Mathf.Clamp01(aloft / JumpSeconds);
+                return jumped ? Take.JumpUp : Take.InTheAir;
+            }
+            if (fists != null && fists.Busy)
+            {
+                float hits = fists.LandsAt, out_ = FistIsOut[(int)fists.Now], through = fists.Share;
+                share = through < hits ? through / hits * out_ : Mathf.Lerp(out_, 1f, (through - hits) / (1f - hits));
+                return Take.Jab + (int)fists.Now;
+            }
+            if (down < landsFor && (motor.Speed < 1.5f || landsFor > 0.5f))
+            {
+                share = Mathf.Lerp(landsFrom, landsUntil, down / landsFor);
+                return Take.Land;
+            }
+            if (fists == null || !fists.OnGuard || Holds != null || motor.Speed > 0.3f) return Take.None;
+            share = 1f; // her hands stay up for a moment
+            return Take.Jab;
+        }
+
+        /// <summary>Something has hurt her, or she tears at what holds her.</summary>
+        void Jerk(float deltaTime)
+        {
+            if (wounds != null)
+            {
+                if (wounds.Level > level)
+                {
+                    jerked = -transform.forward;
+                    jerk.Kick(HurtJerk);
+                }
+                level = wounds.Level;
+            }
+            float pulls = struggle != null ? struggle.Share : 0f;
+            if (pulls > pulled + 0.05f)
+            {
+                jerked = Vector3.Dot(jerked, transform.right) > 0f ? -transform.right - transform.forward * 0.5f : transform.right - transform.forward * 0.5f;
+                jerk.Kick(PullJerk);
+            }
+            pulled = pulls;
+            jerk.Tick(deltaTime, 0f);
+            jerk.Bend(back, jerked, JerksBy);
+        }
+
+        bool Tumbles => motor.Doing != PlayerMotor.Act.None || now == Take.Held;
 
         Vehicle Riding => rider != null ? rider.Riding : null;
         Weapon Holds => armed != null ? armed.InHand : null;
@@ -145,13 +273,18 @@ namespace Drawdown
                 return;
             }
             TurnHerLegs(Time.deltaTime);
-            StandOnTheGround(Time.deltaTime);
-            if (Holds != null) HoldTheWeapon(Holds, Time.deltaTime);
+            if (motor.Airborne || motor.Doing != PlayerMotor.Act.None) LeaveTheGround(Time.deltaTime);
+            else StandOnTheGround(Time.deltaTime);
+            Jerk(Time.deltaTime);
+            if (Tumbles) KeepHoldOfIt();
+            else if (Holds != null) HoldTheWeapon(Holds, Time.deltaTime);
             else
             {
                 chest = leftHold = 0f;
-                moves.SetLayerWeight(LeftHandLayer, 0f);
                 HoldTheRecorder(Time.deltaTime);
+                guard = Mathf.MoveTowards(guard, fists != null && fists.OnGuard && !carrier.Holding ? 1f : 0f, GripSpeed * 2f * Time.deltaTime);
+                moves.SetLayerWeight(LeftHandLayer, guard); // two fists
+                if (guard > grip) moves.SetLayerWeight(HandLayer, guard);
             }
             Blink(Time.deltaTime);
         }
@@ -229,6 +362,18 @@ namespace Drawdown
             }
         }
 
+        /// <summary>In the air and in a roll nothing holds her shoes.</summary>
+        void LeaveTheGround(float deltaTime)
+        {
+            sink = Mathf.MoveTowards(sink, 0f, deltaTime);
+            foreach (Foot foot in feet)
+            {
+                foot.Pinned = false;
+                foot.Shift = Vector3.zero;
+                foot.Lift = Mathf.MoveTowards(foot.Lift, 0f, deltaTime);
+            }
+        }
+
         /// <summary>A shoe that has landed stays on that spot of road until it lifts again, however her speed changes.</summary>
         void Pin(Foot foot, float deltaTime)
         {
@@ -294,6 +439,22 @@ namespace Drawdown
             Place(rightArm, at - turn * palm.localPosition, Vector3.down - transform.forward, deltaTime);
             hand.rotation = turn;
             if (carrier.Holding) carrier.FollowPalm(palm.position);
+        }
+
+        /// <summary>However she tumbles, whatever is in her hand stays there.</summary>
+        void KeepHoldOfIt()
+        {
+            chest = leftHold = guard = 0f;
+            moves.SetLayerWeight(LeftHandLayer, 0f);
+            Weapon weapon = Holds;
+            grip = weapon != null || carrier.Holding ? 1f : 0f;
+            moves.SetLayerWeight(HandLayer, grip);
+            if (weapon != null)
+            {
+                Quaternion turn = palm.rotation * Quaternion.Inverse(weapon.Grip.localRotation);
+                weapon.transform.SetPositionAndRotation(palm.position - turn * weapon.Grip.localPosition, turn);
+            }
+            else if (carrier.Holding) carrier.FollowPalm(palm.position);
         }
 
         // ---- a weapon in her hands ----
@@ -381,6 +542,11 @@ namespace Drawdown
         void OnAnimatorIK(int layer)
         {
             if (layer != 0) return;
+            if (Tumbles)
+            {
+                moves.SetLookAtWeight(0f);
+                return;
+            }
             if (Regards != null)
             {
                 soundAt = Regards.position + Vector3.up * EyeLevel;

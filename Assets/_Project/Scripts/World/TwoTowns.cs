@@ -67,7 +67,8 @@ namespace Drawdown
             {
                 foreach (var part in thing.GetComponentsInChildren<Renderer>(true)) seen.Add((part, thing.town));
                 foreach (var part in thing.GetComponentsInChildren<Collider>(true)) solid.Add((part, thing.town));
-                foreach (var part in thing.GetComponentsInChildren<Light>(true)) lamps.Add(new Lamp { Light = part, Town = thing.town, Full = part.intensity });
+                foreach (var part in thing.GetComponentsInChildren<Light>(true))
+                    if (part.intensity > 0f) lamps.Add(new Lamp { Light = part, Town = thing.town, Full = part.intensity }); // the others are not lamps: something else makes them shine
                 foreach (var part in thing.minds) minds.Add((part, thing.town));
             }
             foreach (Lamp lamp in lamps) lamp.Level = crossing.TownAt(lamp.Light.transform.position) == lamp.Town ? 1f : 0f;
@@ -123,6 +124,7 @@ namespace Drawdown
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.position = her;
+            wren.Rest();
             body.enabled = true;
         }
 

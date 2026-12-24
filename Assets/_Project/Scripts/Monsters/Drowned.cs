@@ -7,8 +7,9 @@ namespace Drawdown
     /// <summary>
     /// One of those who stayed when the water came. It stands on the lakebed like a post, and as long as nothing makes a sound it is one.
     /// Every noise moves it towards that noise, for as long as the noise lasts. Then it stops, in the middle of a step.
+    /// It can be ended: with a blade from behind while it stands still, or by hitting it often enough.
     /// </summary>
-    public class Drowned : MonoBehaviour, ITakesAHit, IHunter
+    public class Drowned : MonoBehaviour, ITakesAHit, IHunter, IHoldsOn, IMortal
     {
         const float Keen = 2f;                                  // it hears twice as far as a person
         const float Least = 0.02f, KeepsGoing = 0.6f;           // loudness, seconds
@@ -16,6 +17,8 @@ namespace Drawdown
         const float Turns = 160f, Arrived = 0.8f;
         const float ArmsLength = 0.95f, SameFloor = 1.6f, TakesFor = 2.6f, Sated = 6f;
         const float StaysDown = 0.9f, Longest = 4f, FallsBack = 1.5f;
+        const float Takes = 2.7f, FromBehind = 0.35f;           // what it can bear: two pistol shots, or two blows with a bat
+        const float HoldsHer = 2.5f, LiesFor = 2.4f, KickedBack = 1.3f, LeavesHer = 3f, ClosesOnNothing = 0.5f;
         const float Elbows = 0.8f;                              // how close to each other they stand
         const float WalkStride = 1.80f, HurryStride = 2.31f;    // metres for two steps, measured in Blender
         const float WalksAt = 0.9f, HurriesAt = 3.2f;
@@ -31,7 +34,8 @@ namespace Drawdown
         readonly Footpath way = new Footpath();
         Vector3 home, pushed;
         Quaternion facedHome;
-        float wakes, wants, attention, down, sated, taking, dt;
+        Struggle struggle;
+        float wakes, wants, attention, down, sated, taking, dt, life = Takes;
 
         public event Action Caught;
         public string[] Lesson => Learned;
@@ -44,18 +48,22 @@ namespace Drawdown
         {
             get
             {
-                if (prey == null) return 0f;
+                if (prey == null || Dead) return 0f;
                 float away = Vector3.Distance(prey.position, transform.position);
                 return Taking ? 1f : Moving ? Mathf.InverseLerp(26f, 9f, away) : 0.45f * Mathf.InverseLerp(11f, 5f, away);
             }
         }
 
+        public bool Dead { get; private set; }
+        /// <summary>It has gone down for good.</summary>
+        public event Action<Drowned> Died;
         /// <summary>Where the last sound came from.</summary>
         public Vector3 Goal { get; private set; }
         public float Speed { get; private set; }
         public bool Moving => Speed > 0.001f;
         /// <summary>It has hold of her.</summary>
         public bool Taking => taking > 0f;
+        public Vector3 At => transform.position;
         public bool Down => down > 0f;
         public int Blows { get; private set; }
         /// <summary>Two steps are one round, from 0 to 1. It goes on where it stopped.</summary>
@@ -111,9 +119,10 @@ namespace Drawdown
                 taking -= dt;
                 Speed = 0f;
                 Face(prey.position, 220f);
+                if (!Taking && struggle != null) Have(); // she did not get free in time
                 return;
             }
-            if (Down)
+            if (Down || Dead)
             {
                 down -= dt;
                 Speed = Mathf.MoveTowards(Speed, 0f, FallsBack * 2f * dt);
@@ -126,12 +135,51 @@ namespace Drawdown
             Speed = goes ? Mathf.MoveTowards(Speed, wants, Quickens * dt) : Mathf.MoveTowards(Speed, 0f, Halts * dt);
             if (!Moving) return;
             Walk();
-            if (CanTouchHer())
+            if (CanTouchHer()) Grab();
+        }
+
+        /// <summary>It gets hold of her. If she can fight, she has a moment to get free.</summary>
+        void Grab()
+        {
+            if (!prey.TryGetComponent(out Struggle hers))
             {
-                taking = TakesFor;
-                sated = TakesFor + Sated;
-                Caught?.Invoke();
+                Have();
+                return;
             }
+            if (!hers.Seize(this))
+            {
+                sated = ClosesOnNothing;
+                return;
+            }
+            struggle = hers;
+            Speed = 0f;
+            if (prey.TryGetComponent(out Wounds wounds) && !wounds.Hurt(1)) Have();
+            else taking = HoldsHer;
+        }
+
+        void Have()
+        {
+            if (struggle != null) struggle.Over();
+            struggle = null;
+            taking = TakesFor;
+            sated = TakesFor + Sated;
+            Caught?.Invoke();
+        }
+
+        public void ShakenOff()
+        {
+            struggle = null;
+            taking = wakes = 0f;
+            Throw(Footpath.Flat(transform.position - prey.position).normalized, KickedBack, LiesFor);
+            sated = down + LeavesHer;
+        }
+
+        void Throw(Vector3 way, float metres, float seconds)
+        {
+            Blows++;
+            pushed = way;
+            Speed = Mathf.Sqrt(4f * FallsBack * metres);
+            down = Mathf.Clamp(Mathf.Max(seconds, Speed / (FallsBack * 2f) + 0.2f), down, Longest);
         }
 
         void Walk()
@@ -167,7 +215,7 @@ namespace Drawdown
 
         void Hear(WorldSound sound)
         {
-            if (sound.Echo || Taking || sated > 0f || sound.Carry <= 0f) return;
+            if (Dead || sound.Echo || Taking || sated > 0f || sound.Carry <= 0f) return;
             if (!sound.FromTape && Array.IndexOf(deafTo, sound.Cue) >= 0) return;
             float loud = 1f - Vector3.Distance(sound.Position, transform.position) / (sound.Carry * WorldSound.Air * Keen);
             if (loud < Least || loud < attention * 0.85f) return;
@@ -177,18 +225,40 @@ namespace Drawdown
             wants = Mathf.Lerp(Slowest, Fastest, loud);
         }
 
-        /// <summary>It is only mud and water. It goes down, and comes up again.</summary>
+        /// <summary>It is mud and water, and something that holds them together. Fists only push it.</summary>
         public void Struck(Blow blow)
         {
-            if (Taking) return;
-            if (!Down || down < StaysDown * blow.Power - 0.15f) Blows++;
-            pushed = Footpath.Flat(blow.Way).normalized;
-            Speed = FallsBack;
-            down = Mathf.Clamp(StaysDown * blow.Power, down, Longest);
+            if (Taking || Dead) return;
+            Vector3 way = Footpath.Flat(blow.Way).normalized;
+            bool unaware = !Moving && !Down && Vector3.Dot(way, transform.forward) > FromBehind;
+            if (blow.With == Means.Edge && unaware) life = 0f;
+            else if (blow.With != Means.Fist) life -= blow.Power;
+            if (!Down || down < StaysDown * blow.Power - 0.15f) Throw(way, FallsBack * 0.25f + blow.Push, StaysDown * blow.Power);
+            if (life <= 0f) End();
+        }
+
+        void End()
+        {
+            Dead = true;
+            wakes = 0f;
+            all.Remove(this);
+            Hunters.Rests(this);
+            foreach (Collider part in GetComponentsInChildren<Collider>()) part.enabled = false;
+            Died?.Invoke(this);
+            Mortals.End(this);
+        }
+
+        public void Gone()
+        {
+            Dead = true;
+            gameObject.SetActive(false);
         }
 
         public void LetGo()
         {
+            if (struggle != null) struggle.Over();
+            struggle = null;
+            if (Dead) return;
             taking = wakes = Speed = attention = 0f;
             way.Forget();
             transform.SetPositionAndRotation(home, facedHome);

@@ -3,7 +3,7 @@
 blender --background --factory-startup --python weapons.py -- <raw folder> <project folder> <preview folder> [name ...]
 
 The raw folder holds, unpacked and each in a folder of its own:
-  bolt_action_rifle_7_62, service_pistol, hatchet, baseball_bat, ammo_box   from polyhaven.com (CC0)
+  bolt_action_rifle_7_62, service_pistol, hatchet, baseball_bat, ammo_box, fish_knife, medical_tape   from polyhaven.com (CC0)
   shotgun   from opengameart.org/content/double-barrel-shotgun (CC0)
 
 Whatever is held has its origin where the right palm closes round it, and points at -Y (Unity's +Z).
@@ -198,7 +198,20 @@ def ammo():
     return one_mesh("AmmoBox", bring("ammo_box", None), Matrix(), 0.7, scale=0.72), [colour, bumps, made]
 
 
-MADE = {"Rifle": rifle, "Pistol": pistol, "Hatchet": hatchet, "Bat": bat, "Shotgun": scatter, "AmmoBox": ammo}
+def knife():
+    """For gutting fish. It stands on its handle, with the edge to one side; she holds it with the edge down."""
+    return one_mesh("Knife", bring("fish_knife", None), KNIFE_TURN @ UP_TO_POINTING, 1.0, scale=1.16, origin=(0, 0, -0.052)), scanned("fish_knife")
+
+
+def bandage():
+    """A roll of white tape, a little larger than life, and dirty from thirty years in a drawer."""
+    colour, bumps, made = scanned("medical_tape")
+    dirt = noise(SIZE, 9, 21)[:, :, None] * 0.5 + noise(SIZE, 60, 22)[:, :, None] * 0.5
+    return one_mesh("Bandage", bring("medical_tape", None), Matrix(), 1.0, scale=1.5, origin=(0, 0, -0.0125)), [colour * (0.72 + 0.28 * dirt) * np.array([1.0, 0.97, 0.90]), bumps, made]
+
+
+KNIFE_TURN = Matrix.Rotation(math.radians(90), 4, "Y")
+MADE = {"Knife": knife, "Bandage": bandage, "Rifle": rifle, "Pistol": pistol, "Hatchet": hatchet, "Bat": bat, "Shotgun": scatter, "AmmoBox": ammo}
 
 
 def save(name, pixels):

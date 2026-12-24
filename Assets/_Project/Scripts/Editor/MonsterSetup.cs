@@ -36,6 +36,7 @@ namespace Drawdown.EditorTools
 
         static string[] Takes(string name, int count) => Enumerable.Range(1, count).Select(i => "Monsters/" + name + i).ToArray();
         static AudioClip[] Sounds(string name, int count) => Takes(name, count).Select(RecorderSetup.Sound).ToArray();
+        static AudioClip[] Fight(string name, int count) => Enumerable.Range(1, count).Select(i => RecorderSetup.Sound("Fighting/" + name + i)).ToArray();
         static AudioClip Sound(string name) => RecorderSetup.Sound("Monsters/" + name);
 
         // ---- the Drowned ----
@@ -71,7 +72,7 @@ namespace Drawdown.EditorTools
             var voice = RecorderSetup.Source("Voice", it.transform, 3f, 40f, 0.8f);
             voice.transform.localPosition = Vector3.up * 1.5f;
             RecorderSetup.Wire(model.AddComponent<DrownedBody>(), ("mind", mind), ("step", step), ("feet", RecorderSetup.Source("Feet", it.transform, 2f, 26f, 0.7f)), ("voice", voice), ("water", water),
-                ("take", Sound("DrownedTake")), ("voices", Sounds("Drowned", 4)), ("drips", Sounds("Drip", 3)),
+                ("take", Sound("DrownedTake")), ("voices", Sounds("Drowned", 4)), ("drips", Sounds("Drip", 3)), ("ends", Fight("DrownedDie", 2)),
                 ("back", new[] { "Spine", "Spine1", "Spine2", "Neck" }.Select(b => LamplighterSetup.Bone(model, "Bip01 " + b)).ToArray()));
 
             Transform waist = LamplighterSetup.Bone(model, "Bip01 Spine"), head = LamplighterSetup.Bone(model, "Bip01 Head");
@@ -101,7 +102,7 @@ namespace Drawdown.EditorTools
             importer.clipAnimations = clips;
             importer.SaveAndReimport();
 
-            var controller = Controller("Drowned", ("Stride", AnimatorControllerParameterType.Float), ("Haste", AnimatorControllerParameterType.Float));
+            var controller = Controller("Drowned", ("Stride", AnimatorControllerParameterType.Float), ("Haste", AnimatorControllerParameterType.Float), ("Dead", AnimatorControllerParameterType.Bool));
             var going = controller.CreateBlendTreeInController("Going", out BlendTree tree, 0);
             tree.blendType = BlendTreeType.Simple1D;
             tree.blendParameter = "Haste";
@@ -109,6 +110,9 @@ namespace Drawdown.EditorTools
             tree.children = new[] { ("Walk", 0f), ("Hurry", 1f) }.Select(m => new ChildMotion { motion = Clip(moves, m.Item1), threshold = m.Item2, timeScale = 1f }).ToArray();
             AtTheTimeOf(going, "Stride");
             controller.layers[0].stateMachine.defaultState = going;
+            var falling = controller.layers[0].stateMachine.AddState("Falling");
+            falling.motion = Clip("Assets/_Project/Art/People/Fighting.fbx", "Fall");
+            WrenSetup.Go(going, falling, 0.12f, (AnimatorConditionMode.If, "Dead", 0f));
             var layers = controller.layers;
             layers[0].iKPass = true;
             controller.layers = layers;
@@ -136,7 +140,7 @@ namespace Drawdown.EditorTools
             var model = Animal(path, it.transform, new Dictionary<string, Material>
             {
                 ["Stag_Body"] = Painted("Stag_Body", 0.36f, hide), ["Stag_Head"] = Painted("Stag_Head", 0.38f, hide), ["Stag_Antlers"] = Painted("Stag_Antlers", 0.4f, hide), ["Stag_Eyes"] = eyes, ["Weed"] = Weed()
-            }, "Idle", "Look", "Run", "Charge", "Walk");
+            }, "Idle", "Look", "Run", "Charge", "Walk", "Dazed");
             var skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
             Transform head = LamplighterSetup.Bone(model, "Head");
 
@@ -146,6 +150,8 @@ namespace Drawdown.EditorTools
             Mooded(controller, path, "Warn", 0.18f, null, Stag.Mood.Warning);
             Mooded(controller, path, "Charge", 0.16f, "Stride", Stag.Mood.Charging);
             Mooded(controller, path, "Run", 0.25f, "Stride", Stag.Mood.Leaving);
+            Mooded(controller, path, "Dazed", 0.14f, null, Stag.Mood.Dazed);
+            Mooded(controller, path, "Die", 0.2f, null, Stag.Mood.Dead);
             model.GetComponent<Animator>().runtimeAnimatorController = controller;
 
             float low = HeadAt(model, it.transform, head, Clip(path, "Warn"), 0.42f), high = HeadAt(model, it.transform, head, Clip(path, "Idle"), 0f);
@@ -154,7 +160,7 @@ namespace Drawdown.EditorTools
             hooves.loop = hooves.playOnAwake = true;
             var voice = RecorderSetup.Source("Voice", head, 9f, 190f, 1f);
             var body = model.AddComponent<StagBody>();
-            RecorderSetup.Wire(body, ("mind", mind), ("body", skin), ("voice", voice), ("hooves", hooves), ("call", Sound("StagCall")), ("hit", Sound("StagHit")), ("snorts", Sounds("Snort", 2)),
+            RecorderSetup.Wire(body, ("mind", mind), ("body", skin), ("voice", voice), ("hooves", hooves), ("call", Sound("StagCall")), ("hit", Sound("StagHit")), ("dazed", RecorderSetup.Sound("Fighting/StagDazed")), ("dies", RecorderSetup.Sound("Fighting/StagDie")), ("snorts", Sounds("Snort", 2)),
                 ("breath", WeaponSetup.Particles(it, "Breath", fog, -0.02f, 3f, 3f, 0.6f)), ("head", head), ("neck", new[] { LamplighterSetup.Bone(model, "Backbone.002"), head }));
             body.Measure(high, low, Array.FindIndex(skin.sharedMaterials, m => m == eyes));
 
@@ -190,11 +196,11 @@ namespace Drawdown.EditorTools
             Transform Bone(string name) => LamplighterSetup.Bone(model, name);
 
             var controller = Controller("Giant", ("Mood", AnimatorControllerParameterType.Int), ("Stride", AnimatorControllerParameterType.Float), ("Progress", AnimatorControllerParameterType.Float), ("Pace", AnimatorControllerParameterType.Float));
-            Mooded(controller, path, "Sleep", 0.6f, null, MossGiant.Mood.Sleeping, MossGiant.Mood.Stirring);
+            Mooded(controller, path, "Sleep", 0.6f, null, MossGiant.Mood.Sleeping, MossGiant.Mood.Stirring, MossGiant.Mood.Dead);
             Mooded(controller, path, "Rise", 0.5f, "Progress", MossGiant.Mood.Rising);
-            Mooded(controller, path, "Smash", 0.3f, "Progress", MossGiant.Mood.Smashing);
+            Mooded(controller, path, "Smash", 0.3f, "Progress", MossGiant.Mood.Smashing, MossGiant.Mood.Open);
             Mooded(controller, path, "Idle", 0.8f, null, MossGiant.Mood.Listening);
-            Mooded(controller, path, "LieDown", 0.6f, "Progress", MossGiant.Mood.LyingDown);
+            Mooded(controller, path, "LieDown", 0.6f, "Progress", MossGiant.Mood.LyingDown, MossGiant.Mood.Dying);
             var walking = controller.CreateBlendTreeInController("Walking", out BlendTree tree, 0);
             tree.blendType = BlendTreeType.Simple1D;
             tree.blendParameter = "Pace";
@@ -210,6 +216,8 @@ namespace Drawdown.EditorTools
             shape.Part("Skull", Bone("Head"), Bone("Neck"), Bone("Head"), "Head", "Neck");
             foreach (string side in new[] { "_L", "_R" })
                 foreach (var (from, to) in Limbs) shape.Part(from + side, Bone(from + side), Bone(from + side), Bone(to + side), from + side);
+
+            var inside = Inside(skin, model, it.transform, Bone("Spine2"), Clip(path, "Idle"));
 
             // As it sleeps: a hill one can walk up to and not through, with things growing on it.
             Clip(path, "Sleep").SampleAnimation(model, 0f);
@@ -230,15 +238,38 @@ namespace Drawdown.EditorTools
                 part.gameObject.layer = 0;
             }
             var plants = Overgrow(skin, model, it.transform);
+            var spores = WeaponSetup.Puff("Spores", 0, new Color(0.35f, 1.6f, 0.7f, 0.9f), true);
+            spores.SetFloat("_World", (float)Town.PellLake);
 
             var breath = RecorderSetup.Source("Breath", Bone("Head"), 5f, 34f, 0.8f);
             breath.clip = Sound("GiantBreath");
             breath.loop = breath.playOnAwake = true;
             RecorderSetup.Wire(model.AddComponent<GiantBody>(), ("mind", mind), ("body", skin), ("breath", breath), ("voice", RecorderSetup.Source("Voice", Bone("Spine3"), 14f, 220f, 1f)),
                 ("feet", RecorderSetup.Source("Feet", it.transform, 14f, 200f, 1f)), ("rise", Sound("GiantRise")), ("call", Sound("GiantCall")), ("smash", Sound("GiantSmash")),
-                ("steps", Sounds("GiantStep", 3)), ("stirs", Sounds("GiantStir", 3)), ("dust", WeaponSetup.Particles(it, "Dust", soil, 0.05f, 2.6f, 4f, 1.2f)), ("plants", plants), ("chest", Bone("Spine2")));
+                ("steps", Sounds("GiantStep", 3)), ("stirs", Sounds("GiantStir", 3)), ("dust", WeaponSetup.Particles(it, "Dust", soil, 0.05f, 2.6f, 4f, 1.2f)), ("plants", plants), ("chest", Bone("Spine2")),
+                ("inside", inside), ("spores", WeaponSetup.Particles(it, "Spores", spores, -0.03f, 1f, 1.6f, 0.9f)), ("hurt", RecorderSetup.Sound("Fighting/GiantHurt")), ("dies", RecorderSetup.Sound("Fighting/GiantDie")));
             mind.Configure(wren.transform, RecorderSetup.Cue("GiantStep", "SOMETHING HUGE", 70f, Takes("GiantStep", 3)), way, hill.gameObject);
             return mind;
+        }
+
+        /// <summary>The green light between its shoulder blades, just outside its skin.</summary>
+        static Light Inside(SkinnedMeshRenderer skin, GameObject model, Transform it, Transform spine, AnimationClip stands)
+        {
+            stands.SampleAnimation(model, 0f);
+            var mesh = new Mesh();
+            skin.BakeMesh(mesh, true);
+            Vector3 back = -it.forward;
+            float out_ = mesh.vertices.Select(skin.transform.TransformPoint).Where(p => Vector3.ProjectOnPlane(p - spine.position, back).magnitude < 0.6f).Max(p => Vector3.Dot(p - spine.position, back));
+            UnityEngine.Object.DestroyImmediate(mesh);
+            var light = new GameObject("What is inside it").AddComponent<Light>();
+            light.transform.position = spine.position + back * (out_ + 0.35f);
+            light.transform.SetParent(spine, true);
+            light.type = LightType.Point;
+            light.color = new Color(0.45f, 1f, 0.62f);
+            light.range = 7f;
+            light.intensity = 0f;
+            light.shadows = LightShadows.None;
+            return light;
         }
 
         static readonly (string, string)[] Limbs = { ("Arm", "Forearm"), ("Forearm", "Hand"), ("Thigh", "Leg"), ("Leg", "Foot") };

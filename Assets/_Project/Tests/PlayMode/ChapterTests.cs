@@ -407,6 +407,30 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator WhileTheEveningIsStoppedOneCanReadWhichKeyDoesWhat()
+        {
+            yield return Begin();
+            yield return Press(Key.Escape);
+            yield return new WaitForSecondsRealtime(0.6f); // the other time stands still
+            var list = Object.FindFirstObjectByType<KeyList>(FindObjectsInactive.Include);
+            Assert.IsNotNull(list, "there is no list of keys");
+            Assert.Greater(list.GetComponentInParent<CanvasGroup>().alpha, 0.99f);
+            string[] onThePage = list.GetComponentsInChildren<HandLettering>().Select(l => l.Words).ToArray();
+            foreach (string action in new[] { "Sprint", "Crouch", "Jump", "Dodge", "Attack", "Kick", "Aim", "Draw", "Interact", "Bind", "Record", "Play" })
+            {
+                var line = KeyList.Lines.FirstOrDefault(l => l.Action == action);
+                Assert.IsNotNull(line, "nobody says how to " + action);
+                var bound = InputSystem.actions.FindActionMap("Player").FindAction(action).bindings;
+                Assert.IsTrue(bound.Any(b => InputControlPath.ToHumanReadableString(b.effectivePath, InputControlPath.HumanReadableStringOptions.OmitDevice).ToUpper().Contains(line.Key)), line.Key + " does not " + action);
+                CollectionAssert.Contains(onThePage, line.Key);
+                CollectionAssert.Contains(onThePage, line.Does);
+            }
+            yield return Press(Key.Escape);
+            yield return new WaitForSecondsRealtime(0.6f); // the other time stands still
+            Assert.Less(list.GetComponentInParent<CanvasGroup>().alpha, 0.01f, "it stays on the screen");
+        }
+
+        [UnityTest]
         public IEnumerator EverythingItWritesCanBeWritten()
         {
             yield return Begin();
@@ -480,6 +504,7 @@ namespace Drawdown.Tests
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+            wren.Rest();
             body.enabled = true;
         }
 

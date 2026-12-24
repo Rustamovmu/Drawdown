@@ -73,7 +73,9 @@ namespace Drawdown.EditorTools
             FolkSetup.Connect(folk, wren);
             WrenSetup.AddBody(wren);
             WeaponSetup.Give(wren);
-            WeaponSetup.Leave(Today("Things people left"));
+            var left = Today("Things people left");
+            WeaponSetup.Leave(left);
+            WeaponSetup.LeaveBandages(left, wren.GetComponent<Wounds>());
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
             MonsterSetup.Add(Today("What lives here"), wren);
             LowTownSetup.Add(wren);

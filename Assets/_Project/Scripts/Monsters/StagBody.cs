@@ -16,7 +16,7 @@ namespace Drawdown
         [SerializeField] Stag mind;
         [SerializeField] SkinnedMeshRenderer body;
         [SerializeField] AudioSource voice, hooves;
-        [SerializeField] AudioClip call, hit;
+        [SerializeField] AudioClip call, hit, dazed, dies;
         [SerializeField] AudioClip[] snorts = new AudioClip[0];
         [SerializeField] ParticleSystem breath;
         [SerializeField] Transform head;
@@ -67,9 +67,14 @@ namespace Drawdown
             if (mood != last)
             {
                 if (mood == Stag.Mood.Warning) Snort(1f);
-                bool there = mood != Stag.Mood.Away;
-                body.enabled = there;
-                foreach (var part in parts) part.enabled = there;
+                else if (mood == Stag.Mood.Dazed) voice.PlayOneShot(dazed);
+                else if (mood == Stag.Mood.Dead)
+                {
+                    voice.PlayOneShot(dies);
+                    Tremor.Shake(transform.position, 0.6f, 20f);
+                }
+                body.gameObject.SetActive(mood != Stag.Mood.Away); // crossing over switches renderers and colliders themselves
+                foreach (var part in parts) part.gameObject.SetActive(mood != Stag.Mood.Away && mood != Stag.Mood.Dead);
                 last = mood;
             }
 
@@ -85,9 +90,9 @@ namespace Drawdown
                 voice.PlayOneShot(call, 0.9f);
             }
             untilBreath -= Time.deltaTime;
-            if (untilBreath <= 0f && mood < Stag.Mood.Away)
+            if (untilBreath <= 0f && (mood < Stag.Mood.Away || mood == Stag.Mood.Dazed))
             {
-                untilBreath = mood == Stag.Mood.Warning ? 0.45f : runs ? 0.4f : Random.Range(2.6f, 4.2f);
+                untilBreath = mood == Stag.Mood.Warning ? 0.45f : mood == Stag.Mood.Dazed ? 0.7f : runs ? 0.4f : Random.Range(2.6f, 4.2f);
                 Breathe(mood == Stag.Mood.Warning ? 6 : 3);
             }
         }
@@ -127,7 +132,10 @@ namespace Drawdown
             }
             body.SetBlendShapeWeight(0, 100f * Mathf.InverseLerp(high, low, mind.transform.InverseTransformPoint(head.position).y));
 
-            shine = Mathf.Lerp(shine, mind.State == Stag.Mood.Warning || mind.State == Stag.Mood.Charging ? EyesInTheLight : EyesAtRest, 1f - Mathf.Exp(-7f * Time.deltaTime));
+            float burn = mind.State == Stag.Mood.Warning || mind.State == Stag.Mood.Charging ? EyesInTheLight : EyesAtRest;
+            if (mind.State == Stag.Mood.Dazed) burn = Mathf.PerlinNoise(Time.time * 7f, 3f) * EyesInTheLight * 0.6f; // like a lamp with a loose wire
+            else if (mind.Dead) burn = 0f;
+            shine = Mathf.Lerp(shine, burn, 1f - Mathf.Exp(-(mind.Dead ? 1.2f : 7f) * Time.deltaTime));
             paint.SetFloat(Glow, shine);
             body.SetPropertyBlock(paint, eyes);
         }

@@ -14,7 +14,7 @@ namespace Drawdown
         const float QuietestHum = 0.10f, LoudestHum = 0.7f;
         const float StepCarry = 22f;
         const float ThrownBack = 7.5f, HangsBack = 0.45f, BendsBy = 46f; // when something hits it
-        const float Guttering = -0.09f, FlaresUp = 1.5f;
+        const float Guttering = -0.09f, FlaresUp = 1.5f, GoesOut = 9f, CatchesFire = 2.5f;
 
         static readonly int GaitValue = Animator.StringToHash("Gait");
         static readonly int PaceValue = Animator.StringToHash("Pace");
@@ -27,7 +27,8 @@ namespace Drawdown
         [SerializeField] Light flame;
         [SerializeField] SoundCue step;
         [SerializeField] AudioSource hum, feet, voice;
-        [SerializeField] AudioClip notice, hunt, take;
+        [SerializeField] AudioClip notice, hunt, take, breaks;
+        [SerializeField] ParticleSystem embers;
         [SerializeField] AudioClip[] creaks = new AudioClip[0];
         [Tooltip("From its waist up to its head.")]
         [SerializeField] Transform[] back = new Transform[0];
@@ -35,7 +36,7 @@ namespace Drawdown
         Animator moves;
         MaterialPropertyBlock paint;
         Color[] glow;
-        float phase, seed, untilCreak = 4f, untilHuntCry, burning;
+        float phase, seed, untilCreak = 4f, untilHuntCry, burning, lit = 1f;
         readonly Recoil recoil = new Recoil();
         int blows;
         bool reeled;
@@ -97,7 +98,8 @@ namespace Drawdown
             float share = Mathf.Max(0f, gait - 1f);
             float natural = Mathf.Lerp(WalkStride, HuntStride, share) / Mathf.Lerp(WalkSeconds, HuntSeconds, share);
             moves.SetFloat(PaceValue, gait < 0.95f ? 0.75f : Mathf.Clamp(speed / natural, 0.3f, 1.6f));
-            moves.SetInteger(MoodNumber, (int)mind.State);
+            // Without its lamp it feels about as it does when it has lost her.
+            moves.SetInteger(MoodNumber, (int)(mind.State == Lamplighter.Mood.Dark ? Lamplighter.Mood.Searching : mind.State));
         }
 
         /// <summary>Each gait starts as the left foot comes down, and the right one follows half way round.</summary>
@@ -115,6 +117,9 @@ namespace Drawdown
 
         void Burn()
         {
+            bool dark = mind.State == Lamplighter.Mood.Dark;
+            if (!dark && lit == 0f) burning = FlaresUp;
+            lit = Mathf.MoveTowards(lit, dark ? 0f : 1f, (dark ? GoesOut : CatchesFire) * Time.deltaTime);
             float near = mind.Nearness;
             if (mind.State == Lamplighter.Mood.Taking) near = 1.35f;
             bool reeling = mind.State == Lamplighter.Mood.Reeling;
@@ -126,19 +131,30 @@ namespace Drawdown
             float t = Time.time;
             float flicker = 0.86f + 0.28f * Mathf.PerlinNoise(t * 5.1f, seed) - 0.12f * Mathf.PerlinNoise(seed, t * 17f);
             if (reeling) flicker *= Mathf.PerlinNoise(t * 14f, seed) > 0.42f ? 1f : 0.25f;
-            float level = Mathf.Max(0f, Mathf.LerpUnclamped(Dimmest, Brightest, burning)) * flicker;
+            float level = Mathf.Max(0f, Mathf.LerpUnclamped(Dimmest, Brightest, burning)) * flicker * lit;
             flame.intensity = level;
             flame.range = Mathf.LerpUnclamped(Shortest, Furthest, burning);
-            hum.volume = Mathf.Lerp(QuietestHum, LoudestHum, burning);
+            hum.volume = Mathf.Lerp(QuietestHum, LoudestHum, burning) * lit;
             hum.pitch = 0.94f + 0.12f * burning;
 
-            float shine = Mathf.LerpUnclamped(1.1f, 2.8f, burning) * flicker;
+            float shine = Mathf.LerpUnclamped(1.1f, 2.8f, burning) * flicker * lit;
             for (int i = 0; i < glow.Length; i++)
             {
                 if (glow[i].maxColorComponent <= 0f) continue;
                 paint.SetColor(Emission, glow[i] * shine);
                 body.SetPropertyBlock(paint, i);
             }
+        }
+
+        void Break()
+        {
+            voice.PlayOneShot(breaks);
+            for (int i = 0; i < 26; i++)
+                embers.Emit(new ParticleSystem.EmitParams
+                {
+                    position = flame.transform.position + Random.insideUnitSphere * 0.08f, velocity = Random.insideUnitSphere * 2.2f + Vector3.up * 0.8f,
+                    startSize = Random.Range(0.02f, 0.06f), startLifetime = Random.Range(0.4f, 1.3f), rotation = Random.Range(0f, 360f)
+                }, 1);
         }
 
         void Speak()
@@ -148,7 +164,9 @@ namespace Drawdown
             Lamplighter.Mood mood = mind.State;
             if (mood != last)
             {
-                if (mood == Lamplighter.Mood.Taking) voice.PlayOneShot(take);
+                if (mood == Lamplighter.Mood.Dark) Break();
+                else if (last == Lamplighter.Mood.Dark) voice.PlayOneShot(notice);
+                else if (mood == Lamplighter.Mood.Taking) voice.PlayOneShot(take);
                 else if (mood == Lamplighter.Mood.Reeling) voice.PlayOneShot(notice);
                 else if (mood == Lamplighter.Mood.Hunting && untilHuntCry <= 0f)
                 {

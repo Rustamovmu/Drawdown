@@ -175,6 +175,7 @@ namespace Drawdown.Tests
             var body = motor.GetComponent<CharacterController>();
             body.enabled = false;
             motor.transform.position = position;
+            motor.Rest();
             body.enabled = true;
             Physics.SyncTransforms();
         }

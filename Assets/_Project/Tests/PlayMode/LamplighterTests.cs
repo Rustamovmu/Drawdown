@@ -128,6 +128,40 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void WithoutItsLampItLosesHerForAWhile()
+        {
+            Sound(bark, new Vector3(0f, 0f, 14f), 160f);
+            Run(1f);
+            Assert.AreEqual(Lamplighter.Mood.Hunting, it.State);
+            it.LampOut();
+            Assert.AreEqual(Lamplighter.Mood.Dark, it.State);
+            wren.position = it.transform.position + it.transform.forward * 1.1f;
+            for (int i = 0; i < 18; i++)
+            {
+                Sound(bark, wren.position, 30f);
+                Run(1f);
+            }
+            Assert.AreEqual(Lamplighter.Mood.Dark, it.State);
+            Assert.AreEqual(0, caught, "it cannot find her without its light");
+            wren.position = new Vector3(0f, 0f, -60f);
+            Run(4f);
+            Assert.AreEqual(Lamplighter.Mood.Patrolling, it.State, "it has lit it again");
+        }
+
+        [Test]
+        public void NothingKillsIt()
+        {
+            for (int i = 0; i < 60; i++)
+            {
+                it.Struck(new Blow(it.transform.position, Vector3.back, 6f));
+                Run(0.5f);
+            }
+            wren.position = new Vector3(0f, 0f, -60f);
+            Run(12f);
+            Assert.AreNotEqual(Lamplighter.Mood.Reeling, it.State);
+        }
+
+        [Test]
         public void ManyPelletsAreOneBlow()
         {
             for (int i = 0; i < 8; i++) it.Struck(new Blow(it.transform.position, Vector3.back, 0.6f));

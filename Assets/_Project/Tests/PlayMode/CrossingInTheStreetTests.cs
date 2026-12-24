@@ -110,6 +110,7 @@ namespace Drawdown.Tests
             Assert.Greater(Vector3.Distance(from_, wren.transform.position), 0.8f, "she cannot walk there");
             PutWren(thin + new Vector3(0.5f, 0f, -2.6f));
             it.enabled = false; // this one is about getting home
+            yield return Wait(0.5f); // until she has come down: the tape would hear her shoes
 
             yield return RecordUntil("DOG BARK");
             yield return Press(Key.F);
@@ -259,7 +260,8 @@ namespace Drawdown.Tests
                 foreach (BelongsTo thing in things)
                 {
                     foreach (var part in thing.GetComponentsInChildren<Renderer>(true)) Assert.AreEqual(there, part.enabled, part.name + " to be seen");
-                    foreach (var part in thing.GetComponentsInChildren<Light>(true)) Assert.AreEqual(there, part.enabled, part.name + " to be lit");
+                    foreach (var part in thing.GetComponentsInChildren<Light>(true))
+                        if (!there || part.name != "What is inside it") Assert.AreEqual(there, part.enabled, part.name + " to be lit"); // that one only shines when the hill has struck
                     foreach (var part in thing.GetComponentsInChildren<Collider>(true)) Assert.AreEqual(there, part.enabled, part.name + " to be solid");
                 }
         }
@@ -289,6 +291,7 @@ namespace Drawdown.Tests
             var controller = wren.GetComponent<CharacterController>();
             controller.enabled = false;
             wren.transform.SetPositionAndRotation(at, Quaternion.identity);
+            wren.Rest();
             controller.enabled = true;
             Physics.SyncTransforms();
         }

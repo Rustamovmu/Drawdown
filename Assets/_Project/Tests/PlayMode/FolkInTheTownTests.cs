@@ -167,6 +167,7 @@ namespace Drawdown.Tests
             Vector3 beside = june.transform.position + june.transform.right * 1.8f + june.transform.forward * 1.2f;
             Vector3 before = Quaternion.Inverse(june.transform.rotation) * head.rotation * Vector3.forward;
             wren.transform.position = beside + Vector3.up * 0.1f;
+            wren.Rest();
             body.enabled = true;
             yield return Wait(1.5f);
             Assert.IsTrue(june.Notices);
@@ -189,6 +190,7 @@ namespace Drawdown.Tests
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.position = june.transform.position + june.transform.forward * 0.4f + june.transform.right * 1.6f + Vector3.up * 0.1f;
+            wren.Rest();
             body.enabled = true;
             yield return Wait(2f);
             StringAssert.Contains(screen.Words, string.Join("|", june.Lines) + "|" + string.Join("|", everyone.First(e => e.name == "Dell").Lines));

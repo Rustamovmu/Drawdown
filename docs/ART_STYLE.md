@@ -74,6 +74,18 @@ A real person among painted houses, so she is painted a little too: her textures
 - **On top of the recording** she plants each shoe on whatever is under it, holds the recorder by its handle, looks towards sounds, and blinks. Her ponytail and satchel swing. All of that is in `WrenBody.cs`.
 - **The satchel** is ours: canvas, leather straps, and a rolled map that is too long for it.
 
+### Running, fighting, being hurt
+
+She is fifteen and nobody ever taught her to fight. She can do it, and it always costs her something.
+
+- **What the game counts is what one sees.** `PlayerMotor` and `Fists` own the time of every jump, roll and blow, and the animator only reads how far through it she is. A fist is out in the picture in the moment it lands. If a clip in `Fighting.fbx` or `Climbing.fbx` changes, change `FistIsOut` in `WrenBody.cs` with it.
+- **Fists push, they do not kill.** Two punches and a hook, and a kick that sends something back two metres. That is time to run, not a victory.
+- **No bar and no numbers for her health.** Hurt once she limps a little, hurt twice she limps badly and cannot jump, and the edge of the picture turns dark red and beats. A roll of white tape binds it up, and she has to hold still for it.
+- **She gets out of breath.** After a long sprint everybody near hears her panting. Hiding begins before one is exhausted.
+- **Whatever takes hold of her can be kicked off,** the first two times. The third time it keeps her.
+- **Never gory.** Mud and water splash where something is hit. There is no blood on anybody.
+- **The keys are written on the pause screen** (`KeyList.cs`), in the same hand as everything else. A new key goes there on the day it is made.
+
 ## The people of Pell Lake
 
 Twelve neighbours, each with one place in the evening and two or three things to say (`FolkSetup.cs`). They are scanned people from Microsoft Rocketbox, moved by recordings of real people.
@@ -100,8 +112,9 @@ No real makes: the saloon, the estate, the sheriff's cruiser, the Delver pickup 
 
 Somebody in Pell Lake always owned a rifle. Now the rack is there and most of the people who would use it are afraid of the noise.
 
-- **They lie where somebody left them.** Holt's rifle on its rack, his hatchet in the firewood, a pistol on the sheriff's desk, a shotgun behind the counter of the filling station, a bat in the diner, and a few on the ground where somebody was running. Boxes of rounds stand in other people's kitchens. `WeaponSetup.Leave` says where.
-- **A shot buys time and costs silence.** Nothing that walks out of the lake dies of a bullet. It reels, each time for a shorter while, and then it comes to where the shot was. Everybody within a hundred and fifty metres hears it, and the tape does too.
+- **They lie where somebody left them.** Holt's rifle on its rack, his hatchet in the firewood, a pistol on the sheriff's desk, a shotgun behind the counter of the filling station, a bat in the diner, a fish knife on two kitchen tables, and a few on the ground where somebody was running. Boxes of rounds stand in other people's kitchens. `WeaponSetup.Leave` says where.
+- **Every shot is a dinner bell.** A gun can end something, but everybody within a hundred and fifty metres hears it and comes to where it was, and the tape hears it too. There are few rounds, and none of them comes back.
+- **The knife makes no sound** and wants her close: from behind, while the thing stands still.
 - **She never points one at a person or a dog.** If somebody stands in the line she lowers it, and a pellet that would hit them goes past.
 - **Her hands are really on it.** Every weapon has a grip and a support, `WeaponPose.cs` says where it is held, and her arms, her chest and her head follow. While she aims her hips turn with her steps and her waist turns back.
 - **The recorder hangs from her belt** as long as both hands are full. She cannot record and shoot at once.
@@ -110,13 +123,13 @@ Somebody in Pell Lake always owned a rifle. Now the rack is there and most of th
 
 ## What lives here
 
-Three things besides the Lamplighter, and each has its own rule. None of them can be killed, none of them is gory, and a player who listens can get past all of them.
+Three things besides the Lamplighter, and each has its own rule. Each of them has one weak moment, none of them is gory, and a player who listens can get past all of them without a blow. What dies stays dead when the evening is saved.
 
-- **The Drowned stand in the mud where the lake was.** Adults from Old Pell, covered in silt and weed. They only move while something makes a sound, and stop in the middle of a step when it goes quiet.
-- **The stag stands at a bend of the county road.** It is half as large again as a real one and carries what the lake left in its antlers. Headlights make it lower its head, stamp and run at them.
-- **The hill behind Holt's cabin breathes.** From the cabin it is ground with ferns on it. A shot or a crash close by makes it get up, eight metres of stone and roots, and walk to where the noise was.
+- **The Drowned stand in the mud where the lake was.** Adults from Old Pell, covered in silt and weed. They only move while something makes a sound, and stop in the middle of a step when it goes quiet. **Weak moment:** while it stands still, from behind, with the knife. Then it falls on its back and the mud takes it.
+- **The stag stands at a bend of the county road.** It is half as large again as a real one and carries what the lake left in its antlers. Headlights make it lower its head, stamp and run at them. It runs round every tree except the one its goal stands in front of. **Weak moment:** when it has run into a tree or a car it sways for a few seconds, and only then a rifle or a shotgun ends it.
+- **The hill behind Holt's cabin breathes.** From the cabin it is ground with ferns on it. A shot or a crash close by makes it get up, eight metres of stone and roots, and walk to where the noise was. **Weak moment:** when it has struck, its fists are stuck in the ground and its back stands open, with the green light of Old Pell inside. Three good hits there, and it is a hill for ever.
 - **Their skins are the country's own:** the same scanned mud, rock, moss and leaves as the ground they stand on, so they belong to it.
-- **Their feet hold the ground.** The mind of each one owns the distance it has walked, and the animation is read from that number. Change `StrideLength` only together with `LEAP` and `PACE` in `monsters.py`.
+- **Their feet hold the ground.** The mind of each one owns the distance it has walked, and the animation is read from that number. Change `StrideLength` only together with `LEAP` and `PACE` in `monsters.py`, and `Reaches`, `Lands` and `Stuck` only together with `FISTS`, `LANDS` and `STUCK`.
 - **Everything is told by sound first:** gurgling mud, hooves, stones that slide. The music grows uneasy, and the crickets stop.
 
 ## Wren's recorder
@@ -155,6 +168,7 @@ Old Pell's lamps had to be lit by somebody, and nobody told it to stop. It is th
 - **It cannot tell a tape from the real thing.** That is the whole game. A loud sound beats a quiet one, so a bark thrown across the street covers a slow, crouched walk behind its back.
 - **Its lamp is the danger meter.** Dim far away, bright close by, and it hums louder too. There is no other warning on the screen.
 - **Slower than she runs, faster than she walks.** But running can be heard from ten metres, so running is only an answer once.
+- **It cannot be killed, but its lamp can.** A shot or a hard blow at the lamp puts it out, and for twenty seconds it gropes about like everybody else in the dark. Then it lights itself again.
 - **It is never gory.** When it takes her the light goes out, and she wakes on the shore with her tapes.
 - **It is dark on purpose.** The timber has its own black material, so that it stays a shape and does not turn into a green toy beside its own lamp. Only the flame and the glass glow.
 - **It moves like a person because a person moved.** The walk and the run are recordings of somebody hurt, from Microsoft Rocketbox. If a speed changes in `Lamplighter.cs`, the gait numbers at the top of `LamplighterBody.cs` keep its feet from skating.
@@ -189,4 +203,5 @@ Models are generated by the scripts in `ArtSource/Blender`, saved as editable `.
 - `ArtSource/Sound/make_sounds.py` makes the barks, the tape hiss and the key clicks from nothing. To use a real recording instead, replace the `DogBark` files in `Assets/_Project/Audio/Recordings` and add a line to `LICENSES.md`.
 - `ArtSource/Sound/lamplighter_sounds.py` mixes the footsteps, the Lamplighter and the thrown recorder out of free recordings.
 - `ArtSource/Sound/chapter_sounds.py` puts the reader on the valley station, and mixes the walkie-talkie, the paper and the lamps of the ending.
+- `ArtSource/Sound/fight_sounds.py` mixes fists, falls, cloth, breath and what the others sound like when they are hurt.
 - `ArtSource/Sound/low_town_sounds.py` does the same for the bell, the crossing and the air in Low Town.

@@ -82,6 +82,7 @@ namespace Drawdown.Tests
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+            wren.Rest();
             body.enabled = true;
             Physics.SyncTransforms();
         }
@@ -129,7 +130,7 @@ namespace Drawdown.Tests
                 string name = one.name + " at " + one.transform.position;
                 Assert.AreEqual(Town.PellLake, one.GetComponentInParent<BelongsTo>().town, name);
                 Bounds bounds = one.GetComponentInChildren<Renderer>().bounds;
-                bool rests = Physics.CheckBox(bounds.center - Vector3.up * 0.03f, bounds.extents, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                bool rests = Physics.CheckBox(bounds.center - Vector3.up * 0.015f, bounds.extents + Vector3.up * 0.015f, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 if (!rests) wrong += name + " hangs in the air. ";
                 float under = Physics.Raycast(bounds.center + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.point.y : -99f;
                 if (one.Is != Weapon.Kind.Hatchet && under > bounds.max.y + 0.01f) wrong += name + " is buried. ";

@@ -6,10 +6,11 @@ namespace Drawdown
     /// <summary>
     /// The stag at the bend. Somebody hit it with a car, and it got up again. It does not mind people. It minds light:
     /// headlights that point at it, or the flash of a gun. It warns first. Then it comes, and it cannot turn quickly.
+    /// Nothing stops it while it runs, but a tree or a car does, and then it stands there for a moment and can be ended.
     /// </summary>
-    public class Stag : MonoBehaviour, ITakesAHit, IHunter
+    public class Stag : MonoBehaviour, ITakesAHit, IHunter, IMortal
     {
-        public enum Mood { Standing, Watching, Warning, Charging, Leaving, Away }
+        public enum Mood { Standing, Watching, Warning, Charging, Leaving, Away, Dazed, Dead }
 
         const float SeesLight = 46f, HalfBeam = 17f, SeesFlash = 60f, Eyes = 1.75f, Lamps = 0.75f;
         const float Watches = 28f;
@@ -17,6 +18,8 @@ namespace Drawdown
         const float Fastest = 13f, Gathers = 11f, TurnsWarning = 190f, TurnsCharging = 34f, TurnsLeaving = 70f, GivesUp = 7f;
         const float Heavy = 420f, DarkFor = 6f;                 // kilos, seconds
         const float Chest = 1.15f, Wide = 0.85f;
+        const float Takes = 4f, DazedFor = 4.6f;                // one rifle shot, or two blows with a hatchet
+        const float RunsInto = 1.35f, Skull = 0.35f, Throws = 7.5f;
         const float LeavesFor = 6f, LeavesAtMost = 11f, OutOfSight = 48f, StaysAway = 55f, FarFromHer = 38f;
         const float StrideLength = 5.2f;                        // LEAP in monsters.py
 
@@ -33,12 +36,16 @@ namespace Drawdown
         Vehicle dazzledBy;
         Rider rider;
         Vector3 away;
-        float dt, inMood, unlit, untilLook;
+        float dt, inMood, unlit, untilLook, life = Takes;
         int place;
 
         public event Action Caught;
         /// <summary>It has run into something heavy.</summary>
         public event Action<Vector3> Crashed;
+        /// <summary>It has run her over.</summary>
+        public event Action RanHerOver;
+        /// <summary>A blow has hurt it.</summary>
+        public event Action Wounded;
         public string[] Lesson => Learned;
         public float HoldsFor => 0.12f;
 
@@ -46,12 +53,14 @@ namespace Drawdown
         {
             get
             {
-                if (prey == null || State == Mood.Away || State == Mood.Standing) return 0f;
+                if (prey == null || State == Mood.Away || State == Mood.Standing || Dead) return 0f;
                 float near = Mathf.InverseLerp(70f, 45f, Vector3.Distance(prey.position, transform.position));
-                return near * (State == Mood.Watching ? 0.4f : 1f);
+                return near * (State == Mood.Watching || State == Mood.Dazed ? 0.4f : 1f);
             }
         }
 
+        public bool Dead => State == Mood.Dead;
+        public event Action<Stag> Died;
         public Mood State { get; private set; }
         /// <summary>The light it minds.</summary>
         public Vector3 Goal { get; private set; }
@@ -122,6 +131,9 @@ namespace Drawdown
                 case Mood.Charging: Charge(); break;
                 case Mood.Leaving: Leave(); break;
                 case Mood.Away: ComeBack(); break;
+                case Mood.Dazed:
+                    if (inMood > DazedFor) Turn(Mood.Leaving);
+                    break;
             }
         }
 
@@ -204,16 +216,36 @@ namespace Drawdown
                 car.LightsOut(DarkFor);
                 if (car.TryGetComponent(out Rigidbody body) && !body.isKinematic)
                     body.AddForceAtPosition((transform.forward + Vector3.up * 0.18f) * (Heavy * Speed), touched[i].ClosestPoint(chest), ForceMode.Impulse);
-                Crashed?.Invoke(chest);
-                Go(Quaternion.Euler(0f, Vector3.Dot(car.transform.right, transform.forward) > 0f ? 50f : -50f, 0f) * transform.forward);
+                Stagger(chest, Quaternion.Euler(0f, Vector3.Dot(car.transform.right, transform.forward) > 0f ? 50f : -50f, 0f) * transform.forward);
                 return;
             }
-            if (Reaches())
+            if (RunsIntoSomething(out RaycastHit wall))
             {
-                Caught?.Invoke();
-                Go(transform.forward);
+                Stagger(wall.point, Vector3.Reflect(transform.forward, Footpath.Flat(wall.normal).normalized));
+                return;
             }
+            if (Reaches() && !(prey.TryGetComponent(out PlayerMotor hers) && hers.Slips)) Hit(hers);
             else if (past && there.magnitude > 9f || inMood > GivesUp) Go(transform.forward);
+        }
+
+        bool RunsIntoSomething(out RaycastHit wall) =>
+            Physics.SphereCast(transform.position + Vector3.up * 1.35f - transform.forward * 0.3f, Skull, transform.forward, out wall, RunsInto + 0.3f, ground, QueryTriggerInteraction.Ignore)
+            && wall.normal.y < 0.5f && (wall.rigidbody == null || wall.rigidbody.isKinematic) && !wall.collider.CompareTag("Player") && !wall.transform.IsChildOf(transform);
+
+        void Stagger(Vector3 at, Vector3 then)
+        {
+            Crashed?.Invoke(at);
+            Speed = 0f;
+            away = Footpath.Flat(then).normalized;
+            Turn(Mood.Dazed);
+        }
+
+        void Hit(PlayerMotor hers)
+        {
+            if (hers == null || !prey.TryGetComponent(out Wounds wounds) || !wounds.Hurt(Wounds.Most)) Caught?.Invoke();
+            else hers.KnockOver(transform.forward * Throws);
+            RanHerOver?.Invoke();
+            Go(transform.forward);
         }
 
         bool Reaches()
@@ -255,13 +287,27 @@ namespace Drawdown
 
         public void LetGo()
         {
-            if (State > Mood.Watching) Turn(Mood.Away);
+            if (State > Mood.Watching && !Dead) Turn(Mood.Away);
         }
 
-        /// <summary>A bullet hurts it no more than the car did, but it does not like it.</summary>
+        /// <summary>As long as it can see what comes, a bullet hurts it no more than the car did. It only does not like it.</summary>
         public void Struck(Blow blow)
         {
-            if (State < Mood.Leaving) Go(blow.Way);
+            if (State < Mood.Charging) Go(blow.Way);
+            if (State != Mood.Dazed || blow.With == Means.Fist) return;
+            life -= blow.Power;
+            Wounded?.Invoke();
+            if (life > 0f) return;
+            Turn(Mood.Dead);
+            Hunters.Rests(this);
+            Died?.Invoke(this);
+            Mortals.End(this);
+        }
+
+        public void Gone()
+        {
+            Turn(Mood.Dead);
+            gameObject.SetActive(false);
         }
 
         // ---- legs ----

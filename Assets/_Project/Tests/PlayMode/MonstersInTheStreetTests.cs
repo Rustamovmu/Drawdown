@@ -191,7 +191,7 @@ namespace Drawdown.Tests
             for (int i = 0; i < 400 && stag.State != Stag.Mood.Away; i++) yield return null;
             Assert.AreEqual(Stag.Mood.Away, stag.State);
             yield return null;
-            Assert.IsTrue(stag.GetComponentsInChildren<SkinnedMeshRenderer>().All(r => !r.enabled), "it can be seen while it is away");
+            Assert.IsTrue(stag.GetComponentsInChildren<SkinnedMeshRenderer>(true).All(r => !r.enabled || !r.gameObject.activeInHierarchy), "it can be seen while it is away");
             yield return Wait(9f);
             Assert.IsTrue(car.Lit, "the headlights never came back");
         }
@@ -317,6 +317,92 @@ namespace Drawdown.Tests
             Assert.Less(tracks.Slide, 0.7f, "its feet skate");
         }
 
+        // ---- the end of them ----
+
+        [UnityTest]
+        public IEnumerator ADrownedOneFallsAndTheMudTakesIt()
+        {
+            var one = Drowned().First();
+            Put(one.transform.position - one.transform.forward * 2f);
+            yield return Wait(0.3f);
+            float ground = Under(one.transform.position);
+            one.Struck(new Blow(one.transform.position + Vector3.up, one.transform.forward, 1.1f, Means.Edge));
+            Assert.IsTrue(one.Dead);
+            yield return Wait(3f);
+            Assert.Less(Bone(one, HumanBodyBones.Head).y - ground, 0.55f, "it is dead and still stands there");
+            Assert.Greater(Bone(one, HumanBodyBones.Hips).y - ground, -0.45f, "it is gone at once");
+            yield return Wait(16f);
+            Assert.IsFalse(one.GetComponentsInChildren<Renderer>().Any(r => r.enabled && r.gameObject.activeInHierarchy), "it lies there for ever");
+        }
+
+        [UnityTest]
+        public IEnumerator TheStagSwaysWhenItHasRunIntoSomethingAndLiesDownForGood()
+        {
+            var stag = TheStag();
+            Vector3 at = stag.transform.position;
+            // It runs round every tree, but not round the one she stands in front of.
+            Vector3 stands = at + stag.transform.forward * 14f;
+            stands.y = Under(stands);
+            Put(stands);
+            var tree = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            tree.transform.localScale = new Vector3(0.8f, 3f, 0.8f);
+            tree.transform.position = stands + stag.transform.forward * 1.4f + Vector3.up * 2f;
+            Physics.SyncTransforms();
+            yield return Wait(0.3f);
+            Armed.Flash(wren.transform.position + Vector3.up);
+            for (int i = 0; i < 200 && stag.State != Stag.Mood.Dazed; i++)
+            {
+                if (stag.State == Stag.Mood.Charging && Vector3.Distance(stag.transform.position, stands) < 7f) Put(stands + stag.transform.right * 5f);
+                yield return null;
+            }
+            Assert.AreEqual(Stag.Mood.Dazed, stag.State);
+            yield return Wait(0.6f);
+            var moves = stag.GetComponentInChildren<Animator>();
+            Assert.IsTrue(moves.GetCurrentAnimatorStateInfo(0).IsName("Dazed"), "one cannot see that it is dazed");
+            stag.Struck(new Blow(stag.transform.position + Vector3.up, stag.transform.right, 4.5f));
+            Assert.IsTrue(stag.Dead);
+            yield return Wait(2.5f);
+            Assert.IsTrue(moves.GetCurrentAnimatorStateInfo(0).IsName("Die"));
+            Transform back = stag.GetComponentsInChildren<Transform>().First(t => t.name == "Backbone");
+            Assert.Less(back.position.y - Under(stag.transform.position), 0.9f, "it dies standing");
+            Object.Destroy(tree);
+        }
+
+        [UnityTest]
+        public IEnumerator TheHillsBackShinesWhileItStandsOpen()
+        {
+            var hill = TheHill();
+            Put(At(Haunts.Way[2] + new Vector2(3f, 14f)));
+            yield return Wait(0.3f);
+            var light = hill.GetComponentsInChildren<Light>(true).FirstOrDefault(l => l.name == "What is inside it");
+            Assert.IsNotNull(light, "one cannot see where to hit it");
+            Assert.Less(light.intensity, 0.01f);
+            Sound(At(Haunts.Way[1]), 200f);
+            for (int i = 0; i < 40 * 30 && hill.State != MossGiant.Mood.Open; i++) yield return null;
+            Assert.AreEqual(MossGiant.Mood.Open, hill.State, "it never strikes");
+            yield return Wait(0.8f);
+            Assert.Greater(light.intensity, 2f);
+            foreach (string hand in new[] { "Hand_L", "Hand_R" })
+                Assert.Less(hill.GetComponentsInChildren<Transform>().First(t => t.name == hand).position.y - Under(hill.transform.position), 1.5f, "its fists are not stuck in the ground");
+            Vector3 there = light.transform.position - hill.transform.position;
+            Assert.Less(Vector3.Dot(there.normalized, hill.transform.forward), 0.75f);
+            while (!hill.Dead)
+            {
+                for (int i = 0; i < 40 * 30 && hill.State != MossGiant.Mood.Open; i++)
+                {
+                    if (i % 60 == 0) Sound(hill.transform.position + hill.transform.forward * 9f, 200f);
+                    yield return null;
+                }
+                Assert.AreEqual(MossGiant.Mood.Open, hill.State);
+                hill.Struck(new Blow(light.transform.position, hill.transform.forward, 4.5f));
+                yield return Wait(0.2f);
+            }
+            yield return Wait(6.5f);
+            Assert.AreEqual(MossGiant.Mood.Dead, hill.State);
+            Assert.Less(light.intensity, 0.05f, "it is dead and still shines");
+            Assert.That(Highest(hill.transform) - Under(hill.transform.position), Is.LessThan(4.2f), "it died standing");
+        }
+
         // ---- all of them ----
 
         [UnityTest]
@@ -413,6 +499,7 @@ namespace Drawdown.Tests
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.position = at + Vector3.up * 0.05f;
+            wren.Rest();
             body.enabled = true;
             Physics.SyncTransforms();
         }

@@ -64,11 +64,18 @@ namespace Drawdown.EditorTools
             hum.playOnAwake = true;
             RecorderSetup.Wire(model.AddComponent<LamplighterBody>(), ("mind", mind), ("body", body), ("flame", flame), ("step", step), ("hum", hum),
                 ("feet", RecorderSetup.Source("Feet", it.transform, 6f, 60f, 0.9f)), ("voice", RecorderSetup.Source("Voice", lantern, 7f, 75f, 0.9f)),
-                ("notice", RecorderSetup.Sound("Lamplighter/Notice")), ("hunt", RecorderSetup.Sound("Lamplighter/Hunt")), ("take", RecorderSetup.Sound("Lamplighter/Take")),
+                ("notice", RecorderSetup.Sound("Lamplighter/Notice")), ("hunt", RecorderSetup.Sound("Lamplighter/Hunt")), ("take", RecorderSetup.Sound("Lamplighter/Take")), ("breaks", RecorderSetup.Sound("Fighting/LampBreaks")),
+                ("embers", WeaponSetup.Particles(it, "Embers", WeaponSetup.Puff("Embers", 0, new Color(0.5f, 2.4f, 1.1f, 1f), true), 0.7f, 1f, 1.2f, 0f)),
                 ("back", new[] { "Spine", "Spine1", "Spine2", "Neck" }.Select(b => Bone(model, "Bip01 " + b)).ToArray()),
                 ("creaks", Enumerable.Range(1, 3).Select(i => RecorderSetup.Sound("Lamplighter/Creak" + i)).ToArray()));
 
             CanBeHit(it.transform, model);
+            var glass = new GameObject("Glass") { layer = Townsperson.Layer }.AddComponent<SphereCollider>();
+            glass.transform.SetParent(lantern, false);
+            glass.transform.position = Vector3.Lerp(Bone(model, "Lamp").position, lantern.position, 0.6f) + it.transform.forward * 0.12f;
+            glass.isTrigger = true;
+            glass.radius = 0.36f / Mathf.Abs(lantern.lossyScale.y); // kinder than the real one: it swings, and her hands shake
+            RecorderSetup.Wire(glass.gameObject.AddComponent<Lantern>(), ("mind", mind));
             AddWaking(parent, mind, wren, lakebed);
         }
 

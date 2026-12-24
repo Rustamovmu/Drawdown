@@ -5,10 +5,12 @@ namespace Drawdown
     /// <summary>What she could pick up, what is left in the gun, and where she aims. Nothing of it is there when it is not needed.</summary>
     public class WeaponHud : MonoBehaviour
     {
-        const float FadePerSecond = 6f, TellsFor = 3f, ExplainsFor = 12f, BeforeTheWords = 40f;
+        const float FadePerSecond = 6f, TellsFor = 3f, ExplainsFor = 12f, BeforeTheWords = 80f;
 
         [SerializeField] Armed armed;
         [SerializeField] Handy handy;
+        [SerializeField] Wounds wounds;
+        [SerializeField] Struggle struggle;
         [SerializeField] CanvasGroup prompt, hand, aim;
         [SerializeField] HandLettering promptKey, promptWords, label, spare;
         [SerializeField] RoundsDrawn rounds;
@@ -29,6 +31,15 @@ namespace Drawdown
                 told = 0f;
             };
             armed.Drawn += _ => drawn = 0f;
+            Bandage.Took += Keep;
+        }
+
+        void OnDestroy() => Bandage.Took -= Keep;
+
+        void Keep(Bandage _)
+        {
+            news = wounds.Bandages == 1 ? "A BANDAGE" : wounds.Bandages + " BANDAGES";
+            told = 0f;
         }
 
         void LateUpdate()
@@ -38,11 +49,12 @@ namespace Drawdown
             drawn += dt;
             Found near = armed.Near;
             Usable story = handy != null ? handy.Near : null;
-            Words = story != null ? story.Words : near != null ? "TAKE " + near.Label : told < TellsFor ? news : "";
+            (string key, string words) = Says(story, near);
+            Words = words;
             if (Words != "")
             {
                 promptWords.Words = Words;
-                promptKey.Words = near != null || story != null ? "E" : "";
+                promptKey.Words = key;
                 promptKey.rectTransform.anchoredPosition = new Vector2(-promptWords.Width * 0.5f - BeforeTheWords, 0f);
             }
             Fade(prompt, Words != "");
@@ -61,6 +73,16 @@ namespace Drawdown
             Show(1, weapon.NeedsRounds ? "R" : "", armed.Loading ? "LOADING" : "LOAD");
             Show(2, explains ? "1 2" : "", "CHANGE");
             Show(3, "X", "PUT AWAY");
+        }
+
+        (string, string) Says(Usable story, Found near)
+        {
+            if (struggle.Held) return ("SPACE", "KICK IT OFF");
+            if (wounds.Binding >= 0f) return ("", "HOLD STILL");
+            if (story != null) return ("E", story.Words);
+            if (near != null) return ("E", "TAKE " + near.Label);
+            if (told < TellsFor) return ("", news);
+            return wounds.Level > 0 && wounds.Bandages > 0 ? ("H", "BIND IT UP") : ("", "");
         }
 
         void Show(int row, string key, string hint)

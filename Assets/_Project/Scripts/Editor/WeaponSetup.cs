@@ -31,6 +31,10 @@ namespace Drawdown.EditorTools
             Box(parent, Weapon.Kind.Shotgun, 6, Room("Filling station", 6.30f, 6.60f, 1.5f), 60f);
             Lying(parent, Weapon.Kind.Bat, 0, Room("Diner", -2.30f, 4.80f, 1.6f), Land.Plot.Named("Diner").Yaw - 88f);
 
+            // For gutting fish. Every kitchen by a lake has one.
+            Lying(parent, Weapon.Kind.Knife, 0, Room("Lake cabin", 1.20f, 0.42f, 1.8f), Land.Plot.Named("Lake cabin").Yaw + 65f);
+            Lying(parent, Weapon.Kind.Knife, 0, Room("Diner", -1.30f, 4.80f, 1.6f), Land.Plot.Named("Diner").Yaw + 110f);
+
             Box(parent, Weapon.Kind.Shotgun, 8, Room("Marsh house", -2.85f, 0.38f, 1.6f), 35f);
             Box(parent, Weapon.Kind.Pistol, 12, Room("Kline house", 3.45f, 0.52f, 1.6f), -20f);
             Box(parent, Weapon.Kind.Rifle, 8, Room("Lake cabin", 1.55f, 0.42f, 1.8f), 12f);
@@ -41,6 +45,29 @@ namespace Drawdown.EditorTools
             Lying(parent, Weapon.Kind.Shotgun, 1, Out(64f, -31.8f), 205f);
             Lying(parent, Weapon.Kind.Bat, 0, Yard("School", 7.6f, 12.6f), 50f);
             Box(parent, Weapon.Kind.Rifle, 5, Out(-139f, -48.6f), 80f);
+        }
+
+        /// <summary>White tape, in the places where one would look for it.</summary>
+        public static void LeaveBandages(Transform parent, Wounds hers)
+        {
+            Physics.SyncTransforms();
+            Tape(parent, hers, Room("Sheriff", 0.62f, 1.22f, 1.4f));
+            Tape(parent, hers, Room("Diner", -0.90f, 4.80f, 1.6f));
+            Tape(parent, hers, Room("Kline house", 3.15f, 0.52f, 1.6f));
+            Tape(parent, hers, Room("Marsh house", -2.55f, 0.38f, 1.6f));
+            Tape(parent, hers, Room("Pump station", -3.72f, 4.75f, 1.4f));
+            Tape(parent, hers, Room("Filling station", 5.70f, 6.60f, 1.5f));
+            Tape(parent, hers, Room("Lake cabin", 1.90f, 0.42f, 1.8f));
+        }
+
+        static void Tape(Transform parent, Wounds hers, Vector3 above)
+        {
+            RaycastHit hit = Under(above);
+            var it = new GameObject("A bandage");
+            it.transform.SetParent(parent, false);
+            it.transform.SetPositionAndRotation(hit.point, Quaternion.FromToRotation(Vector3.up, hit.normal) * Quaternion.Euler(0f, above.x * 90f, 0f));
+            Model("Bandage", it.transform, Town.PellLake);
+            it.AddComponent<Bandage>().Configure(hers);
         }
 
         /// <summary>In a building, measured on the Blender model: x along the front, y into the house, z from the ground.</summary>
@@ -59,10 +86,15 @@ namespace Drawdown.EditorTools
             return Out(at.x, at.y);
         }
 
+        /// <summary>What is uppermost there. A table made of planks has gaps in it, so it feels about a little.</summary>
         static RaycastHit Under(Vector3 from)
         {
-            if (!Physics.Raycast(from, Vector3.down, out RaycastHit hit, 1.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) throw new InvalidOperationException("There is nothing to lay it on at " + from);
-            return hit;
+            RaycastHit best = default;
+            foreach (Vector3 aside in new[] { Vector3.zero, Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
+                if (Physics.Raycast(from + aside * 0.025f, Vector3.down, out RaycastHit hit, 1.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && (best.collider == null || hit.point.y > best.point.y + 0.01f)) best = hit;
+            if (best.collider == null) throw new InvalidOperationException("There is nothing to lay it on at " + from);
+            best.point = new Vector3(from.x, best.point.y, from.z);
+            return best;
         }
 
         static void Lying(Transform parent, Weapon.Kind kind, int rounds, Vector3 above, float yaw)
@@ -133,6 +165,7 @@ namespace Drawdown.EditorTools
                 Hold(wren, Weapon.Kind.Pistol, shot[2], V(0f, 0f, 0f), V(-0.10f, -0.16f, 0.98f), right + Vector3.up * 0.12f, V(-0.016f, -0.026f, 0.018f), V(0.40f, -0.12f, 0.90f), V(-0.85f, -0.45f, 0.20f), V(0f, 0.050f, 0.172f)),
                 Hold(wren, Weapon.Kind.Hatchet, thud, Vector3.zero, down, right, V(0f, 0f, -0.05f), down, -right, V(0f, -0.05f, 0.29f)),
                 Hold(wren, Weapon.Kind.Bat, thud, Vector3.zero, down, right, V(0f, 0f, -0.082f), down, -right, V(0f, 0f, 0.70f)),
+                Hold(wren, Weapon.Kind.Knife, thud, Vector3.zero, down, right, V(0f, 0f, -0.05f), down, -right, V(0f, 0f, 0.183f)),
             };
             // Slung across her back while she does not need them.
             Slung(rack[0], chest, body, V(0.10f, -0.20f, -0.150f), V(-0.34f, 0.94f, 0f));
@@ -143,10 +176,12 @@ namespace Drawdown.EditorTools
             belt.SetParent(hips, false);
             belt.SetPositionAndRotation(hips.position + body.rotation * V(0.225f, -0.17f, -0.03f), body.rotation * Quaternion.Euler(0f, 78f, 0f) * Quaternion.Euler(-90f, 0f, 0f));
 
+            Fight(wren, thud, belt);
             var armed = wren.AddComponent<Armed>();
             armed.Configure(rack, wren.GetComponent<RecorderCarrier>(), belt);
             EditorUtility.SetDirty(armed);
             AddView(wren);
+            AddFightView(wren);
 
             var orbit = Object.FindFirstObjectByType<Unity.Cinemachine.CinemachineOrbitalFollow>();
             RecorderSetup.Wire(orbit.gameObject.AddComponent<AimCamera>(), ("armed", armed));
@@ -157,6 +192,30 @@ namespace Drawdown.EditorTools
             swell.enabled = true;
             swell.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.4f, 1f), new Keyframe(1f, 0f)));
             RecorderSetup.Wire(wren.AddComponent<Glints>(), ("wren", wren.transform), ("glint", glint));
+        }
+
+        /// <summary>What she can do without a weapon, and what can be done to her.</summary>
+        static void Fight(GameObject wren, SoundCue thud, Transform belt)
+        {
+            var mouth = RecorderSetup.Source("Breathing", wren.transform, 2f, 20f, 0.75f);
+            mouth.transform.localPosition = Vector3.up * 1.42f;
+            wren.AddComponent<Breath>().Configure(RecorderSetup.Cue("Panting", "BREATHING", 9f, "Fighting/Pant1", "Fighting/Pant2", "Fighting/Pant3", "Fighting/Pant4"), mouth);
+            wren.AddComponent<Wounds>();
+            wren.AddComponent<Struggle>();
+            wren.AddComponent<Fists>().Configure(thud, wren.GetComponent<RecorderCarrier>(), belt);
+        }
+
+        static void AddFightView(GameObject wren)
+        {
+            Object[] Takes(string name, int count) => Enumerable.Range(1, count).Select(i => (Object)RecorderSetup.Sound("Fighting/" + name + i)).ToArray();
+            var body = RecorderSetup.Source("Clothes and falls", wren.transform, 3f, 24f, 0.8f);
+            body.transform.localPosition = Vector3.up * 0.9f;
+            var mouth = RecorderSetup.Source("Gasps", wren.transform, 3f, 24f, 0.9f);
+            mouth.transform.localPosition = Vector3.up * 1.42f;
+            RecorderSetup.Wire(wren.AddComponent<FightView>(), ("body", body), ("mouth", mouth), ("blows", RecorderSetup.Source("Blows", wren.transform, 4f, 34f, 1f)),
+                ("punches", Takes("Punch", 4)), ("kicks", Takes("Kick", 2)), ("falls", Takes("BodyFall", 3)), ("cloth", Takes("Cloth", 3)), ("stabs", Takes("Stab", 3)), ("gasps", Takes("Gasp", 2)), ("swings", Sounds("Swing", 3)),
+                ("roll", RecorderSetup.Sound("Fighting/Roll")), ("bandage", RecorderSetup.Sound("Fighting/Bandage")), ("relief", RecorderSetup.Sound("Fighting/Relief")),
+                ("splash", Particles(wren, "Mud and water", Puff("Mud", 0, new Color(0.10f, 0.10f, 0.08f, 0.85f), false), 1f, 1.6f, 1.5f, 0f)));
         }
 
         public static void Cross(GameObject wren) => RecorderSetup.Wire(wren.GetComponent<WeaponView>(), ("crossing", Object.FindFirstObjectByType<Crossing>()));
@@ -389,8 +448,16 @@ namespace Drawdown.EditorTools
         static void AddScreen(Armed armed)
         {
             var screen = Object.FindFirstObjectByType<TapeHud>().transform;
+            var edge = RecorderSetup.Panel("How badly she is hurt", screen, Vector2.zero, Vector2.zero);
+            edge.anchorMin = Vector2.zero;
+            edge.anchorMax = Vector2.one;
+            edge.SetAsFirstSibling(); // under everything one has to read
+            var hurt = edge.gameObject.AddComponent<WoundsView>();
+            hurt.color = new Color(0.30f, 0.014f, 0.012f);
+            hurt.raycastTarget = false;
+            RecorderSetup.Wire(hurt, ("wounds", armed.GetComponent<Wounds>()), ("struggle", armed.GetComponent<Struggle>()));
             var prompt = Group("What she could take", screen, new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(700f, 40f));
-            var promptKey = RecorderSetup.Lettering("Key", prompt, new Vector2(-238f, 0f), new Vector2(40f, 19f), RecorderSetup.Mustard, 1f, 1.2f);
+            var promptKey = RecorderSetup.Lettering("Key", prompt, new Vector2(-278f, 0f), new Vector2(120f, 19f), RecorderSetup.Mustard, 1f, 1.2f);
             var promptWords = RecorderSetup.Lettering("Words", prompt, new Vector2(0f, 0f), new Vector2(400f, 16f), RecorderSetup.Bone, 0.5f, 1f);
 
             var hand = Group("In her hand", screen, new Vector2(1f, 0f), new Vector2(-172f, 124f), new Vector2(260f, 170f));
@@ -414,7 +481,7 @@ namespace Drawdown.EditorTools
             mark.raycastTarget = false;
 
             RecorderSetup.Wire(screen.gameObject.AddComponent<WeaponHud>(), ("armed", armed), ("prompt", prompt.GetComponent<CanvasGroup>()), ("hand", hand.GetComponent<CanvasGroup>()), ("aim", aim.GetComponent<CanvasGroup>()),
-                ("promptKey", promptKey), ("promptWords", promptWords), ("label", label), ("spare", spare), ("rounds", rounds), ("mark", mark), ("keys", keys), ("hints", hints));
+                ("promptKey", promptKey), ("promptWords", promptWords), ("label", label), ("spare", spare), ("rounds", rounds), ("mark", mark), ("keys", keys), ("hints", hints), ("wounds", armed.GetComponent<Wounds>()), ("struggle", armed.GetComponent<Struggle>()));
         }
 
         static RectTransform Group(string name, Transform screen, Vector2 corner, Vector2 at, Vector2 size)

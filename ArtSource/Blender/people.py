@@ -24,8 +24,12 @@ FACES = {"AK_09_EyeBlinkLeft": "BlinkLeft", "AK_10_EyeBlinkRight": "BlinkRight",
          "AK_01_BrowDownLeft": "BrowDownLeft", "AK_02_BrowDownRight": "BrowDownRight", "AK_44_MouthSmileLeft": "SmileLeft",
          "AK_45_MouthSmileRight": "SmileRight", "AK_21_EyeWideLeft": "EyeWideLeft", "AK_22_EyeWideRight": "EyeWideRight"}
 MOTIONS = {"Idle": "idle_neutral_01", "LookAround1": "idle_look_around_01", "LookAround2": "idle_look_around_02", "WalkSlow": "walk_slow_01",
-           "Walk": "walk_neutral", "WalkFast": "walk_fast_01", "Jog": "run_neutral", "Run": "run_fast_01"}
+           "Walk": "walk_neutral", "WalkFast": "walk_fast_01", "Jog": "run_neutral", "Run": "run_fast_01",
+           "Limp": "walk_injured", "LimpRun": "run_injured", "OutOfBreath": "idle_breathe_02"}
 SNEAKS = {"Crouch_Idle_Loop": "CrouchIdle", "Crouch_Fwd_Loop": "CrouchWalk", "Interact": "Reach", "PickUp_Table": "PickUp"}
+FIGHTS = {"Jump_Start": "JumpUp", "Jump_Loop": "InTheAir", "Jump_Land": "Land", "Roll": "Roll", "Punch_Jab": "Jab", "Punch_Cross": "Cross",
+          "Hit_Chest": "Hurt", "Death01": "Fall"}
+CLIMBS = {"ClimbUp_1m": "ClimbUp", "Melee_Hook": "Hook", "Hit_Knockback": "KnockedDown", "LayToIdle": "GetUp", "Idle_Shield_Loop": "Held"}
 
 
 def new_file():
@@ -474,20 +478,50 @@ def wren():
     print("[people] Wren: %.2f m tall, %d triangles, %d bones, %d faces" % (tall, sum(len(p.vertices) - 2 for p in ob.data.polygons), len(arm.data.bones), len(ob.data.shape_keys.key_blocks) - 1))
 
 
-def sneaks():
+def library(file, wanted):
+    """Only the skeleton of one of the Quaternius libraries, and only the moves the game uses, under the game's names."""
     new_file()
-    path = glob.glob(os.path.join(DOWNLOADS, "ual", "**", "AnimationLibrary_Unity_Standard.fbx"), recursive=True)[0]
+    path = glob.glob(os.path.join(DOWNLOADS, "ual*", "**", file), recursive=True)[0]
     arm = next(o for o in bring_in(path) if o.type == "ARMATURE")
     for o in list(bpy.data.objects):
         if o != arm:
             bpy.data.objects.remove(o)
     for a in list(bpy.data.actions):
         short = a.name.split("|")[-1]
-        if short in SNEAKS:
-            a.name = SNEAKS[short]
+        if short in wanted:
+            a.name = wanted[short]
             a.use_fake_user = True
         else:
             bpy.data.actions.remove(a)
+    return arm
+
+
+def blunt(arm):
+    """The second library has an empty bone at the end of every toe and finger. Unity would take the ones on the feet for her toes, and the real ones would not bend."""
+    only([arm], arm)
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bone in [b for b in arm.data.edit_bones if b.name.startswith("ball_leaf")]:
+        arm.data.edit_bones.remove(bone)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # A move that still speaks of a bone that is gone would be left out of the file.
+    for bag in (bag for a in bpy.data.actions for layer in a.layers for strip in layer.strips for bag in strip.channelbags):
+        for curve in [c for c in bag.fcurves if '"ball_leaf' in c.data_path]:
+            bag.fcurves.remove(curve)
+
+
+def at_rest(arm):
+    """With no body in the file, Unity takes the first frame of the first motion as the neutral pose, so that has to be one."""
+    arm.animation_data.action = bpy.data.actions.new("AtRest")
+    for bone in arm.pose.bones:
+        bone.matrix_basis.identity()
+        for frame in (0, 1):
+            for what in ("location", "rotation_quaternion" if bone.rotation_mode == "QUATERNION" else "rotation_euler", "scale"):
+                bone.keyframe_insert(what, frame=frame)
+    arm.animation_data.action.use_fake_user = True
+
+
+def sneaks():
+    arm = library("AnimationLibrary_Unity_Standard.fbx", SNEAKS)
     # How fast the feet push the ground back is how fast she should travel.
     arm.animation_data.action = bpy.data.actions["CrouchWalk"]
     first, last = (int(f) for f in arm.animation_data.action.frame_range)
@@ -499,15 +533,108 @@ def sneaks():
     speeds = sorted((b[s].y - a[s].y) * fps for a, b in zip(path_, path_[1:]) for s in (0, 1) if a[s].z < low + 0.012 and b[s].z < low + 0.012)
     bpy.context.scene.frame_set(first)
     print("[people] crouch walk: %.2f m/s at hip height %.2f" % (abs(speeds[len(speeds) // 2]), (arm.matrix_world @ arm.data.bones["DEF-hips"].head_local).z))
-    # With no body in the file, Unity takes the first frame of the first motion as the neutral pose, so that has to be one.
-    arm.animation_data.action = bpy.data.actions.new("AtRest")
-    for bone in arm.pose.bones:
-        bone.matrix_basis.identity()
-        for frame in (0, 1):
-            for what in ("location", "rotation_quaternion" if bone.rotation_mode == "QUATERNION" else "rotation_euler", "scale"):
-                bone.keyframe_insert(what, frame=frame)
-    arm.animation_data.action.use_fake_user = True
+    at_rest(arm)
     save([arm], "Sneaking", arm)
+
+
+def fights():
+    arm = library("AnimationLibrary_Unity_Standard.fbx", FIGHTS)
+    kick(arm)
+    at_rest(arm)
+    save([arm], "Fighting", arm)
+    arm = library("UAL2_Standard.fbx", CLIMBS)
+    blunt(arm)
+    at_rest(arm)
+    save([arm], "Climbing", arm)
+
+
+KICK = 0.80  # seconds
+# When, where her right ankle is (from the middle between her feet: right, ahead, up), how far her toes point up, how far she leans back, how far her hips go forward
+KICKS = ((0.00, None, 0, 0, 0.00), (0.17, (0.07, 0.24, 0.62), 15, 6, 0.02), (0.30, (0.03, 0.92, 0.92), 72, 21, 0.13), (0.37, (0.03, 0.93, 0.90), 74, 22, 0.14),
+         (0.52, (0.07, 0.34, 0.58), 25, 9, 0.05), (0.80, None, 0, 0, 0.00))
+
+
+def kick(arm):
+    """There is no free kick to be had, so this one is made by hand: from the way she stands to box, knee up, straight out from the hip, and back."""
+    arm.animation_data.action = bpy.data.actions["Jab"]
+    bpy.context.scene.frame_set(int(arm.animation_data.action.frame_range[0]))
+    bones = [b.name for b in arm.data.bones]
+    parent = {b.name: b.parent.name if b.parent else None for b in arm.data.bones}
+    world = arm.matrix_world.copy()
+    home = {n: world @ arm.pose.bones[n].matrix for n in bones}
+    rest = {n: world @ arm.data.bones[n].matrix_local for n in bones}
+    middle = (home["DEF-foot.L"].translation + home["DEF-foot.R"].translation) / 2
+
+    def below(top):
+        return [n for n in bones if n == top or any(p == top for p in ancestors(n))]
+
+    def ancestors(n):
+        while parent[n]:
+            n = parent[n]
+            yield n
+
+    def swing(pose, top, q, about):
+        turned = Matrix.Translation(about) @ q.to_matrix().to_4x4() @ Matrix.Translation(-about)
+        for n in below(top):
+            pose[n] = turned @ pose[n]
+
+    def leg(pose, side, ankle, sole, knee):
+        """Bends hip and knee so that the ankle comes to this place."""
+        thigh, shin, foot = ("DEF-%s.%s" % (n, side) for n in ("thigh", "shin", "foot"))
+        hip = pose[thigh].translation.copy()
+        upper, lower = (pose[shin].translation - hip).length, (pose[foot].translation - pose[shin].translation).length
+        way = ankle - hip
+        far = min(way.length, (upper + lower) * 0.995)
+        way.normalize()
+        along = (upper * upper - lower * lower + far * far) / (2 * far)
+        out = (knee - way * knee.dot(way)).normalized()
+        bend = hip + way * along + out * math.sqrt(max(upper * upper - along * along, 0))
+        swing(pose, thigh, (pose[shin].translation - hip).rotation_difference(bend - hip), hip)
+        swing(pose, shin, (pose[foot].translation - bend).rotation_difference(hip + way * far - bend), bend)
+        spot = pose[foot].translation.copy()
+        swing(pose, foot, sole @ turn(home[foot]) @ turn(pose[foot]).inverted(), spot)
+
+    action = bpy.data.actions.new("Kick")
+    action.use_fake_user = True
+    was, count = {}, round(KICK * 30)
+    frames = []
+    for f in range(count + 1):
+        t = f / 30
+        i = min(k for k in range(1, len(KICKS)) if t <= KICKS[k][0] + 1e-6)
+        a, b = KICKS[i - 1], KICKS[i]
+        u = min(1.0, (t - a[0]) / (b[0] - a[0]))
+        u = u * u if i == 2 else u * u * (3 - 2 * u)  # the blow itself gets faster until it lands
+        stands = home["DEF-foot.R"].translation - middle
+        spot = middle + Vector(a[1] or stands).lerp(Vector(b[1] or stands), u)
+        up, lean, ahead = (a[k] + (b[k] - a[k]) * u for k in (2, 3, 4))
+        pose = {n: m.copy() for n, m in home.items()}
+        for n in bones:
+            pose[n].translation += Vector((0, ahead, 0.02 * lean / 22))
+        hips = pose["DEF-hips"].translation.copy()
+        swing(pose, "DEF-hips", Quaternion((0, 0, 1), math.radians(lean * 0.9)) @ Quaternion((1, 0, 0), math.radians(lean * 0.55)), hips)
+        chest = pose["DEF-spine.002"].translation.copy()
+        swing(pose, "DEF-spine.002", Quaternion((1, 0, 0), math.radians(lean * 0.35)) @ Quaternion((0, 0, 1), math.radians(-lean * 0.9)), chest)
+        leg(pose, "L", home["DEF-foot.L"].translation.copy(), Quaternion(), Vector((-0.15, 1, 0)))
+        leg(pose, "R", spot, Quaternion((1, 0, 0), math.radians(up)), Vector((0.12, 0.75, 0.7)) if up else Vector((0.15, 1, 0)))
+        frames.append(pose)
+    arm.animation_data.action = action
+    for f, pose in enumerate(frames):
+        for n in bones:
+            up_ = parent[n]
+            base = pose[up_] @ rest[up_].inverted() @ rest[n] if up_ else rest[n]
+            here = base.inverted() @ pose[n]
+            b = arm.pose.bones[n]
+            b.rotation_mode = "QUATERNION"
+            q = here.to_quaternion().normalized()
+            if n in was and was[n].dot(q) < 0:
+                q.negate()
+            was[n] = q
+            b.rotation_quaternion = q
+            b.keyframe_insert("rotation_quaternion", frame=f)
+            if n in ("root", "DEF-hips"):
+                b.location = here.translation
+                b.keyframe_insert("location", frame=f)
+    print("[people] kick: %d frames" % len(frames))
 
 
 def look(arm):
@@ -560,5 +687,7 @@ if __name__ == "__main__":
         bumps("head")
     if part in ("all", "sneaks"):
         sneaks()
+    if part in ("all", "fights"):
+        fights()
     if part in ("all", "wren"):
         wren()

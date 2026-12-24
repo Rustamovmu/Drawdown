@@ -15,11 +15,14 @@ namespace Drawdown
         {
             if (Time.time < next) return;
             next = Time.time + EverySeconds;
-            foreach (Found one in Found.All)
-            {
-                if ((one.transform.position - wren.position).sqrMagnitude > Near * Near) continue;
-                glint.Emit(new ParticleSystem.EmitParams { position = one.transform.position + Vector3.up * 0.05f + Random.insideUnitSphere * 0.05f, startLifetime = Lasts, startSize = Random.Range(0.16f, 0.24f), rotation = Random.Range(-12f, 12f) }, 1);
-            }
+            foreach (Found one in Found.All) Glint(one.transform.position);
+            foreach (Bandage one in Bandage.All) Glint(one.transform.position);
+        }
+
+        void Glint(Vector3 at)
+        {
+            if ((at - wren.position).sqrMagnitude > Near * Near) return;
+            glint.Emit(new ParticleSystem.EmitParams { position = at + Vector3.up * 0.05f + Random.insideUnitSphere * 0.05f, startLifetime = Lasts, startSize = Random.Range(0.16f, 0.24f), rotation = Random.Range(-12f, 12f) }, 1);
         }
     }
 }

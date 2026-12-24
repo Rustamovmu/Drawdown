@@ -68,7 +68,8 @@ namespace Drawdown
         WrenBody body;
         MenuKeys keys;
         Fact happened;
-        List<string> taken = new List<string>();
+        List<string> taken = new List<string>(), fallen = new List<string>();
+        Wounds wounds;
         float untilCall, blackGoal;
         bool saidMud, paused, reading;
         int began = -1; // the frame in which the key opened a talk or the notice; the same press must not answer it
@@ -112,11 +113,16 @@ namespace Drawdown
             notice.Used += Read;
             crossing.Crossed += Arrive;
             armed.Took += found => taken.Add(Found.KeyOf(found));
+            wounds = wren.GetComponent<Wounds>();
+            Bandage.Took += Keep;
+            Mortals.Died += Remember;
             face.Speaks += Speaking;
         }
 
         void OnDestroy()
         {
+            Bandage.Took -= Keep;
+            Mortals.Died -= Remember;
             if (keys == null) return; // it never began
             keys.Dispose();
             // The commands belong to the whole game, not to this street: the next evening brings its own.
@@ -124,6 +130,9 @@ namespace Drawdown
             Time.timeScale = 1f;
             AudioListener.pause = false;
         }
+
+        void Keep(Bandage one) => taken.Add(Bandage.KeyOf(one));
+        void Remember(IMortal one) => fallen.Add(one.name);
 
         void Start() => ShowTitle();
 
@@ -166,6 +175,11 @@ namespace Drawdown
             }
             taken = saved.taken.ToList();
             foreach (Found found in Found.All.Where(f => taken.Contains(Found.KeyOf(f))).ToArray()) found.gameObject.SetActive(false);
+            foreach (Bandage one in Bandage.All.Where(b => taken.Contains(Bandage.KeyOf(b))).ToArray()) one.gameObject.SetActive(false);
+            fallen = saved.fallen.ToList();
+            foreach (IMortal one in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None).OfType<IMortal>())
+                if (fallen.Contains(one.name)) one.Gone();
+            wounds.Restore(saved.hurt, saved.bandages);
             crossing.Sleeping = !happened.HasFlag(Fact.HasTheBell);
             saidMud = happened.HasFlag(Fact.HasTheBell);
             Transform where = returns[happened.HasFlag(Fact.HasTheNotice) ? 2 : happened.HasFlag(Fact.MetOdell) ? 1 : 0];
@@ -318,7 +332,10 @@ namespace Drawdown
                 selected = recorder.Selected,
                 tapes = Enumerable.Range(0, TapeRecorder.TapeCount).Select(i => SavedGame.Pack(recorder.TapeAt(i))).ToArray(),
                 weapons = armed.Rack.Where(w => w.Hers).Select(w => new SavedGame.Arm { kind = w.Is, loaded = w.Loaded, spare = w.Spare }).ToArray(),
-                taken = taken.ToArray()
+                taken = taken.ToArray(),
+                fallen = fallen.ToArray(),
+                hurt = wounds.Level,
+                bandages = wounds.Bandages
             }.Store();
         }
 
@@ -567,6 +584,7 @@ namespace Drawdown
             var body = who.GetComponent<CharacterController>();
             if (body != null) body.enabled = false;
             who.SetPositionAndRotation(where, facing);
+            if (who.TryGetComponent(out PlayerMotor motor)) motor.Rest();
             if (body != null) body.enabled = true;
         }
     }

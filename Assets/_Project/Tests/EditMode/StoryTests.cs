@@ -101,12 +101,18 @@ namespace Drawdown.Tests
             tape.Advance(2f);
             var saved = new SavedGame { happened = Bell, selected = 2, tapes = new[] { SavedGame.Pack(tape), SavedGame.Pack(new Tape()) }, taken = new[] { "a rifle" } };
             saved.weapons = new[] { new SavedGame.Arm { kind = Weapon.Kind.Rifle, loaded = 3, spare = 7 } };
+            saved.fallen = new[] { "The stag" };
+            saved.hurt = 1;
+            saved.bandages = 2;
 
             SavedGame back = SavedGame.Read(saved.Written());
             Assert.AreEqual(Bell, back.happened);
             Assert.AreEqual(2, back.selected);
             CollectionAssert.AreEqual(new[] { "a rifle" }, back.taken);
             Assert.AreEqual(7, back.weapons[0].spare);
+            CollectionAssert.AreEqual(new[] { "The stag" }, back.fallen);
+            Assert.AreEqual(1, back.hurt);
+            Assert.AreEqual(2, back.bandages);
             Tape again = SavedGame.Unpack(back.tapes[0], name => name == "ChapelBell" ? bell : null);
             Assert.AreEqual(3.25f, again.Length, 0.001f);
             Assert.AreEqual(1, again.Marks.Count);
@@ -115,6 +121,15 @@ namespace Drawdown.Tests
             Assert.AreEqual(2, again.Marks[0].Take);
             Assert.AreEqual(0.75f, again.Marks[0].Loudness, 0.001f);
             Assert.IsTrue(SavedGame.Unpack(back.tapes[1], _ => null).IsBlank);
+        }
+
+        [Test]
+        public void AnEveningSavedBeforeAnythingCouldDieStillOpens()
+        {
+            SavedGame old = SavedGame.Read("{\"version\":1,\"happened\":0,\"selected\":1,\"tapes\":[],\"weapons\":[],\"taken\":[\"a rifle\"]}");
+            Assert.IsNotNull(old);
+            Assert.IsEmpty(old.fallen);
+            Assert.AreEqual(0, old.hurt);
         }
 
         [Test]

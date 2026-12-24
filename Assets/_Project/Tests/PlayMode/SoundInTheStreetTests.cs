@@ -86,6 +86,7 @@ namespace Drawdown.Tests
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.position = at;
+            wren.Rest();
             body.enabled = true;
             Physics.SyncTransforms();
             for (int i = 0; i < 150; i++) yield return null;

@@ -608,6 +608,7 @@ def in_step(beast, poses, limb, metres, low):
 
 LEAP = 5.2     # metres in one round of its gallop
 CONTACT = 0.23  # of that round each hoof is on the ground
+DIES = os.environ.get("DIES", "Die.000")
 STAG = 0.355  # two and a half metres to the tips: half as much again as a real one
 
 
@@ -694,6 +695,22 @@ def stag():
     beast.takes["Run"] = run
     beast.takes["Charge"] = [beast.mixed(p, down, 0.62, neck) for p in run]
 
+    # It has run into something. Its head hangs, and its legs are not sure of the ground.
+    low_, sway, count = {**neck, "Backbone": 0.0}, [], round(2.4 * RATE)
+    for i in range(count + 1):
+        t = 2 * math.pi * i / count
+        pose = beast.mixed(stand, down, 0.58 + 0.10 * math.sin(t), low_)
+        side = 5.5 * math.sin(t)
+        sway.append(beast.nudged(pose, {"Backbone.002": (3 * math.sin(2 * t), 0, 9 * math.sin(t + 0.6)), "Head": (4 * math.sin(2 * t + 1), 7 * math.sin(t + 1.1), 0), "Backbone": (0, side * 0.5, 0),
+                                        "Frontleg_L": (0, -7, 0), "Frontleg_R": (0, 7, 0), "Backleg_L": (0, -5, 0), "Backleg_R": (0, 5, 0)}))
+    beast.takes["Dazed"] = sway
+    falls = [beast.at(DIES, f) for f in eased(seconds(0, 16, 1.0))]
+    for i in range(10):
+        falls[i] = beast.mixed(sway[0], falls[i], (i / 10) ** 2 * (3 - 2 * i / 10))
+    under_ = [min((p[n] @ Vector((0, beast.long[n], 0))).z for n in beast.names) for p in falls]
+    print("[monsters] dying, its lowest joint is at", [round(z, 2) for z in under_[::5]])
+    beast.takes["Die"] = falls + [falls[-1]] * 6
+
     ob = one_mesh(meshes, arm, STAG, "Stag", rounder=1)
     names = {"Head": "Stag_Head", "Body": "Stag_Body", "Antlers": "Stag_Antlers", "Eye": "Stag_Eyes"}
     for slot in ob.material_slots:
@@ -723,7 +740,8 @@ def stag():
     eye = max((v.co for v in ob.data.vertices), key=lambda p: p.z)
     print("[monsters] the stag is %.2f m tall" % eye.z)
     photographs(rig, ob, "Stag", [("Idle", 20, (0, -0.1, 1.3), 0.9, 6.5), ("Look", 80, (0, -0.4, 1.5), 0.25, 5), ("Warn", 20, (0, -0.4, 1.0), 1.1, 6, 1),
-                                  ("Charge", 6, (0, -0.3, 1.1), 1.35, 6.5, 0.45), ("Idle", 0, (0, -1.1, 1.75), 0.35, 2.3)]
+                                  ("Charge", 6, (0, -0.3, 1.1), 1.35, 6.5, 0.45), ("Idle", 0, (0, -1.1, 1.75), 0.35, 2.3), ("Dazed", 18, (0, -0.2, 1.0), 1.1, 6.5), ("Dazed", 54, (0, -0.2, 1.0), 0.4, 6.5)]
+                                + [("Die", f, (0, -0.1, 0.8), 1.1, 7.5) for f in (6, 14, 22, 30)]
                 + [("Run", f, (0, 0, 1.1), 1.5, 6.5) for f in range(0, 16, 2)])
     keep_blend("Stag")
 
@@ -791,6 +809,60 @@ def strides(beast, poses, longer):
     return poses
 
 
+FISTS = 3.6, 1.15          # how far in front of it they come down, and how far apart: MossGiant.Reaches
+LANDS, STUCK = 0.97, 1.25  # seconds: MossGiant.Lands and MossGiant.Stuck
+
+
+def slam(beast, stand):
+    """Both fists over its head, down into the ground, and stuck there with its back bent open. Its feet never leave their place."""
+    sides = {"_L": 1, "_R": -1}
+    sides = {s: 1 if stand["Hand" + s].translation.x > 0 else -1 for s in sides}
+
+    def feet(pose):
+        for s in sides:
+            pose = beast.reached(pose, ("Thigh" + s, "Leg" + s, "Foot" + s), stand["Foot" + s].translation, turn(stand["Foot" + s]), Vector((0.15 * sides[s], -1, 0)))
+        return pose
+
+    def hands(pose, where, bends, straight=True):
+        for s in sides:
+            limb, spot = ("Arm" + s, "Forearm" + s, "Hand" + s), Vector((where[0] * sides[s], where[1], where[2]))
+            out_ = Vector((bends[0] * sides[s], bends[1], bends[2]))
+            tried = beast.reached(pose, limb, spot, turn(pose[limb[2]]), out_, slack=0.5)
+            along = (tried[limb[2]].translation - tried[limb[1]].translation).normalized()
+            held = turn(tried[limb[2]])
+            pose = beast.reached(pose, limb, spot, (held @ Vector((0, 1, 0))).rotation_difference(along) @ held, out_, slack=0.5)
+        return pose
+
+    def bent(k, lower=0.0):
+        p = beast.nudged(stand, {"Hips": (26 * k, 0, 0), "Spine1": (15 * k, 0, 0), "Spine2": (15 * k, 0, 0), "Spine3": (14 * k, 0, 0), "Neck": (-14 * k, 0, 0), "Head": (-20 * k, 0, 0)})
+        return feet(beast.standing(p, Vector((0, 0.35 * k, -1.25 * k - lower))))
+
+    deep = beast.long["Hand_L"] * 0.45  # they go into the earth
+    down = lambda k, lower=0.0: hands(bent(k, lower), (FISTS[1], -FISTS[0], deep), (1.0, 0.5, 0.35))  # noqa: E731
+    up = feet(beast.nudged(beast.standing(stand, Vector((0, 0.15, -0.25))), {"Spine1": (-9, 0, 0), "Spine2": (-9, 0, 0), "Spine3": (-8, 0, 0), "Neck": (6, 0, 0)}))
+    neck = up["Neck"].translation
+    up = hands(up, (1.0, neck.y - 0.5, neck.z + 2.6), (1.0, 0.2, -0.1))
+    struck = down(1.0)
+    print("[monsters] a fist reaches %s, it wants %s" % (tuple(round(c, 2) for c in struck["Hand_L"].translation), (FISTS[1], -FISTS[0], round(deep, 2))))
+
+    soft = lambda u: u * u * (3 - 2 * u)  # noqa: E731
+    out = []
+    for i in range(round(2.2 * RATE) + 1):
+        t = i / RATE
+        if t < 0.55:
+            out.append(beast.mixed(stand, up, soft(t / 0.55)))
+        elif t < LANDS:
+            u = (t - 0.55) / (LANDS - 0.55)
+            out.append(beast.mixed(up, struck, u ** 2.4))
+        elif t < STUCK + 0.4:  # it sinks after its fists, and heaves
+            u = (t - LANDS) / (STUCK - LANDS)
+            out.append(down(1.0 + 0.10 * math.sin(min(u, 1.0) * math.pi * 0.5) - (0.22 * soft((t - STUCK) / 0.4) if t > STUCK else 0), 0.12 * math.exp(-3 * u) * math.sin(u * 5)))
+        else:
+            u = (t - STUCK - 0.4) / (2.2 - STUCK - 0.4)
+            out.append(beast.mixed(down(0.88), stand, soft(u)))
+    return out
+
+
 def giant():
     paint_giant()
     arm, meshes = open_model(os.path.join(DOWNLOADS, "monsters", "giant", "forest-monster-final.blend"))
@@ -823,8 +895,7 @@ def giant():
         print("[monsters] Foot%s lands at %.3f of the round" % (side, lands))
         walk, _ = in_step(beast, walk, ("Arm" + side, "Forearm" + side, "Hand" + side), PACE, 0.22)
     beast.takes["Walk"] = walk
-    smash = seconds(0, 9, 0.75) + seconds(9, 15, 0.26)[1:] + seconds(15, 30, 1.2)[1:]
-    beast.takes["Smash"] = [beast.at("Attack", f) for f in smash]
+    beast.takes["Smash"] = slam(beast, stand)
 
     walk = beast.takes["Walk"]
     for foot in ("Foot_L", "Foot_R"):
@@ -832,7 +903,7 @@ def giant():
         planted = [(ys[i + 1] - ys[i]) * RATE for i in range(len(ys) - 1) if zs[i] < min(zs) + 0.12 and zs[i + 1] < min(zs) + 0.12]
         lands = [i / RATE for i in range(1, len(zs)) if zs[i] < min(zs) + 0.12 <= zs[i - 1]]
         print("[monsters] %s on the ground slides at %.2f m/s, lands at %s s of %.2f" % (foot, sum(planted) / max(len(planted), 1), [round(l, 2) for l in lands], (len(walk) - 1) / RATE))
-    strikes = min(range(len(smash)), key=lambda i: min(beast.takes["Smash"][i][h].translation.z for h in ("Hand_L", "Hand_R")))
+    strikes = next(i for i, p in enumerate(beast.takes["Smash"]) if i > 10 and max(p[h].translation.z for h in ("Hand_L", "Hand_R")) < 1.0)
     print("[monsters] the blow lands at %.2f s" % (strikes / RATE))
 
     ob = one_mesh(meshes, arm, GIANT, "Giant", rounder=1)
@@ -874,7 +945,8 @@ def giant():
         print("[monsters]   back at %s %s" % (bone, tuple(round(c, 2) for c in p)))
     middle = Vector((0, -1.5, 1.5))
     photographs(rig, ob, "Giant", [("Sleep", 0, middle, 0.9, 26, 1), ("Sleep", 60, middle, 2.6, 26, 1), ("Rise", 60, (0, 0, 4), 0.9, 26, 0.5), ("Walk", 0, (0, -1, 4.6), 0.7, 24),
-                                   ("Smash", 30, (0, -1, 4.6), 0.8, 26), ("Walk", 20, (0, -3.6, 5.6), 0.3, 11), ("Idle", 60, (0, 0, 4.6), 3.6, 24), ("Walk", 39, (0, -1, 4.6), 1.55, 24)])
+                                   ("Smash", 30, (0, -1, 4.6), 0.8, 26), ("Walk", 20, (0, -3.6, 5.6), 0.3, 11), ("Idle", 60, (0, 0, 4.6), 3.6, 24), ("Walk", 39, (0, -1, 4.6), 1.55, 24)]
+                + [("Smash", f, (0, -1, 3.8), 1.25, 26) for f in (9, 16, 22, 26, 29, 37, 48, 56)] + [("Smash", 37, (0, -1, 3.8), a, 26) for a in (0.2, 3.6)])
     keep_blend("Giant")
 
 

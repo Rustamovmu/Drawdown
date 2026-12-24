@@ -7,6 +7,8 @@ namespace Drawdown
     public class GiantBody : MonoBehaviour
     {
         const float Felt = 55f;
+        const float Heaves = 0.07f;                             // of its strike: how far it gets its fists out before they hold again
+        const float Shines = 8f, Opens = 5f;                   // the light in its back, and how fast it comes and goes
 
         static readonly int StrideValue = Animator.StringToHash("Stride");
         static readonly int ProgressValue = Animator.StringToHash("Progress");
@@ -17,9 +19,11 @@ namespace Drawdown
         [SerializeField] MossGiant mind;
         [SerializeField] SkinnedMeshRenderer body;
         [SerializeField] AudioSource breath, voice, feet;
-        [SerializeField] AudioClip rise, call, smash;
+        [SerializeField] AudioClip rise, call, smash, hurt, dies;
         [SerializeField] AudioClip[] steps = new AudioClip[0], stirs = new AudioClip[0];
-        [SerializeField] ParticleSystem dust;
+        [SerializeField] ParticleSystem dust, spores;
+        [Tooltip("What shines out of its back while its fists are stuck in the ground.")]
+        [SerializeField] Light inside;
         [Tooltip("Firs and ferns that have grown on its back.")]
         [SerializeField] MeshRenderer[] plants = new MeshRenderer[0];
         [Tooltip("How deep it has sunk into the ground while it lies there.")]
@@ -28,13 +32,15 @@ namespace Drawdown
 
         Animator moves;
         MossGiant.Mood last;
-        float untilStir, untilCrumble, pace;
+        float untilStir, untilCrumble, untilSpore, pace, open;
 
         void Awake()
         {
             moves = GetComponent<Animator>();
             mind.FootFell += Tread;
             mind.Smashed += Smash;
+            mind.Wounded += Hurt;
+            inside.intensity = 0f;
             Lie(1f);
             var paint = new MaterialPropertyBlock();
             for (int i = 0; i < plants.Length; i++)
@@ -49,6 +55,7 @@ namespace Drawdown
             if (mind == null) return;
             mind.FootFell -= Tread;
             mind.Smashed -= Smash;
+            mind.Wounded -= Hurt;
         }
 
         void Lie(float lying)
@@ -63,16 +70,20 @@ namespace Drawdown
             pace = Mathf.Lerp(pace, Mathf.Clamp01(mind.Speed / 1.2f), 1f - Mathf.Exp(-5f * Time.deltaTime));
             moves.SetInteger(MoodNumber, (int)mood);
             moves.SetFloat(StrideValue, mind.Stride);
-            moves.SetFloat(ProgressValue, mind.Progress);
+            float tugs = mood == MossGiant.Mood.Open ? Heaves * open * Mathf.Max(0f, Mathf.Sin(Time.time * 4.6f)) : 0f;
+            moves.SetFloat(ProgressValue, Mathf.Min(1f, mind.Progress + tugs));
             moves.SetFloat(PaceValue, pace);
-            Lie(mood <= MossGiant.Mood.Stirring ? 1f : mood == MossGiant.Mood.Rising ? 1f - Mathf.SmoothStep(0f, 1f, mind.Progress * 1.6f)
-                : mood == MossGiant.Mood.LyingDown ? Mathf.SmoothStep(0f, 1f, mind.Progress * 1.6f - 0.6f) : 0f);
+            Glow(mood == MossGiant.Mood.Open && mind.enabled);
+            Lie(mood <= MossGiant.Mood.Stirring || mood == MossGiant.Mood.Dead ? 1f : mood == MossGiant.Mood.Rising ? 1f - Mathf.SmoothStep(0f, 1f, mind.Progress * 1.6f)
+                : mood == MossGiant.Mood.LyingDown || mood == MossGiant.Mood.Dying ? Mathf.SmoothStep(0f, 1f, mind.Progress * 1.6f - 0.6f) : 0f);
 
-            breath.volume = Mathf.MoveTowards(breath.volume, mood == MossGiant.Mood.Sleeping ? 0.8f : mood == MossGiant.Mood.Stirring ? 0.25f : 0.5f, 0.6f * Time.deltaTime);
+            breath.volume = Mathf.MoveTowards(breath.volume, mind.Dead ? 0f : mood == MossGiant.Mood.Sleeping ? 0.8f : mood == MossGiant.Mood.Stirring ? 0.25f : 0.5f, 0.6f * Time.deltaTime);
             if (mood != last)
             {
                 if (mood == MossGiant.Mood.Rising) voice.PlayOneShot(rise);
                 else if (mood == MossGiant.Mood.Listening) voice.PlayOneShot(call, 0.7f);
+                else if (mood == MossGiant.Mood.Dying) voice.PlayOneShot(dies);
+                else if (mood == MossGiant.Mood.Dead && last == MossGiant.Mood.Dying) Smash(chest.position + Vector3.down * 1.5f);
                 last = mood;
             }
             untilStir -= Time.deltaTime;
@@ -83,12 +94,38 @@ namespace Drawdown
                 Tremor.Shake(transform.position, 0.35f, 30f);
                 Crumble(14, 0.7f);
             }
-            if (mood != MossGiant.Mood.Rising && mood != MossGiant.Mood.LyingDown) return;
+            if (mood != MossGiant.Mood.Rising && mood != MossGiant.Mood.LyingDown && mood != MossGiant.Mood.Dying) return;
             untilCrumble -= Time.deltaTime;
             if (untilCrumble > 0f) return;
             untilCrumble = 0.11f;
             Tremor.Shake(transform.position, 0.45f, Felt);
             Crumble(5, 1f);
+        }
+
+        /// <summary>Its back opens when it strikes, and what is inside it shines out.</summary>
+        void Glow(bool wide)
+        {
+            open = Mathf.Lerp(open, wide ? 1f : 0f, 1f - Mathf.Exp(-Opens * Time.deltaTime));
+            inside.intensity = Shines * open * (0.8f + 0.4f * Mathf.PerlinNoise(Time.time * 3.1f, 7f));
+            inside.enabled = open > 0.004f;
+            untilSpore -= Time.deltaTime;
+            if (!wide || untilSpore > 0f) return;
+            untilSpore = 0.045f;
+            Spore(inside.transform.position, 0.45f, 0.5f);
+        }
+
+        void Spore(Vector3 at, float wide, float speed) => spores.Emit(new ParticleSystem.EmitParams
+        {
+            position = at + Random.insideUnitSphere * wide, velocity = Vector3.up * Random.Range(0.4f, 1.6f) * speed + Random.insideUnitSphere * speed,
+            startSize = Random.Range(0.05f, 0.16f), startLifetime = Random.Range(1.2f, 3f), rotation = Random.Range(0f, 360f)
+        }, 1);
+
+        void Hurt(Vector3 at)
+        {
+            voice.PlayOneShot(hurt);
+            Tremor.Shake(transform.position, 0.9f, Felt);
+            for (int i = 0; i < 40; i++) Spore(at, 0.3f, 3f);
+            Crumble(24, 1f);
         }
 
         /// <summary>What has lain on it for years comes down.</summary>

@@ -8,22 +8,24 @@ namespace Drawdown
     {
         const float StepCarry = 7f, ReachesFrom = 2.7f, Grips = 0.94f;
         const float ThrownBack = 8f, HangsBack = 0.5f, BendsBy = 58f;
+        const float LiesFor = 5f, SinksFor = 9f, SinksBy = 0.75f; // seconds, seconds, metres
 
         static readonly int StrideValue = Animator.StringToHash("Stride");
         static readonly int HasteValue = Animator.StringToHash("Haste");
+        static readonly int DeadFlag = Animator.StringToHash("Dead");
 
         [SerializeField] Drowned mind;
         [SerializeField] SoundCue step;
         [SerializeField] AudioSource feet, voice, water;
         [SerializeField] AudioClip take;
-        [SerializeField] AudioClip[] voices = new AudioClip[0], drips = new AudioClip[0];
+        [SerializeField] AudioClip[] voices = new AudioClip[0], drips = new AudioClip[0], ends = new AudioClip[0];
         [Tooltip("From its waist up to its head.")]
         [SerializeField] Transform[] back = new Transform[0];
 
         readonly Recoil recoil = new Recoil();
         Animator moves;
         Transform left, right;
-        float reach, haste, untilDrip, sinceVoice = 9f, still = 9f;
+        float reach, haste, untilDrip, sinceVoice = 9f, still = 9f, dead;
         int blows;
         bool onLeft, taking;
 
@@ -37,6 +39,11 @@ namespace Drawdown
 
         void Update()
         {
+            if (mind.Dead)
+            {
+                End();
+                return;
+            }
             if (mind.Moving) haste = Mathf.MoveTowards(haste, mind.Haste, 2.5f * Time.deltaTime);
             moves.SetFloat(StrideValue, mind.Stride);
             moves.SetFloat(HasteValue, haste);
@@ -46,6 +53,21 @@ namespace Drawdown
             if (mind.Taking) reach = Mathf.MoveTowards(reach, 1f, 3.5f * Time.deltaTime);
             else if (mind.Moving && !mind.Down) reach = Mathf.MoveTowards(reach, away < ReachesFrom ? 0.8f : 0f, 1.6f * Time.deltaTime);
             Speak();
+        }
+
+        /// <summary>What held it together lets go. It falls, and the mud takes it back.</summary>
+        void End()
+        {
+            if (dead == 0f)
+            {
+                moves.SetBool(DeadFlag, true);
+                sinceVoice = 9f;
+                Say(ends[Random.Range(0, ends.Length)], 0f);
+            }
+            dead += Time.deltaTime;
+            reach = 0f;
+            transform.localPosition = Vector3.down * (SinksBy * Mathf.SmoothStep(0f, 1f, (dead - LiesFor) / SinksFor));
+            if (dead > LiesFor + SinksFor) mind.gameObject.SetActive(false);
         }
 
         void OnAnimatorIK(int layer)
@@ -65,6 +87,7 @@ namespace Drawdown
 
         void LateUpdate()
         {
+            if (mind.Dead) return;
             if (blows != mind.Blows)
             {
                 blows = mind.Blows;

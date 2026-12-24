@@ -10,7 +10,7 @@ namespace Drawdown
     /// </summary>
     public class Lamplighter : MonoBehaviour, ITakesAHit, IHunter
     {
-        public enum Mood { Patrolling, Listening, Investigating, Hunting, Searching, Taking, Reeling }
+        public enum Mood { Patrolling, Listening, Investigating, Hunting, Searching, Taking, Reeling, Dark }
 
         const float PatrolSpeed = 1f, LookSpeed = 1.5f, HuntSpeed = 3.7f;   // she walks at 1.7 and runs at 5
         const float Quietest = 0.04f, Alarming = 0.4f;                      // loudness, 0 to 1
@@ -19,6 +19,7 @@ namespace Drawdown
         const float Arrived = 0.9f, SameSpot = 1.7f;
         const float ArmsLength = 1.35f, Touch = 0.8f, SameFloor = 2f;
         const float Stuck = 1.5f;
+        const float DarkFor = 20f;                                          // seconds until it has lit its lamp again
         const float LongestReel = 6f, OneBlow = 0.15f;                      // seconds; pellets closer together than this are one blow
         const float LearnsBy = 0.68f, LeastEffect = 0.22f, ForgetsBlows = 0.012f;
 
@@ -92,8 +93,10 @@ namespace Drawdown
             mind.AddState(Mood.Taking, onEnter: _ => { Begin(); Caught?.Invoke(); }, onLogic: _ => Reach(),
                 onExit: _ => sated = Sated);
             mind.AddState(Mood.Reeling, onEnter: _ => Begin(), onLogic: _ => Reel());
+            mind.AddState(Mood.Dark, onEnter: _ => { Begin(); attention = 0f; }, onLogic: _ => Grope());
 
             mind.AddTransition(Mood.Reeling, Mood.Hunting, _ => inMood > reels);
+            mind.AddTransition(Mood.Dark, Mood.Patrolling, _ => inMood > DarkFor);
             mind.AddTransition(Mood.Listening, Mood.Investigating, _ => inMood > ListensFor);
             mind.AddTransition(Mood.Investigating, Mood.Searching, _ => AtGoal || stillFor > Stuck);
             mind.AddTransition(Mood.Hunting, Mood.Searching, _ => AtGoal || stillFor > Stuck);
@@ -140,7 +143,7 @@ namespace Drawdown
 
         bool CanTouchHer()
         {
-            if (prey == null || State == Mood.Taking || State == Mood.Reeling || sated > 0f) return false;
+            if (prey == null || State == Mood.Taking || State == Mood.Reeling || State == Mood.Dark || sated > 0f) return false;
             Vector3 way = prey.position - transform.position;
             return Mathf.Abs(way.y) < SameFloor && Flat(way).magnitude < (State == Mood.Hunting ? ArmsLength : Touch);
         }
@@ -166,7 +169,7 @@ namespace Drawdown
         /// <summary>It cannot be killed. It can be stopped for a moment, and each time for a shorter one.</summary>
         public void Struck(Blow blow)
         {
-            if (State == Mood.Taking) return;
+            if (State == Mood.Taking || State == Mood.Dark) return;
             if (sinceBlow > OneBlow)
             {
                 Blows++;
@@ -181,6 +184,22 @@ namespace Drawdown
             Turn(Mood.Reeling);
         }
 
+        /// <summary>Somebody has shot its lamp out. It is blind, and without its light it does not trust its ears either.</summary>
+        public void LampOut()
+        {
+            if (State == Mood.Taking || State == Mood.Dark) return;
+            Blows++;
+            pushed = -transform.forward;
+            Turn(Mood.Dark);
+        }
+
+        /// <summary>It stands there and feels about for whatever it can find.</summary>
+        void Grope()
+        {
+            Slow();
+            transform.rotation *= Quaternion.Euler(0f, Mathf.Sin(inMood * 1.1f) * 26f * dt, 0f);
+        }
+
         void Reel()
         {
             pace = 0f;
@@ -192,7 +211,7 @@ namespace Drawdown
 
         void Hear(WorldSound sound)
         {
-            if (State == Mood.Taking || sated > 0f || sound.Echo) return;
+            if (State == Mood.Taking || State == Mood.Dark || sated > 0f || sound.Echo) return;
             if (!sound.FromTape && (sound.Cue == ownStep || Array.IndexOf(deafTo, sound.Cue) >= 0)) return;
             float loudness = sound.LoudnessAt(transform.position);
             if (loudness < Quietest) return;

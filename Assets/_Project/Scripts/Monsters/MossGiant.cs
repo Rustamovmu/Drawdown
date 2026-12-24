@@ -7,14 +7,18 @@ namespace Drawdown
     /// <summary>
     /// The hill behind Holt's cabin. It sleeps, and small sounds do not trouble it, but noise adds up. When it has had enough it gets up,
     /// walks along the one way that is wide enough for it, strikes where it heard something, listens, and goes back to bed.
+    /// When it has struck, its fists are stuck for a moment and its back stands open. Three good hits there, and it is a hill for ever.
     /// </summary>
-    public class MossGiant : MonoBehaviour, ITakesAHit, IHunter
+    public class MossGiant : MonoBehaviour, ITakesAHit, IHunter, IMortal
     {
-        public enum Mood { Sleeping, Stirring, Rising, Walking, Smashing, Listening, GoingHome, LyingDown }
+        public enum Mood { Sleeping, Stirring, Rising, Walking, Smashing, Listening, GoingHome, LyingDown, Open, Dying, Dead }
 
         const float StirsAt = 0.35f, HasHadEnough = 1f, Forgets = 0.045f, Adds = 0.16f, AtLeastStirs = 0.8f;
         const float Reference = 40f;                            // metres: the carry of an engine
         const float RisesFor = 5f, LiesDownFor = 5f, SmashesFor = 2.2f, Lands = 0.97f, ListensFor = 5f; // seconds, as long as the recorded moves
+        const float Stuck = 1.25f, OpenFor = 4.4f, PullsOut = 1f, DiesFor = 5f;
+        const float GoodHit = 1.5f, FromBehind = 0.2f;
+        public const int Bears = 3;
         const float WalkSpeed = 2.6f, Hurries = 1.3f, Quickens = 1.6f, Turns = 46f;
         const float StrideLength = 5.46f, LeftLands = 0.222f, RightLands = 0.714f; // PACE in monsters.py
         const float Reaches = 3.6f, FistsWide = 3.4f, FromItsWay = 7.4f, FootWide = 1.5f, FootAside = 1.2f;
@@ -34,7 +38,7 @@ namespace Drawdown
         readonly Collider[] touched = new Collider[24];
         Rider rider;
         Quaternion bed = Quaternion.identity;
-        float dt, inMood, disturbed, attention, speed;
+        float dt, inMood, disturbed, attention, speed, felt;
         bool landed;
 
         public event Action Caught;
@@ -49,12 +53,18 @@ namespace Drawdown
         {
             get
             {
-                if (prey == null || State == Mood.Sleeping) return 0f;
+                if (prey == null || State == Mood.Sleeping || Dead) return 0f;
                 float near = Mathf.InverseLerp(95f, 55f, Vector3.Distance(prey.position, transform.position));
                 return near * (State == Mood.Stirring || State == Mood.LyingDown ? 0.45f : 1f);
             }
         }
 
+        public bool Dead => State >= Mood.Dying;
+        /// <summary>How many good hits it has had.</summary>
+        public int Hurts { get; private set; }
+        public event Action<MossGiant> Died;
+        /// <summary>It has felt that one.</summary>
+        public event Action<Vector3> Wounded;
         public Mood State { get; private set; }
         public Vector3 Goal { get; private set; }
         public float Speed => speed;
@@ -95,9 +105,10 @@ namespace Drawdown
             State = mood;
             inMood = 0f;
             landed = false;
-            if (mood == Mood.Rising || mood == Mood.LyingDown || mood == Mood.Smashing) Progress = 0f;
+            if (mood == Mood.Rising || mood == Mood.LyingDown || mood == Mood.Smashing || mood == Mood.Dying) Progress = 0f;
+            if (mood == Mood.Open) felt = 0f;
             if (mood == Mood.Sleeping) disturbed = attention = 0f;
-            if (hill != null) hill.SetActive(mood <= Mood.Stirring);
+            if (hill != null) hill.SetActive(mood <= Mood.Stirring || mood == Mood.Dead);
         }
 
         void Update() => Tick(Time.deltaTime);
@@ -126,6 +137,16 @@ namespace Drawdown
                     break;
                 case Mood.Walking: GoToTheSound(); break;
                 case Mood.Smashing: Smash(); break;
+                case Mood.Open:
+                    Progress = Mathf.Lerp(Stuck / SmashesFor, 1f, (inMood - OpenFor) / PullsOut);
+                    if (inMood < OpenFor + PullsOut) break;
+                    attention = 0f;
+                    Turn(Mood.Listening);
+                    break;
+                case Mood.Dying:
+                    Progress = Mathf.Clamp01(inMood / DiesFor);
+                    if (inMood >= DiesFor) Turn(Mood.Dead);
+                    break;
                 case Mood.Listening:
                     if (inMood > ListensFor) Turn(Mood.GoingHome);
                     break;
@@ -142,7 +163,7 @@ namespace Drawdown
 
         void Hear(WorldSound sound)
         {
-            if (sound.Echo || !sound.FromTape && sound.Cue == ownStep) return;
+            if (Dead || sound.Echo || !sound.FromTape && sound.Cue == ownStep) return;
             float loud = sound.LoudnessAt(transform.position + Vector3.up * 1.5f);
             if (loud <= 0f) return;
             if (State <= Mood.Stirring) disturbed += loud * Adds * (sound.Carry / Reference) * (sound.Carry / Reference);
@@ -153,13 +174,45 @@ namespace Drawdown
             if (State == Mood.Listening || State == Mood.GoingHome) Turn(Mood.Walking);
         }
 
-        /// <summary>It is stone and earth. It only feels where that came from.</summary>
+        /// <summary>It is stone and earth. It only feels where that came from, unless its back is open.</summary>
         public void Struck(Blow blow)
         {
+            if (Dead) return;
+            if (State == Mood.Open)
+            {
+                if (blow.With == Means.Fist || Vector3.Dot(Footpath.Flat(blow.Way).normalized, transform.forward) < FromBehind) return;
+                felt += blow.Power;
+                if (felt < GoodHit) return;
+                Hurts++;
+                Wounded?.Invoke(blow.At);
+                if (Hurts >= Bears)
+                {
+                    End();
+                    return;
+                }
+                Turn(Mood.Walking); // round to whoever did that
+            }
             attention = 1f;
-            Goal = blow.At - Footpath.Flat(blow.Way).normalized * 22f;
+            Goal = blow.At - Footpath.Flat(blow.Way).normalized * (blow.With == Means.Shot ? 22f : 1f);
             if (State <= Mood.Stirring) disturbed = Mathf.Max(disturbed, HasHadEnough + 0.2f);
             if (State == Mood.Listening || State == Mood.GoingHome) Turn(Mood.Walking);
+        }
+
+        void End()
+        {
+            Turn(Mood.Dying);
+            speed = 0f;
+            Hunters.Rests(this);
+            Died?.Invoke(this);
+            Mortals.End(this);
+        }
+
+        /// <summary>It lies where it always lay, and will not get up again.</summary>
+        public void Gone()
+        {
+            Hurts = Bears;
+            Hunters.Rests(this);
+            Turn(Mood.Dead);
         }
 
         // ---- legs ----
@@ -246,14 +299,12 @@ namespace Drawdown
                 }
                 if (OnFoot && Mathf.Abs(prey.position.y - at.y) < 3f && Footpath.Flat(prey.position - at).magnitude < FistsWide) Caught?.Invoke();
             }
-            if (inMood < SmashesFor) return;
-            attention = 0f;
-            Turn(Mood.Listening);
+            if (inMood >= Stuck) Turn(Mood.Open);
         }
 
         public void LetGo()
         {
-            if (State <= Mood.Stirring) return;
+            if (State <= Mood.Stirring || Dead) return;
             transform.SetPositionAndRotation(way[0], bed);
             speed = 0f;
             Turn(Mood.Sleeping);
