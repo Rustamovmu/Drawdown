@@ -24,9 +24,12 @@ namespace Drawdown.EditorTools
         {
             switch (material)
             {
-                case "Road": return (new Color(0.21f, 0.25f, 0.25f), 0.66f, new Vector4(0.23f, 0.15f, 1f, 0.1f));
+                case "Road":
+                case "County road": return (new Color(0.21f, 0.25f, 0.25f), 0.66f, new Vector4(0.23f, 0.15f, 1f, 0.1f));
                 case "Pavement": return (new Color(0.27f, 0.30f, 0.29f), 0.70f, new Vector4(0.98f, 0.62f, 0.45f, 1.6f));
+                case "Back lane":
                 case "Gravel": return (new Color(0.19f, 0.21f, 0.19f), 0.62f, new Vector4(0.27f, 0.17f, 0.7f, 0.3f));
+                case "Lake":
                 case "Mud": return (new Color(0.10f, 0.12f, 0.11f), 0.70f, Vector4.zero);
                 default: return (new Color(0.13f, 0.19f, 0.14f), 0.42f, Vector4.zero);
             }
@@ -153,6 +156,10 @@ namespace Drawdown.EditorTools
             Tilt(boat, new Vector3(-52f, 0f, 24f));
 
             GreyboxStreetBuilder.Wall(parent, new Vector3(0f, 0f, EndOfTheStreet + 0.5f), new Vector3(90f, 40f, 1f));
+            // Low Town is one street. The country around it is only there in 1987.
+            GreyboxStreetBuilder.Wall(parent, new Vector3(0f, 0f, -3f), new Vector3(90f, 40f, 1f));
+            GreyboxStreetBuilder.Wall(parent, new Vector3(-40f, 0f, 40f), new Vector3(1f, 60f, 90f));
+            GreyboxStreetBuilder.Wall(parent, new Vector3(40f, 0f, 40f), new Vector3(1f, 60f, 90f));
         }
 
         // ---- who was here ----

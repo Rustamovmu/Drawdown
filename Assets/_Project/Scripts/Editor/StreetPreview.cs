@@ -41,8 +41,60 @@ namespace Drawdown.EditorTools
             Shot(folder, "19_weathervane", new Vector3(-15.6f, lake + 19.2f, 192f), new Vector3(-13.4f, lake + 20f, 196.5f));
             float yard = GreyboxStreetBuilder.GroundY(16f) + 0.32f;
             Shot(folder, "24_bosun", new Vector3(4.6f, yard + 1.25f, 11.4f), new Vector3(8f, yard + 0.55f, 13f));
+            Country(folder);
             LowTown(folder);
         }
+
+        static void Country(string folder)
+        {
+            Outside(folder, "70_junction", new Vector2(-9f, -31f), new Vector2(40f, -37f), 2.5f);
+            Outside(folder, "71_county_road_west", new Vector2(-58f, -36f), new Vector2(-120f, -48f), 3f);
+            Outside(folder, "72_in_the_forest", new Vector2(-96f, -96f), new Vector2(-110f, -120f), 2.2f);
+            Outside(folder, "73_back_lane", new Vector2(-159f, 20f), new Vector2(-150f, 50f), 2f);
+            Outside(folder, "74_the_lake", new Vector2(120f, 90f), new Vector2(90f, 190f), 0.5f);
+            Outside(folder, "75_dam_road", new Vector2(170f, -14f), new Vector2(182f, 26f), 2.5f);
+            Outside(folder, "76_forest_edge", new Vector2(30f, 20f), new Vector2(60f, 34f), 3f);
+            Before(folder, "80_filling_station", "Filling station", new Vector2(-7f, 17f), 2.4f);
+            Before(folder, "81_diner", "Diner", new Vector2(8f, 12f), 2f);
+            Before(folder, "82_sheriff", "Sheriff", new Vector2(8f, 14f), 2f);
+            Before(folder, "83_school", "School", new Vector2(-16f, 25f), 2.5f);
+            Before(folder, "84_trailer_park", "Trailer park", new Vector2(-16f, 18f), 1.5f);
+            Before(folder, "85_pump_station", "Pump station", new Vector2(11f, 15f), 1.6f);
+            Before(folder, "86_holt_cabin", "Holt cabin", new Vector2(8f, 13f), 1.8f);
+            Before(folder, "87_marsh_house", "Marsh house", new Vector2(-8f, 14f), 1.8f);
+            Before(folder, "88_kline_house", "Kline house", new Vector2(9f, 15f), 2f);
+            Before(folder, "89_lake_cabin", "Lake cabin", new Vector2(8f, 12f), 1.6f);
+            Outside(folder, "90_water_tower", new Vector2(-30f, -78f), new Vector2(-46f, -104f), 12f);
+            Inside(folder, "91_in_the_diner", "Diner", new Vector3(5.2f, 1.75f, 2.25f), new Vector3(-3f, 1.4f, 3f));
+            Inside(folder, "92_in_the_cabin", "Holt cabin", new Vector3(-2.6f, 2.15f, -1f), new Vector3(2.2f, 1.5f, 3.4f));
+            Inside(folder, "93_at_the_sheriffs", "Sheriff", new Vector3(4.6f, 2f, -1f), new Vector3(-3.6f, 1.4f, 4f));
+            Inside(folder, "94_in_the_shop", "Filling station", new Vector3(-0.5f, 1.8f, 3f), new Vector3(-4.2f, 1.2f, 7.8f));
+            Shot(folder, "95_the_dam", new Vector3(Land.DamX + 62f, Land.DamCrest + 12f, 176f), new Vector3(Land.DamX, Land.DamCrest - 9f, 200f));
+            Shot(folder, "96_on_the_dam", new Vector3(Land.DamX, Land.DamCrest + 1.7f, 124f), new Vector3(Land.DamX - 1.2f, Land.DamCrest + 1.2f, 190f));
+            Outside(folder, "97_welcome", new Vector2(-196f, -52f), new Vector2(-178f, -60f), 1.6f);
+            Shot(folder, "77_from_the_air", new Vector3(-150f, 95f, -190f), new Vector3(10f, -20f, 60f));
+        }
+
+        /// <summary>A building from its own front yard. x is to the right of whoever comes out of the door, y is metres in front of the middle of the plot.</summary>
+        static void Before(string folder, string name, string plotName, Vector2 stand, float targetHeight)
+        {
+            var plot = Land.Plot.Named(plotName);
+            Vector2 at = plot.Centre + plot.Turned(stand);
+            Shot(folder, name, new Vector3(at.x, Mathf.Max(plot.Height, Land.Drawn(at.x, at.y)) + 1.75f, at.y), new Vector3(plot.Centre.x, plot.Height + targetHeight, plot.Centre.y));
+        }
+
+        /// <summary>A view in a room, measured on the Blender model: x along the front, y up, z into the house.</summary>
+        static void Inside(string folder, string name, string plotName, Vector3 from, Vector3 to)
+        {
+            var plot = Land.Plot.Named(plotName);
+            var turn = Quaternion.Euler(0f, plot.Yaw, 0f);
+            var middle = new Vector3(plot.Centre.x, plot.Height, plot.Centre.y);
+            Shot(folder, name, middle + turn * new Vector3(-from.x, from.y, -from.z), middle + turn * new Vector3(-to.x, to.y, -to.z));
+        }
+
+        /// <summary>A view from eye height somewhere in the country.</summary>
+        static void Outside(string folder, string name, Vector2 from, Vector2 to, float targetHeight) =>
+            Shot(folder, name, new Vector3(from.x, Land.Drawn(from.x, from.y) + 1.75f, from.y), new Vector3(to.x, Land.Drawn(to.x, to.y) + targetHeight, to.y));
 
         /// <summary>What one frame costs at 1920 x 1080 from the places where most can be seen. Writes one line for each.</summary>
         [UnityEditor.MenuItem("Drawdown/Measure frame cost")]
@@ -81,6 +133,8 @@ namespace Drawdown.EditorTools
         {
             ("top of the street", new Vector3(0.6f, 1.9f, -0.6f), new Vector3(0f, 0.6f, 12f)),
             ("the shore", new Vector3(5.5f, -3.4f, 84f), new Vector3(2f, -7f, 150f)),
+            ("deep in the forest", new Vector3(-96f, Land.Drawn(-96f, -96f) + 1.75f, -96f), new Vector3(-110f, Land.Drawn(-110f, -120f) + 2f, -120f)),
+            ("along the county road", new Vector3(-58f, Land.Drawn(-58f, -36f) + 1.75f, -36f), new Vector3(-120f, Land.Drawn(-120f, -48f) + 3f, -48f)),
         };
 
         static void LowTown(string folder)

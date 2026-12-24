@@ -23,6 +23,17 @@ Since 24 December 2026 the town is no longer painted. Every surface is a photo s
 - **Pack the photos again** with `ArtSource/Materials/make_surfaces.py` and `make_ground.py`. The downloads themselves are not in the repository.
 - **Keep it affordable.** Drawdown > Measure frame cost prints what a frame costs. At 1920 x 1080 on an M3 Pro the street took 7 ms before the forest. The limit is 16.
 
+## The country
+
+`Land.cs` is the only place that knows the shape of the ground. Ground, forest, buildings, poles and (later) cars all ask it, so they cannot disagree. To move a house, change its line in `Land.Plots` and rebuild the street.
+
+- **Forest.** Real scanned plants from Poly Haven, made light in `ArtSource/Blender/forest.py`: up to 12,700 triangles close by, a fifth of that from 22 m, and one of eight pictures from 60 m. Nothing is stored in the scene; `Forest.cs` works out every place from the land and a few fixed numbers.
+- **Low sun, deep shade.** Trees are dark olive with orange edges. The forest floor is needles and ferns, open ground is tired yellow grass.
+- **Buildings are hollow.** `country.py` has a `House` with a real wall thickness, openings and rooms. A lit window is a room with a lamp in it, not a yellow square. Doors that can be entered stand open.
+- **People leave traces.** Every room gets at least one thing somebody put down a minute ago: a cup, a letter, an open till.
+- **Nothing real.** No existing brand, chain or place on any sign.
+- **Budget.** 16 ms a frame at 1920 x 1080 on an M3 Pro, measured with Drawdown > Measure frame cost. Deep forest is the hardest place.
+
 ## Palette
 
 | Use | Colours |

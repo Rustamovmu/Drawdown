@@ -104,9 +104,11 @@ namespace Drawdown.EditorTools
         public const int ScannedSurfaces = 10;
 
         /// <summary>The scanned surfaces, one below the other in a tall picture, read as a stack of separate ones.</summary>
-        public static Texture2DArray Scans(string set, string part, int layers)
+        public static Texture2DArray Scans(string set, string part, int layers) => Stack(Root + "/Surfaces/" + set + part + ".jpg", part == "Colour", layers);
+
+        /// <summary>One tall picture, read as a stack of square ones.</summary>
+        public static Texture2DArray Stack(string path, bool colour, int layers)
         {
-            string path = Root + "/Surfaces/" + set + part + ".jpg";
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) throw new System.IO.FileNotFoundException("Run the scripts in ArtSource/Materials first", path);
             var settings = new TextureImporterSettings();
@@ -116,7 +118,7 @@ namespace Drawdown.EditorTools
                 settings.textureShape = TextureImporterShape.Texture2DArray;
                 settings.flipbookColumns = 1;
                 settings.flipbookRows = layers;
-                settings.sRGBTexture = part == "Colour";
+                settings.sRGBTexture = colour;
                 settings.mipmapEnabled = true;
                 settings.wrapMode = TextureWrapMode.Repeat;
                 settings.filterMode = FilterMode.Trilinear;
@@ -208,7 +210,7 @@ namespace Drawdown.EditorTools
             return material;
         }
 
-        static Material LoadOrCreate(string name, Shader shader) => MaterialAt(Root + "/" + name + ".mat", shader);
+        internal static Material LoadOrCreate(string name, Shader shader) => MaterialAt(Root + "/" + name + ".mat", shader);
 
         internal static Material MaterialAt(string path, Shader shader)
         {
@@ -220,7 +222,7 @@ namespace Drawdown.EditorTools
         }
 
         /// <summary>One mesh for every power line, sagging between the poles.</summary>
-        public static void StringWires(Transform parent, IReadOnlyList<Vector3[]> anchors)
+        public static void StringWires(Transform parent, IReadOnlyList<Vector3[]> anchors, string name = "PowerLines")
         {
             const int segments = 12, sides = 3;
             const float radius = 0.013f;
@@ -251,10 +253,10 @@ namespace Drawdown.EditorTools
                 }
             }
 
-            string path = Root + "/PowerLines.asset";
+            string path = Root + "/" + name + ".asset";
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             bool isNew = mesh == null;
-            if (isNew) mesh = new Mesh { name = "PowerLines" };
+            if (isNew) mesh = new Mesh { name = name };
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);

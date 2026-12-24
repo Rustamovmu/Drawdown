@@ -1,0 +1,164 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Drawdown.EditorTools
+{
+    /// <summary>Puts the places outside town on their plots: the filling station, the diner, the sheriff, the school, the houses in the woods and the dam.</summary>
+    static class CountrySetup
+    {
+        static readonly Color Lamp = new Color(1f, 0.70f, 0.40f), Tube = new Color(1f, 0.86f, 0.64f);
+
+        public static void Add(Transform parent)
+        {
+            // Lights are measured on the Blender model, like the plots in town: x along the front, y negative towards the front.
+            var station = Building(parent, "FillingStation", "Filling station", Surface.Road);
+            Light(station, -3f, 5f, 2.6f, Tube, 5f, 8f);
+            Light(station, 3.8f, 5.4f, 2.7f, Tube, 4f, 8f);
+            Light(station, -0.2f, -3.6f, 3.7f, Tube, 14f, 12f);
+            var yard = Land.Plot.Named("Filling station");
+            var apron = GreyboxStreetBuilder.Box("Forecourt", GreyboxStreetBuilder.plots, new Vector3(yard.Centre.x, yard.Height - 0.56f, yard.Centre.y + 3.5f), new Vector3(yard.Half.x * 2f, 1.2f, yard.Half.y * 2f + 5f), GreyboxStreetBuilder.Mat("Forecourt", 0.4f, 0.39f, 0.37f));
+            apron.transform.rotation = Quaternion.Euler(0f, yard.Yaw, 0f);
+            var diner = Building(parent, "Diner", "Diner", Surface.Wood);
+            foreach (float x in new[] { -4.4f, 0f, 4.4f }) Light(diner, x, 2.2f, 2.35f, Lamp, 5f, 7f);
+            Light(diner, 0f, 0f, 4.6f, new Color(1f, 0.45f, 0.3f), 3f, 8f);
+            var sheriff = Building(parent, "Sheriff", "Sheriff", Surface.Wood);
+            Light(sheriff, -2.6f, 1.2f, 2.9f, Tube, 5f, 8f);
+            Light(sheriff, 1.6f, 0.6f, 2.9f, Tube, 3f, 6f);
+            Building(parent, "School", "School", Surface.Road);
+            var pumps = Building(parent, "PumpStation", "Pump station", Surface.Road);
+            Light(pumps, -2.4f, 2.4f, 3.1f, Tube, 4f, 7f);
+            Light(pumps, 2.2f, 2.4f, 3.1f, Tube, 3f, 7f);
+            Light(Building(parent, "HoltCabin", "Holt cabin", Surface.Wood), -0.3f, 0.6f, 2.2f, Lamp, 4f, 6.5f);
+            var marsh = Building(parent, "MarshHouse", "Marsh house", Surface.Wood);
+            Light(marsh, -2.6f, 0.2f, 2.1f, Lamp, 4f, 6f);
+            Light(marsh, 1.9f, 0.9f, 2.4f, Lamp, 4f, 6f);
+            var kline = Building(parent, "KlineHouse", "Kline house", Surface.Wood);
+            Light(kline, 3f, 0.4f, 2.3f, Lamp, 4f, 6f);
+            Light(kline, -2.2f, 0.8f, 2.6f, Lamp, 4f, 7f);
+            Building(parent, "LakeCabin", "Lake cabin", Surface.Wood);
+            Building(parent, "WaterTower", "Water tower", Surface.Road);
+
+            var park = Land.Plot.Named("Trailer park");
+            var names = new[] { "TrailerA", "TrailerB", "TrailerC" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                Vector2 at = park.Centre + park.Turned(new Vector2((i - 1) * 17.2f, i == 1 ? -3.5f : -1.5f));
+                var home = PellLakeArt.Place(names[i], parent, new Vector3(at.x, park.Height, at.y), park.Yaw + (i - 1) * 7f, Surface.Wood).transform;
+                Light(home, -4.6f, -2.6f, 2.2f, Lamp, 2.5f, 5f);
+            }
+
+            // The dam. Its top is level with the road that led over it.
+            var dam = PellLakeArt.Place("Dam", parent, new Vector3(Land.DamX, Land.DamCrest, (Land.DamSouth + Land.DamNorth) * 0.5f), 90f);
+            for (int i = 0; i <= 21; i += 6) Light(dam.transform, -76.6f + i * 7f, 1.1f, 4.4f, Lamp, 9f, 11f);
+            Debug.Log($"[Drawdown] Dam top {Land.DamCrest:F2}, ground beside it {Land.Drawn(Land.DamX, 113f):F2} and {Land.Drawn(Land.DamX, 271f):F2}");
+
+            BesideTheRoads(parent);
+        }
+
+        static Transform Building(Transform parent, string model, string plotName, Surface floor)
+        {
+            var plot = Land.Plot.Named(plotName);
+            var building = PellLakeArt.Place(model, parent, new Vector3(plot.Centre.x, plot.Height, plot.Centre.y), plot.Yaw, floor);
+            building.name = plotName;
+            return building.transform;
+        }
+
+        static void Light(Transform building, float x, float y, float z, Color colour, float strength, float range)
+        {
+            var turn = Quaternion.Euler(0f, building.eulerAngles.y, 0f);
+            GreyboxStreetBuilder.PointLight(building.parent, building.name + " light", building.position + turn * new Vector3(-x, z, -y), colour, strength, range);
+        }
+
+        // ---- poles, rails, signs ----
+
+        static void BesideTheRoads(Transform parent)
+        {
+            var county = Land.Roads.First(r => r.Name == "County road");
+            var damRoad = Land.Roads.First(r => r.Name == "Dam road");
+
+            var insulators = new[] { -1.05f, -0.55f, 0.55f, 1.05f };
+            var anchors = new List<Vector3[]>();
+            for (float d = 12f; d < county.Length - 8f; d += 34f)
+            {
+                var (at, along) = On(county, d);
+                Vector3 right = new Vector3(along.z, 0f, -along.x);
+                Vector3 foot = Stand(at + right * (county.Width * 0.5f + 2.9f));
+                if (Mathf.Abs(foot.x) < 9f) foot = Stand(foot + along * 14f);
+                float yaw = Mathf.Atan2(right.x, right.z) * Mathf.Rad2Deg;
+                PellLakeArt.Place("PowerPole", parent, foot, yaw);
+                anchors.Add(insulators.Select(i => foot + Quaternion.Euler(0f, yaw, 0f) * new Vector3(-0.15f, 8.84f, i)).ToArray());
+            }
+            PellLakeArt.StringWires(parent, anchors, "CountyLines");
+
+            // The dam road runs along the drop for its last stretch.
+            for (float d = damRoad.Length - 78f; d < damRoad.Length - 12f; d += 4f)
+            {
+                var (at, along) = On(damRoad, d);
+                Vector3 left = new Vector3(-along.z, 0f, along.x);
+                PellLakeArt.Place("GuardRail", parent, Stand(at + left * (damRoad.Width * 0.5f + 0.8f)), Mathf.Atan2(-left.x, -left.z) * Mathf.Rad2Deg);
+            }
+
+            Sign(parent, "WelcomeSign", county, 118f, 5.2f, 1f);
+            Sign(parent, "WelcomeSign", county, county.Length - 60f, 5.2f, -1f);
+            Sign(parent, "SignBend", county, 72f, 1.7f, 1f);
+            Sign(parent, "SignBend", county, county.Length - 118f, 1.7f, -1f);
+            Sign(parent, "SignDamRoad", county, Nearest(county, new Vector2(131f, -56f)), 1.9f, 1f);
+            Sign(parent, "SignStop", damRoad, 7f, 1.7f, -1f);
+            PellLakeArt.Place("SignStop", parent, new Vector3(-6.3f, GreyboxStreetBuilder.GroundY(-27.5f), -27.5f), 0f);
+
+            foreach (var (name, side) in new[] { ("Holt cabin", 5f), ("Marsh house", -5f), ("Kline house", 5f), ("Trailer park", 8f), ("Trailer park", 8.6f), ("Trailer park", 9.2f) })
+            {
+                var plot = Land.Plot.Named(name);
+                var road = name == "Trailer park" ? Land.Roads.First(r => r.Name == "Back lane") : county;
+                var (at, along) = On(road, Nearest(road, plot.Centre) + side);
+                Vector3 towards = new Vector3(plot.Centre.x - at.x, 0f, plot.Centre.y - at.z);
+                Vector3 across = new Vector3(along.z, 0f, -along.x);
+                if (Vector3.Dot(across, towards) < 0f) across = -across;
+                PellLakeArt.Place("Mailbox", parent, Stand(at + across * (road.Width * 0.5f + 1f)), Mathf.Atan2(-across.x, -across.z) * Mathf.Rad2Deg);
+            }
+        }
+
+        /// <summary>A sign for whoever drives along the road (way 1) or back along it (way -1), on their right.</summary>
+        static void Sign(Transform parent, string model, Land.Road road, float distance, float beside, float way)
+        {
+            var (at, along) = On(road, distance);
+            along *= way;
+            Vector3 right = new Vector3(along.z, 0f, -along.x);
+            PellLakeArt.Place(model, parent, Stand(at + right * (road.Width * 0.5f + beside)), Mathf.Atan2(-along.x, -along.z) * Mathf.Rad2Deg);
+        }
+
+        static Vector3 Stand(Vector3 at) => new Vector3(at.x, Land.Drawn(at.x, at.z), at.z);
+
+        static (Vector3 at, Vector3 along) On(Land.Road road, float distance)
+        {
+            for (int i = 1; i < road.Points.Length; i++)
+            {
+                float step = Vector3.Distance(road.Points[i - 1], road.Points[i]);
+                if (distance > step && i < road.Points.Length - 1)
+                {
+                    distance -= step;
+                    continue;
+                }
+                Vector3 along = road.Points[i] - road.Points[i - 1];
+                along.y = 0f;
+                return (Vector3.Lerp(road.Points[i - 1], road.Points[i], distance / step), along.normalized);
+            }
+            return (road.Points[0], Vector3.forward);
+        }
+
+        static float Nearest(Land.Road road, Vector2 to)
+        {
+            float best = float.MaxValue, at = 0f, gone = 0f;
+            for (int i = 0; i < road.Points.Length; i++)
+            {
+                if (i > 0) gone += Vector3.Distance(road.Points[i - 1], road.Points[i]);
+                float away = Vector2.Distance(new Vector2(road.Points[i].x, road.Points[i].z), to);
+                if (away >= best) continue;
+                best = away;
+                at = gone;
+            }
+            return at;
+        }
+    }
+}

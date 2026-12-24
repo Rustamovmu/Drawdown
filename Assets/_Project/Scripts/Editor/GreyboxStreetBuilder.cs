@@ -18,13 +18,14 @@ namespace Drawdown.EditorTools
         const string InputPath = "Assets/InputSystem_Actions.inputactions";
 
         // The road starts at z = 0 and runs downhill to the old shoreline at z = 90.
-        const float StreetLength = 90f;
-        const float SlopeDegrees = 4f;
-        const float BankLength = 14f;
-        const float BankDrop = 4f;
+        const float StreetLength = Land.StreetLength;
+        const float SlopeDegrees = Land.SlopeDegrees;
+        const float BankLength = Land.BankLength;
+        const float BankDrop = Land.BankDrop;
+        const float MeetsTheCountyRoad = -30.6f;
 
         static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
-        static Transform plots;
+        internal static Transform plots;
 
         // Amber means people, green means Old Pell. Nothing else gives off light.
         static readonly Color Amber = new Color(1f, 0.62f, 0.28f);
@@ -53,7 +54,9 @@ namespace Drawdown.EditorTools
             BuildGround(Group("Ground"));
             BuildBuildings(Today("Buildings"));
             BuildStreetlamps(Today("Streetlamps"));
+            CountrySetup.Add(Today("Out of town"));
             BuildShore(Group("Shore"));
+            var forest = ForestArt.Add(Group("Forest"));
             BuildOldPell(Today("Old Pell"));
             BuildBounds(Group("Bounds"));
             BuildLighting(Group("Lighting"));
@@ -65,6 +68,7 @@ namespace Drawdown.EditorTools
             WrenSetup.AddBody(wren);
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
             LowTownSetup.Add(wren);
+            ForestArt.Connect(forest);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -76,9 +80,12 @@ namespace Drawdown.EditorTools
         {
             // Both towns stand on this ground. Each material knows what it was like in the other one.
             Slab("Grass", parent, 0f, 90f, 0f, Mat("Grass", 0.36f, 0.33f, 0.19f), Surface.Grass, -20f);
-            Slab("Road", parent, 0f, 7f, 0.04f, Mat("Road", 0.16f, 0.16f, 0.17f), Surface.Road);
-            Slab("Pavement L", parent, -4.5f, 2f, 0.14f, Mat("Pavement", 0.42f, 0.41f, 0.39f), Surface.Road);
-            Slab("Pavement R", parent, 4.5f, 2f, 0.14f, Mat("Pavement", 0.42f, 0.41f, 0.39f), Surface.Road);
+            Slab("Road", parent, 0f, 7f, 0.04f, Mat("Road", 0.16f, 0.16f, 0.17f), Surface.Road, MeetsTheCountyRoad);
+            Slab("Pavement L", parent, -4.5f, 2f, 0.14f, Mat("Pavement", 0.42f, 0.41f, 0.39f), Surface.Road, MeetsTheCountyRoad + 1.5f);
+            Slab("Pavement R", parent, 4.5f, 2f, 0.14f, Mat("Pavement", 0.42f, 0.41f, 0.39f), Surface.Road, MeetsTheCountyRoad + 1.5f);
+
+            var country = Group("Country", parent).gameObject.AddComponent<LandGround>();
+            country.Configure(Mat("Country", 0.36f, 0.33f, 0.19f, 1f), Mat("County road", 0.16f, 0.16f, 0.17f, 2f), Mat("Back lane", 0.35f, 0.32f, 0.28f, 2f), Mat("Lake", 0.05f, 0.07f, 0.07f, 3f));
         }
 
         static void BuildBuildings(Transform parent)
@@ -143,7 +150,7 @@ namespace Drawdown.EditorTools
             var bank = Box("Bank", parent, Vector3.zero, new Vector3(90f, 1f, length + 0.6f), mud, Surface.Gravel);
             bank.transform.rotation = Quaternion.Euler(Mathf.Atan2(BankDrop, BankLength) * Mathf.Rad2Deg, 0f, 0f);
             bank.transform.position = new Vector3(0f, top - BankDrop * 0.5f, StreetLength + BankLength * 0.5f) - bank.transform.up * 0.5f;
-            Box("Lakebed", parent, new Vector3(0f, LakebedY - 0.5f, 234f), new Vector3(260f, 1f, 264f), mud, Surface.Mud);
+            Box("Lakebed", parent, new Vector3(0f, LakebedY - 0.5f, 164f), new Vector3(90f, 1f, 124f), mud, Surface.Mud); // the rest of the lake is Land's
 
             // The jetty still sits at the old waterline, so it now ends in mid-air.
             var built = Today("Built on the shore");
@@ -181,10 +188,15 @@ namespace Drawdown.EditorTools
 
         static void BuildBounds(Transform parent)
         {
-            Wall(parent, new Vector3(0f, 0f, -3f), new Vector3(90f, 40f, 1f));
-            Wall(parent, new Vector3(-40f, 0f, 110f), new Vector3(1f, 60f, 230f));
-            Wall(parent, new Vector3(40f, 0f, 110f), new Vector3(1f, 60f, 230f));
-            Wall(parent, new Vector3(0f, 0f, 222f), new Vector3(90f, 60f, 1f));
+            const float margin = 5f, wide = Land.East - Land.West, deep = Land.North - Land.South, middle = (Land.North + Land.South) * 0.5f;
+            Wall(parent, new Vector3(0f, 0f, Land.South + margin), new Vector3(wide, 160f, 1f));
+            Wall(parent, new Vector3(0f, 0f, Land.North - margin), new Vector3(wide, 160f, 1f));
+            Wall(parent, new Vector3(Land.West + margin, 0f, middle), new Vector3(1f, 160f, deep));
+            Wall(parent, new Vector3(Land.East - margin, 0f, middle), new Vector3(1f, 160f, deep));
+            // Nobody falls into the gorge behind the dam.
+            Wall(parent, new Vector3((Land.DamX + 5f + Land.East) * 0.5f, 0f, Land.DamSouth - 6f), new Vector3(Land.East - Land.DamX - 5f, 60f, 1f));
+            Wall(parent, new Vector3((Land.DamX + 5f + Land.East) * 0.5f, 0f, Land.DamNorth + 6f), new Vector3(Land.East - Land.DamX - 5f, 60f, 1f));
+            Wall(parent, new Vector3(Land.DamX + 4.2f, 0f, (Land.DamSouth + Land.DamNorth) * 0.5f), new Vector3(0.6f, 60f, Land.DamNorth - Land.DamSouth + 12f));
         }
 
         static void BuildLighting(Transform parent)
@@ -204,9 +216,9 @@ namespace Drawdown.EditorTools
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = reflections;
             RenderSettings.reflectionIntensity = 0.42f;
-            RenderSettings.ambientSkyColor = new Color(0.50f, 0.53f, 0.68f); // measured from the photo, a little calmer
-            RenderSettings.ambientEquatorColor = new Color(0.46f, 0.41f, 0.45f);
-            RenderSettings.ambientGroundColor = new Color(0.17f, 0.14f, 0.13f);
+            RenderSettings.ambientSkyColor = new Color(0.60f, 0.64f, 0.78f); // measured from the photo, a little calmer
+            RenderSettings.ambientEquatorColor = new Color(0.56f, 0.52f, 0.54f);
+            RenderSettings.ambientGroundColor = new Color(0.24f, 0.21f, 0.18f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = FogColour;
@@ -218,6 +230,10 @@ namespace Drawdown.EditorTools
             AssetDatabase.CreateAsset(profile, profilePath);
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.value = TonemappingMode.ACES;
+            var grade = profile.Add<ColorAdjustments>(true);
+            grade.postExposure.value = 0.55f;
+            grade.contrast.value = 6f;
+            grade.saturation.value = -6f;
             var bloom = profile.Add<Bloom>(true);
             bloom.intensity.value = 0.6f;
             bloom.threshold.value = 1f;
@@ -231,7 +247,7 @@ namespace Drawdown.EditorTools
             volume.sharedProfile = profile;
         }
 
-        public static Color FogColour => new Color(0.40f, 0.365f, 0.41f);
+        public static Color FogColour => new Color(0.40f, 0.385f, 0.415f);
 
         static GameObject BuildPlayer()
         {
@@ -295,7 +311,7 @@ namespace Drawdown.EditorTools
             return group;
         }
 
-        static GameObject Box(string name, Transform parent, Vector3 centre, Vector3 size, Material material, Surface surface = Surface.Road)
+        internal static GameObject Box(string name, Transform parent, Vector3 centre, Vector3 size, Material material, Surface surface = Surface.Road)
         {
             var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
             box.name = name;
@@ -357,14 +373,18 @@ namespace Drawdown.EditorTools
             switch (name)
             {
                 case "Road": return (new Vector4(asphalt, leaves, 0.30f, 2.8f), new Vector4(0.55f, 0.35f, 1f, 1f));
+                case "Forecourt": return (new Vector4(slabs, leaves, 0.22f, 3.4f), new Vector4(0.5f, 0.32f, 0.7f, 0f));
                 case "Pavement": return (new Vector4(slabs, leaves, 0.36f, 2.6f), new Vector4(0.30f, 0.30f, 0.6f, 0f));
                 case "Gravel": return (new Vector4(gravel, leaves, 0.32f, 2f), new Vector4(0.3f, 0.25f, 0.5f, 0f));
+                case "County road": return (new Vector4(asphalt, leaves, 0.30f, 2.8f), new Vector4(0.55f, 0.35f, 1f, 1f));
+                case "Back lane": return (new Vector4(gravel, leaves, 0.30f, 2f), new Vector4(0.52f, 0.35f, 0.9f, 0f));
                 case "Mud": return (new Vector4(mud, path, 0.42f, 3f), new Vector4(0.6f, 0.45f, 0f, 0f));
-                default: return (new Vector4(moss, leaves, 0.52f, 2.4f), new Vector4(0f, 0.12f, 0f, 0f));
+                default: return (new Vector4(moss, leaves, 0.40f, 2.4f), new Vector4(0f, 0.12f, 0f, 0f));
             }
         }
 
-        static Material Mat(string name, float r, float g, float b)
+        /// <summary>land: 0 for a slab, 1 for open country, 2 for a road that winds, 3 for water.</summary>
+        internal static Material Mat(string name, float r, float g, float b, float land = 0f)
         {
             if (Materials.TryGetValue(name, out var cached)) return cached;
             string path = ArtFolder + "/" + name + ".mat";
@@ -381,6 +401,7 @@ namespace Drawdown.EditorTools
             foreach (string part in new[] { "Colour", "Normal", "Mask" }) material.SetTexture("_Ground" + part, PellLakeArt.Scans("Ground", part, 8));
             var (earth, damp) = Earth(name);
             material.SetFloat("_Scan", 1f);
+            material.SetFloat("_Land", land);
             material.SetVector("_Earth", earth);
             material.SetVector("_Damp", damp);
             var (colour, wet, stones) = LowTownSetup.Underfoot(name);

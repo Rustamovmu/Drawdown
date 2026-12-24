@@ -92,8 +92,9 @@ class Frame:
 class Model:
     def __init__(self, name, seed):
         self.name, self.rng = name, random.Random(seed)
-        self.v, self.f, self.c, self.m, self.s, self.k = [], [], [], [], [], []
+        self.v, self.f, self.c, self.m, self.s, self.k, self.w = [], [], [], [], [], [], []
         self.kind = None
+        self.whole = None  # set to a direction, and the picture runs on from piece to piece along it
         self.M = Matrix.Identity(4)
 
     @contextmanager
@@ -118,6 +119,7 @@ class Model:
         self.m.append(mat)
         self.s.append(smooth)
         self.k.append(usually(tuple(colour[:3])) if self.kind is None else self.kind)
+        self.w.append(self.whole)
 
     def hexa(self, p, colour, mat=PAINTED):
         """Eight corners: the lower four anticlockwise seen from above, then the upper four."""
@@ -382,7 +384,7 @@ class Model:
         bpy.data.objects.remove(ob)
 
     # ---- finish ----
-    def lay(self, corners, normal, kind):
+    def lay(self, corners, normal, kind, whole=None):
         """Where each corner lies on the photo of what it is made of. Grain runs along the longest side."""
         if kind == PLAIN:
             return kind, [(0, 0)] * len(corners)
@@ -390,20 +392,25 @@ class Model:
         along = max(sides, key=lambda s: s.length)
         if along.length < 1e-6 or normal.length < 1e-6:
             return kind, [(0, 0)] * len(corners)
+        if whole is not None:
+            along = Vector(whole) - normal * normal.dot(Vector(whole))
+            if along.length < 1e-3:
+                along = normal.orthogonal()
         along = along.normalized()
         up = normal.cross(along)
         a, b = [p.dot(along) for p in corners], [p.dot(up) for p in corners]
         low, wide = min(b), max(b) - min(b)
         if kind in PLANKS and wide > 0.36:
             kind = ENAMELLED  # too wide for one board: a smooth painted panel
-        shift = self.rng.random()
+        shift = 0.0 if whole is not None else self.rng.random()
         if kind in PLANKS:
             top, bottom = self.rng.choice(PLANKS[kind])
             edge = 0.13 * (bottom - top)
             v0, v1 = 1 - (bottom - edge) / 2048, 1 - (top + edge) / 2048
             size = 2048 * 0.17 / (bottom - top)  # a board in the photo is about 17 cm wide
             return kind, [(x / size + shift, v0 + (y - low) / max(wide, 0.02) * (v1 - v0)) for x, y in zip(a, b)]
-        return kind, [(x / ACROSS[kind] + shift, y / ACROSS[kind] + shift * 7) for x, y in zip(a, b)]
+        across = 2.3 if kind == BRICKS and whole is not None else ACROSS[kind]  # a whole wall shows the photo at its real size
+        return kind, [(x / across + shift, y / across + shift * 7) for x, y in zip(a, b)]
 
     def finish(self, sag=0.05, lean=(0.0, 0.0), rays=12, reach=1.6, ground=True,
                dirt_height=0.42, dirt_colour=MUD, dirt_most=0.72):
@@ -434,7 +441,7 @@ class Model:
         grain = mesh.uv_layers.new(name="Grain")
         k = 0
         for poly in mesh.polygons:
-            kind, places = self.lay([self.v[i] for i in poly.vertices], poly.normal, self.k[poly.index])
+            kind, places = self.lay([self.v[i] for i in poly.vertices], poly.normal, self.k[poly.index], self.w[poly.index])
             for loop, place in zip(poly.loop_indices, places):
                 grain.data[loop].uv = place
             base, n, mid = self.c[poly.index], poly.normal, poly.center

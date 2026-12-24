@@ -30,6 +30,9 @@ namespace Drawdown
             ApplyHeight(settings.standingHeight);
         }
 
+        void OnEnable() => Forest.Walkers.Add(transform);
+        void OnDisable() => Forest.Walkers.Remove(transform);
+
         public void Tick(Vector2 move, bool run, bool crouch, float cameraYaw, float deltaTime)
         {
             if (deltaTime <= 0f) return;
@@ -112,7 +115,7 @@ namespace Drawdown
                     obstacleMask, QueryTriggerInteraction.Ignore)
                 && hit.collider.TryGetComponent(out SurfaceTag tag))
             {
-                return tag.surface;
+                return tag.At(hit.point);
             }
             return Surface.Road;
         }

@@ -6,5 +6,7 @@ namespace Drawdown
     public class SurfaceTag : MonoBehaviour
     {
         public Surface surface = Surface.Road;
+
+        public virtual Surface At(Vector3 point) => surface;
     }
 }

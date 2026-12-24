@@ -12,6 +12,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clean import forget_where  # noqa: E402
 from kit import *  # noqa: E402,F403
+import country  # noqa: E402
 import dog  # noqa: E402
 import houses  # noqa: E402
 import landmarks  # noqa: E402
@@ -280,7 +281,7 @@ def streetlamp():
 
 
 MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS, **low_town.MODELS,
-          **dog.MODELS, **recorder.MODELS}
+          **dog.MODELS, **recorder.MODELS, **country.MODELS}
 
 
 def preview(path, distance, height):

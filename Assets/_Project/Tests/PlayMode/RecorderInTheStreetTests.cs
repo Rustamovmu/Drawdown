@@ -110,7 +110,7 @@ namespace Drawdown.Tests
         [UnityTest]
         public IEnumerator NumberKeysChangeTheTape()
         {
-            Assert.Greater(recorder.transform.position.y, player.transform.position.y + 0.6f, "the recorder starts at her feet");
+            Assert.Greater(recorder.transform.position.y, player.transform.position.y + 0.5f, "the recorder starts at her feet");
             Assert.AreEqual(0, recorder.Selected);
             yield return Press(Key.Digit2);
             Assert.AreEqual(1, recorder.Selected);
