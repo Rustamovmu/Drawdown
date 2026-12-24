@@ -41,6 +41,21 @@ namespace Drawdown.EditorTools
             Shot(folder, "19_weathervane", new Vector3(-15.6f, lake + 19.2f, 192f), new Vector3(-13.4f, lake + 20f, 196.5f));
             float yard = GreyboxStreetBuilder.GroundY(16f) + 0.32f;
             Shot(folder, "24_bosun", new Vector3(4.6f, yard + 1.25f, 11.4f), new Vector3(8f, yard + 0.55f, 13f));
+            LowTown(folder);
+        }
+
+        static void LowTown(string folder)
+        {
+            LowTownSetup.LookAt(Town.LowTown);
+            Street(folder, "51_low_town_street", new Vector2(0.8f, 26f), new Vector2(-0.5f, 80f), 6f);
+            Street(folder, "52_low_town_wave", new Vector2(-2.4f, 52f), new Vector2(3f, 88f), 8f);
+            Street(folder, "53_low_town_chapel", new Vector2(2.8f, 64f), new Vector2(-1f, 80f), 8.5f);
+            Street(folder, "54_low_town_runners", new Vector2(-1.8f, 50.5f), new Vector2(1.5f, 60f), 1.2f);
+            Street(folder, "55_low_town_left", new Vector2(2.6f, 20f), new Vector2(-12f, 31f), 2.2f);
+            Street(folder, "56_low_town_right", new Vector2(-2.6f, 27f), new Vector2(12f, 38f), 2.6f);
+            Street(folder, "57_low_town_uphill", new Vector2(1.5f, 66f), new Vector2(-1f, 30f), 2.4f);
+            Shot(folder, "58_low_town_above", new Vector3(-30f, 20f, 8f), new Vector3(4f, -4f, 62f));
+            LowTownSetup.LookAt(Town.PellLake);
         }
 
         /// <summary>A view from eye height on the road, given as x and z.</summary>
@@ -52,6 +67,7 @@ namespace Drawdown.EditorTools
         {
             var camera = new GameObject("Preview camera").AddComponent<Camera>();
             GreyboxStreetBuilder.ConfigureCamera(camera);
+            camera.backgroundColor = RenderSettings.fogColor;
             camera.transform.position = position;
             camera.transform.LookAt(lookAt);
             var target = new RenderTexture(1600, 900, 24) { antiAliasing = 4 };

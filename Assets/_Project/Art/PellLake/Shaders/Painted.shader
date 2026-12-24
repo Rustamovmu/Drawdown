@@ -4,25 +4,18 @@ Shader "Drawdown/Painted"
     Properties
     {
         _Tint ("Tint", Color) = (1, 1, 1, 1)
+        _BaseMap ("Picture", 2D) = "white" {}
+        [HDR] _Emission ("Glow", Color) = (0, 0, 0, 1)
         _Smoothness ("Smoothness", Range(0, 1)) = 0.12
+        _Paint ("Painted colours", Range(0, 1)) = 1
         _Brush ("Brush variation", Range(0, 0.5)) = 0.16
         _BrushScale ("Brush scale", Float) = 2.6
+        [Enum(Both, 0, Pell Lake, 1, Low Town, 2)] _World ("Belongs to", Float) = 0
     }
 
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
-
-        HLSLINCLUDE
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-        CBUFFER_START(UnityPerMaterial)
-            half4 _Tint;
-            half _Smoothness;
-            half _Brush;
-            float _BrushScale;
-        CBUFFER_END
-        ENDHLSL
 
         Pass
         {
@@ -41,12 +34,17 @@ Shader "Drawdown/Painted"
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "TwoTowns.hlsl"
+
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 half4 colour : COLOR;
+                float2 uv : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -58,26 +56,10 @@ Shader "Drawdown/Painted"
                 half3 normalWS : TEXCOORD2;
                 half3 paint : TEXCOORD3;
                 half fog : TEXCOORD4;
+                float2 uv : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
-
-            float Hash(float3 p)
-            {
-                p = frac(p * 0.3183099 + 0.1);
-                p *= 17.0;
-                return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
-            }
-
-            float Noise(float3 x)
-            {
-                float3 i = floor(x), f = frac(x);
-                f = f * f * (3.0 - 2.0 * f);
-                return lerp(lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x),
-                                 lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y),
-                            lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x),
-                                 lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z);
-            }
 
             Varyings Vert(Attributes input)
             {
@@ -89,8 +71,9 @@ Shader "Drawdown/Painted"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.paint = SRGBToLinear(input.colour.rgb);
+                output.paint = lerp(1.0, SRGBToLinear(input.colour.rgb), _Paint);
                 output.fog = ComputeFogFactor(output.positionCS.z);
+                output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 return output;
             }
 
@@ -98,6 +81,7 @@ Shader "Drawdown/Painted"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                float edge = KeepToItsTown(input.positionWS);
 
                 // Broad patches of thicker and thinner paint, plus streaks left by rain.
                 float3 p = input.positionOS * _BrushScale;
@@ -106,11 +90,12 @@ Shader "Drawdown/Painted"
                 half brush = 1.0 + _Brush * (patches + streaks - 1.0);
 
                 SurfaceData surface = (SurfaceData)0;
-                surface.albedo = input.paint * _Tint.rgb * brush;
+                surface.albedo = input.paint * _Tint.rgb * brush * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
                 surface.smoothness = _Smoothness;
                 surface.occlusion = 1;
                 surface.alpha = 1;
                 surface.normalTS = half3(0, 0, 1);
+                surface.emission = _Emission.rgb + EdgeLight(edge, input.positionWS);
 
                 InputData lighting = (InputData)0;
                 lighting.positionWS = input.positionWS;
@@ -135,39 +120,13 @@ Shader "Drawdown/Painted"
             Name "ShadowCaster"
             Tags { "LightMode" = "ShadowCaster" }
             ColorMask 0
-
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma multi_compile_instancing
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
-
-            float3 _LightDirection;
-            float3 _LightPosition;
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS : NORMAL;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
-            float4 Vert(Attributes input) : SV_POSITION
-            {
-                UNITY_SETUP_INSTANCE_ID(input);
-                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
-                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
-                    float3 direction = normalize(_LightPosition - positionWS);
-                #else
-                    float3 direction = _LightDirection;
-                #endif
-                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, direction));
-                return ApplyShadowClamping(positionCS);
-            }
-
-            half4 Frag() : SV_Target { return 0; }
+            #define DRAWDOWN_SHADOWS
+            #include "TwoTownsPasses.hlsl"
             ENDHLSL
         }
 
@@ -176,21 +135,11 @@ Shader "Drawdown/Painted"
             Name "DepthOnly"
             Tags { "LightMode" = "DepthOnly" }
             ColorMask R
-
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-
-            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
-
-            float4 Vert(Attributes input) : SV_POSITION
-            {
-                UNITY_SETUP_INSTANCE_ID(input);
-                return TransformObjectToHClip(input.positionOS.xyz);
-            }
-
-            half Frag(float4 positionCS : SV_POSITION) : SV_Target { return positionCS.z; }
+            #include "TwoTownsPasses.hlsl"
             ENDHLSL
         }
 
@@ -198,25 +147,12 @@ Shader "Drawdown/Painted"
         {
             Name "DepthNormals"
             Tags { "LightMode" = "DepthNormals" }
-
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; half3 normalWS : TEXCOORD0; };
-
-            Varyings Vert(Attributes input)
-            {
-                Varyings output;
-                UNITY_SETUP_INSTANCE_ID(input);
-                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                return output;
-            }
-
-            half4 Frag(Varyings input) : SV_Target { return half4(NormalizeNormalPerPixel(input.normalWS), 0); }
+            #define DRAWDOWN_NORMALS
+            #include "TwoTownsPasses.hlsl"
             ENDHLSL
         }
     }

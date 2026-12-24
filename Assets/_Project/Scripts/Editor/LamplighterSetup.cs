@@ -20,19 +20,24 @@ namespace Drawdown.EditorTools
         static readonly Color Green = new Color(0.45f, 1f, 0.72f);
         static readonly Color Deep = new Color(0.17f, 1f, 0.48f);
 
+        /// <summary>The rounds it walks in Old Pell, there and back.</summary>
+        public static Vector3[] Rounds { get; private set; }
+
+        public static NavMeshSurface Map { get; private set; }
+
         public static void Add(Transform parent, GameObject wren, float lakebed)
         {
-            DrawMap(parent, lakebed);
+            // Only the old village: it does not climb up to the houses where people still live.
+            Map = DrawMap(parent, new Bounds(new Vector3(0f, lakebed + 1.5f, 172f), new Vector3(76f, 6f, 94f)), MapPath);
 
-            var rounds = GreyboxStreetBuilder.OldPellLamps.Select((lamp, i) => OnMap(new Vector3(lamp.x + (i % 2 == 0 ? -BesideTheLamp : BesideTheLamp), lakebed, lamp.z - 0.6f))).ToList();
-            rounds.AddRange(rounds.Skip(1).Take(rounds.Count - 2).Reverse().ToArray()); // and back the same way
-            var step = RecorderSetup.Cue("LamplighterStep", "THE TALL ONE", 22f, "Lamplighter/Step1", "Lamplighter/Step2", "Lamplighter/Step3");
+            Rounds = ThereAndBack(GreyboxStreetBuilder.OldPellLamps.Select((lamp, i) => new Vector3(lamp.x + (i % 2 == 0 ? -BesideTheLamp : BesideTheLamp), lakebed, lamp.z - 0.6f)));
+            var step = RecorderSetup.MadeIn(Town.LowTown, RecorderSetup.Cue("LamplighterStep", "THE TALL ONE", 22f, "Lamplighter/Step1", "Lamplighter/Step2", "Lamplighter/Step3"));
 
             var it = new GameObject("Lamplighter");
             it.transform.SetParent(parent, false);
-            it.transform.SetPositionAndRotation(rounds[2], Quaternion.Euler(0f, 180f, 0f));
+            it.transform.SetPositionAndRotation(Rounds[2], Quaternion.Euler(0f, 180f, 0f));
             var mind = it.AddComponent<Lamplighter>();
-            mind.Configure(wren.transform, step, rounds.ToArray());
+            mind.Configure(wren.transform, step, Rounds);
 
             var model = PellLakeArt.PlaceAnimated(Model, it.transform, "Idle", "Walk", "Hunt", "Listen", "Search");
             var body = model.GetComponentInChildren<SkinnedMeshRenderer>();
@@ -67,19 +72,25 @@ namespace Drawdown.EditorTools
 
         // ---- where it can walk ----
 
-        static void DrawMap(Transform parent, float lakebed)
+        internal static NavMeshSurface DrawMap(Transform parent, Bounds within, string path)
         {
-            // Only the old village: it does not climb up to the houses where people still live.
             var surface = new GameObject("Where it can walk").AddComponent<NavMeshSurface>();
             surface.transform.SetParent(parent, false);
             surface.collectObjects = CollectObjects.Volume;
-            surface.center = new Vector3(0f, lakebed + 1.5f, 172f);
-            surface.size = new Vector3(76f, 6f, 94f);
+            surface.center = within.center;
+            surface.size = within.size;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
             Physics.SyncTransforms();
             surface.BuildNavMesh();
-            AssetDatabase.DeleteAsset(MapPath);
-            AssetDatabase.CreateAsset(surface.navMeshData, MapPath);
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(surface.navMeshData, path);
+            return surface;
+        }
+
+        internal static Vector3[] ThereAndBack(System.Collections.Generic.IEnumerable<Vector3> spots)
+        {
+            var there = spots.Select(OnMap).ToArray();
+            return there.Concat(there.Skip(1).Take(there.Length - 2).Reverse()).ToArray();
         }
 
         static Vector3 OnMap(Vector3 spot)

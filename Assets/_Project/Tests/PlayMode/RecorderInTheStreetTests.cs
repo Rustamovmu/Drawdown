@@ -129,8 +129,8 @@ namespace Drawdown.Tests
             yield return null;
             yield return null;
             Assert.AreEqual(TapeRecorder.State.Recording, recorder.Mode, "holding R did nothing");
-            yield return WaitFor(() => heard.Any(s => !s.FromTape), 7f, "the dog never barked");
-            DogBark = heard.First(s => !s.FromTape).Cue;
+            yield return WaitFor(() => heard.Any(s => !s.FromTape && !s.Echo), 7f, "the dog never barked");
+            DogBark = heard.First(s => !s.FromTape && !s.Echo).Cue;
             Assert.IsTrue(dog.GetComponent<AudioSource>().isPlaying, "the dog made no sound");
             Assert.IsTrue(Part("Record lamp").activeInHierarchy, "the lamp is off while recording");
             yield return Picture("23_recording", dog.transform.position + Vector3.up * 0.5f);

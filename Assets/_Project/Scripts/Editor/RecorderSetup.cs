@@ -40,7 +40,7 @@ namespace Drawdown.EditorTools
             shape.height = 1.05f;
 
             Place3D(bosun.AddComponent<AudioSource>(), nearest: 5f, furthest: 70f);
-            bosun.AddComponent<Dog>().Configure(Cue("DogBark", "DOG BARK", 30f, "Recordings/DogBark1", "Recordings/DogBark2", "Recordings/DogBark3"));
+            bosun.AddComponent<Dog>().Configure(MadeIn(Town.PellLake, Cue("DogBark", "DOG BARK", 30f, "Recordings/DogBark1", "Recordings/DogBark2", "Recordings/DogBark3")));
         }
 
         /// <summary>A sound that can be recorded: what Wren writes on the tape, how far it carries, and its takes.</summary>
@@ -56,6 +56,14 @@ namespace Drawdown.EditorTools
             cue.label = label;
             cue.carry = carry;
             cue.clips = takes.Select(Sound).ToArray();
+            EditorUtility.SetDirty(cue);
+            return cue;
+        }
+
+        /// <summary>Played in the other town, where the street is thin, this sound opens the way to its own.</summary>
+        internal static SoundCue MadeIn(Town town, SoundCue cue)
+        {
+            cue.town = town;
             EditorUtility.SetDirty(cue);
             return cue;
         }
@@ -121,7 +129,7 @@ namespace Drawdown.EditorTools
             lamp.transform.SetParent(root.transform, false);
             lamp.transform.localPosition = new Vector3(0.004f, 0.058f, -0.018f);
             lamp.transform.localScale = Vector3.one * 0.016f;
-            lamp.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/PellLake/Glow.mat");
+            lamp.GetComponent<MeshRenderer>().sharedMaterial = PellLakeArt.Paint("Glow", Town.Both);
             lamp.SetActive(false);
 
             var speaker = Source("Speaker", root.transform, 3.5f, 45f, 1f);

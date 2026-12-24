@@ -272,28 +272,25 @@ def mercantile():
     return surface(m, sag=0.12), 17.0, 2.3
 
 
-def chapel():
-    """The tower you can see from the street. The clock stopped when the water reached it."""
-    m = Model("OldPellChapel", 117)
-    lean = tilt(-0.02, 0.032)
-    m.M = lean
+def tower(m, lean, base, stone, doorway, door, iron, brass, roof_c, missing):
+    """Clock, belfry and spire. The ruin and the chapel of 1954 are the same tower, thirty-three years apart."""
     h, deck, FULL = 2.15, 10.2, 4.3
-    m.core(-h, h, -h, h, DEEP - 0.3, deck)
+    m.M = lean
+    m.core(-h, h, -h, h, base - 0.3, deck)
     sides = [Frame((-h, -h, 0), (1, 0, 0)), Frame((h, -h, 0), (0, 1, 0)), Frame((h, h, 0), (-1, 0, 0)), Frame((-h, h, 0), (0, -1, 0))]
-    stone = lambda z: mix(mix(STONE, BONE, 0.12), WEED, max(0.08, min(0.6, 0.62 - z * 0.055)))  # noqa: E731
     for i, F in enumerate(sides):
-        holes = [(1.62, 2.68, 3.2, 5.35)] + ([(1.2, 3.1, -1, 1.45)] if i == 0 else [])
-        masonry(m, F, FULL, DEEP, deck, stone, holes, h=(0.27, 0.4), w=(0.45, 0.95), depth=0.09)
+        holes = [(1.62, 2.68, 3.2, 5.35)] + ([doorway] if i == 0 else [])
+        masonry(m, F, FULL, base, deck, stone, holes, h=(0.27, 0.4), w=(0.45, 0.95), depth=0.09)
         lancet(m, F, 2.15, 4.25, 0.78, 1.85, STONE, GLASS)
         for h0 in (2.6, 6.6):
             m.fbox(F, -0.1, FULL + 0.1, h0, h0 + 0.16, 0, 0.15, m.jit(STONE, 0.08), d1_top=0.11)
-    lancet(m, sides[0], 2.15, 0.1, 1.6, 2.4, STONE, GLASS)  # only the head of the door is above the mud
+    lancet(m, sides[0], 2.15, *door, STONE, GLASS)
     # Eight minutes to midnight, on every face but the back.
     for F in (sides[0], sides[1], sides[3]):
         a, z = FULL / 2, 8.35
         disc(m, F, a, z, 1.12, 0.10, m.jit(STONE), 28)
         disc(m, F, a, z, 0.98, 0.115, rgb("73FFB8"), 28, mat=OLDGLOW)
-        ring(m, F.pt(a, z, 0.11), F.u, (0, 0, 1), 1.05, 0.075, [mix(BLACK, WEED, 0.3)], 28, 6)
+        ring(m, F.pt(a, z, 0.11), F.u, (0, 0, 1), 1.05, 0.075, [iron], 28, 6)
         for k in range(12):
             t = k * math.pi / 6
             r0 = 0.72 if k % 3 == 0 else 0.8
@@ -320,7 +317,6 @@ def chapel():
     m.box((0, 0, 12.62), (3.2, 0.22, 0.24), m.jit(WET))
     # The bell, stuck in the middle of a swing.
     m.M = lean @ Matrix.Translation((0, 0, 12.5)) @ Matrix.Rotation(0.42, 4, "X")
-    brass = mix(mix(MUSTARD, RUST, 0.3), WEED, 0.4)
     m.tube([(0, 0, -z) for z in (1.55, 1.47, 1.2, 0.7, 0.4, 0.26, 0.2)], [0.74, 0.70, 0.55, 0.43, 0.36, 0.2, 0.05], m.jit(brass), 18, caps=False)
     m.tube([(0, 0, -z) for z in (1.54, 1.2, 0.7, 0.45)], [0.70, 0.52, 0.40, 0.05], BLACK, 18, caps=False, inside=True)
     m.tube([(0, 0, -0.5), (0, 0.12, -1.55)], [0.03, 0.05], BLACK, 6)
@@ -328,10 +324,20 @@ def chapel():
     ring(m, (0.95, 0, -0.05), (0, 1, 0), (0, 0, 1), 0.72, 0.035, [m.jit(WET)], 24, 5)
     m.M = lean
     m.box((0, 0, 13.34), (4.8, 4.8, 0.2), m.jit(STONE, 0.05))
-    hip_roof(m, 4.5, 4.5, 13.5, 5.6, drown(TAR, 0.35), STONE, over=0.2, missing=0.1)
+    hip_roof(m, 4.5, 4.5, 13.5, 5.6, roof_c, STONE, over=0.2, missing=missing)
     m.tube([(0, 0, 18.9), (0.03, 0, 19.7), (0.2, 0.02, 20.5)], 0.035, BLACK, 6)
     V = Frame((0.12, 0.01, 20.05), (0.9, -0.45, 0))
     both(m, [V.pt(a, z, 0) for a, z in ((-0.62, 0.2), (-0.4, 0.04), (-0.1, 0.13), (0.3, 0.15), (0.6, 0.0), (0.3, -0.13), (-0.1, -0.13), (-0.4, -0.03), (-0.62, -0.18), (-0.52, 0.01))], BLACK)
+    return h
+
+
+def chapel():
+    """The tower you can see from the street. The clock stopped when the water reached it."""
+    m = Model("OldPellChapel", 117)
+    stone = lambda z: mix(mix(STONE, BONE, 0.12), WEED, max(0.08, min(0.6, 0.62 - z * 0.055)))  # noqa: E731
+    # Only the head of the door is above the mud.
+    h = tower(m, tilt(-0.02, 0.032), DEEP, stone, (1.2, 3.1, -1, 1.45), (0.1, 1.6, 2.4), mix(BLACK, WEED, 0.3),
+              mix(mix(MUSTARD, RUST, 0.3), WEED, 0.4), drown(TAR, 0.35), 0.1)
 
     # The nave, sunk to its eaves behind the tower.
     m.M = tilt(0.035, -0.03)
@@ -354,12 +360,9 @@ def chapel():
     return surface(m, sag=0), 31.0, 8.6
 
 
-def old_lamp():
-    """The streetlamps burned gas until the last night. Nobody has worked out what they burn now."""
-    m = Model("OldPellLamp", 118)
-    m.M = tilt(0.05, 0.09)
-    iron = mix(BLACK, WEED, 0.4)
-    m.tube([(0, 0, z) for z in (-1.4, 0.32, 0.36, 0.5, 0.55, 2.5, 2.54, 2.62, 2.66, 2.9)],
+def lamp_post(m, iron, foot):
+    """Cast iron, with a lantern on top and a bar to lean the ladder on."""
+    m.tube([(0, 0, z) for z in (foot, 0.32, 0.36, 0.5, 0.55, 2.5, 2.54, 2.62, 2.66, 2.9)],
            [0.15, 0.14, 0.17, 0.17, 0.085, 0.06, 0.1, 0.1, 0.055, 0.07], m.jit(iron), 10)
     m.tube([(-0.36, 0, 2.7), (0.36, 0, 2.7)], 0.02, m.jit(iron), 6)
     m.box((0, 0, 2.93), (0.3, 0.3, 0.05), m.jit(iron))
@@ -370,6 +373,14 @@ def old_lamp():
     m.box((0, 0, 3.49), (0.46, 0.46, 0.06), m.jit(iron))
     m.box((0, 0, 3.61), (0.4, 0.4, 0.2), m.jit(iron), taper=0.35)
     m.tube([(0, 0, 3.7), (0, 0, 3.78), (0, 0, 3.84), (0, 0, 3.95)], [0.03, 0.06, 0.03, 0.008], m.jit(iron), 8)
+
+
+def old_lamp():
+    """The streetlamps burned gas until the last night. Nobody has worked out what they burn now."""
+    m = Model("OldPellLamp", 118)
+    m.M = tilt(0.05, 0.09)
+    iron = mix(BLACK, WEED, 0.4)
+    lamp_post(m, iron, -1.4)
     for a, l in ((-0.3, 0.7), (-0.18, 0.4), (0.27, 0.95), (0.33, 0.5)):
         weed(m, (a, 0.0, 2.7), l, m.rng.uniform(-0.5, 0.5))
     m.M = Matrix.Identity(4)

@@ -1,0 +1,45 @@
+using UnityEngine;
+
+namespace Drawdown
+{
+    /// <summary>There is only one Lamplighter. Whichever town Wren is in, it lights the lamps there.</summary>
+    public class LamplighterRounds : MonoBehaviour
+    {
+        [SerializeField] Crossing crossing;
+        [SerializeField] Lamplighter lamplighter;
+        [SerializeField] Transform wren;
+        [SerializeField] Vector3[] oldPell = new Vector3[0], lowTown = new Vector3[0];
+        [Tooltip("The map of where it can walk in each town.")]
+        [SerializeField] Behaviour oldPellMap, lowTownMap;
+
+        Town at = Town.PellLake;
+
+        public void Configure(Vector3[] inOldPell, Vector3[] inLowTown)
+        {
+            oldPell = inOldPell;
+            lowTown = inLowTown;
+        }
+
+        void Awake() => Unroll();
+
+        void Update()
+        {
+            // It stays until the edge reaches it, then it is somewhere else.
+            Town there = crossing.Underway ? crossing.TownAt(lamplighter.transform.position) : crossing.Here;
+            if (there == at) return;
+            at = there;
+            Unroll();
+            Vector3[] rounds = at == Town.LowTown ? lowTown : oldPell;
+            int start = 0;
+            for (int i = 1; i < rounds.Length; i++)
+                if ((rounds[i] - wren.position).sqrMagnitude > (rounds[start] - wren.position).sqrMagnitude) start = i;
+            lamplighter.BeginRounds(rounds, start);
+        }
+
+        void Unroll()
+        {
+            oldPellMap.enabled = at == Town.PellLake;
+            lowTownMap.enabled = at == Town.LowTown;
+        }
+    }
+}

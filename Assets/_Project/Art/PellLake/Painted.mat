@@ -22,13 +22,20 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _Brush: 0.16
     - _BrushScale: 2.6
+    - _Paint: 1
     - _Smoothness: 0.12
+    - _World: 1
     m_Colors:
+    - _Emission: {r: 0, g: 0, b: 0, a: 1}
     - _Tint: {r: 1.12, g: 1.12, b: 1.12, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

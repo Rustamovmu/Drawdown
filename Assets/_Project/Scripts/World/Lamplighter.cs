@@ -61,6 +61,19 @@ namespace Drawdown
             rounds = lamps;
         }
 
+        /// <summary>Puts it by another lamp, with other rounds to walk. If it is holding her it finishes that first.</summary>
+        public void BeginRounds(Vector3[] lamps, int start)
+        {
+            rounds = lamps;
+            Vector3 next = lamps[(start + 1) % lamps.Length];
+            transform.position = lamps[start];
+            if (Flat(next - lamps[start]) != Vector3.zero) transform.rotation = Quaternion.LookRotation(Flat(next - lamps[start]));
+            nextLamp = start;
+            corners = new Vector3[0];
+            pace = atLamp = attention = 0f;
+            if (State != Mood.Taking) Turn(Mood.Patrolling);
+        }
+
         void Awake()
         {
             path = new NavMeshPath();
@@ -130,7 +143,7 @@ namespace Drawdown
 
         void Hear(WorldSound sound)
         {
-            if (State == Mood.Taking || sated > 0f) return;
+            if (State == Mood.Taking || sated > 0f || sound.Echo) return;
             if (sound.Cue == ownStep && !sound.FromTape) return;
             float loudness = sound.LoudnessAt(transform.position);
             if (loudness < Quietest) return;

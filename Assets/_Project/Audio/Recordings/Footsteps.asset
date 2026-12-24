@@ -30,3 +30,4 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 33c33df76dd794edda95630fc3e1ab31, type: 3}
   - {fileID: 8300000, guid: 1274cabd7b15a46219ebb52da5e36bcb, type: 3}
   carry: 11
+  town: 0

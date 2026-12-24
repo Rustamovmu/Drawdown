@@ -1,0 +1,73 @@
+// Decides which town every point belongs to. Crossing.cs moves the hole; everything drawn with these shaders follows it.
+#ifndef DRAWDOWN_TWO_TOWNS
+#define DRAWDOWN_TWO_TOWNS
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+#define BOTH 0
+#define PELL_LAKE 1
+#define LOW_TOWN 2
+
+CBUFFER_START(UnityPerMaterial)
+    float4 _BaseMap_ST;
+    half4 _Tint;
+    half4 _LowTint;
+    half4 _Emission;
+    float4 _Stones;
+    half _Smoothness;
+    half _LowSmoothness;
+    half _Brush;
+    half _Paint;
+    float _BrushScale;
+    float _World;
+CBUFFER_END
+
+float4 _ThinPlace; // where it is, and how far the other town reaches from there
+float4 _ThinEdge;  // the town outside the hole (0 while the game is not running), how ragged the edge is, how bright, how much of the night is here
+
+float Hash(float3 p)
+{
+    p = frac(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float Noise(float3 x)
+{
+    float3 i = floor(x), f = frac(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x),
+                     lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y),
+                lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x),
+                     lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+/// Metres inside the hole; less than nothing outside it. The edge is torn like the edge of a sheet of water.
+float InsideBy(float3 positionWS)
+{
+    float away = _ThinPlace.w - distance(positionWS.xz, _ThinPlace.xz);
+    if (abs(away) > _ThinEdge.y + 2.0) return away;
+    float torn = Noise(positionWS * float3(0.55, 0.3, 0.55)) * 0.62 + Noise(positionWS * float3(2.1, 0.8, 2.1) + 7.3) * 0.28 + Noise(positionWS * 7.0) * 0.10;
+    return away + (torn * 2.0 - 1.0) * _ThinEdge.y;
+}
+
+float TownInside() { return _ThinEdge.x > 1.5 ? PELL_LAKE : LOW_TOWN; }
+
+/// Throws away what is not in this town here, and returns how many metres it is to the edge.
+float KeepToItsTown(float3 positionWS)
+{
+    if (_ThinEdge.x < 0.5) return 1000.0;
+    float inside = InsideBy(positionWS);
+    if (_World > 0.5) clip((abs(_World - TownInside()) < 0.5) == (inside > 0.0) ? 1.0 : -1.0);
+    return abs(inside);
+}
+
+/// The light along the edge: green where the old town is coming, amber where it is home. It breaks up like foam.
+half3 EdgeLight(float metres, float3 positionWS)
+{
+    if (metres > 50.0) return 0;
+    half3 colour = TownInside() > 1.5 ? half3(0.16, 1.0, 0.5) : half3(1.0, 0.5, 0.17);
+    float wide = 0.02 + 0.09 * _ThinEdge.y;
+    half broken = smoothstep(0.25, 0.75, Noise(positionWS * 5.3 + 2.0) * 0.6 + Noise(positionWS * 17.0) * 0.4);
+    return colour * _ThinEdge.z * (1.6 * broken * exp(-metres / wide) + 0.16 * exp(-metres / (wide * 6.0)));
+}
+#endif

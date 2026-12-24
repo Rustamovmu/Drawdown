@@ -15,6 +15,7 @@ from kit import *  # noqa: E402,F403
 import dog  # noqa: E402
 import houses  # noqa: E402
 import landmarks  # noqa: E402
+import low_town  # noqa: E402
 import old_pell  # noqa: E402
 import parts  # noqa: E402
 import recorder  # noqa: E402
@@ -278,7 +279,7 @@ def streetlamp():
     return m.finish(sag=0, lean=(0.06, -0.05)), 13.0, 4.2
 
 
-MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS,
+MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS, **low_town.MODELS,
           **dog.MODELS, **recorder.MODELS}
 
 

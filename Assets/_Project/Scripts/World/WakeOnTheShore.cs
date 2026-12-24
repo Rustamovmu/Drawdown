@@ -13,6 +13,7 @@ namespace Drawdown
         [SerializeField] CanvasGroup dark;
         [SerializeField] CanvasGroup words;
         [SerializeField] Transform shore;
+        [SerializeField] Crossing crossing;
 
         /// <summary>From the moment she is caught until she can move again.</summary>
         public bool Happening { get; private set; }
@@ -43,6 +44,7 @@ namespace Drawdown
 
             yield return Pass(HoldsHerFor, _ => { });
             yield return Pass(Darkens, t => dark.alpha = t);
+            if (crossing != null) crossing.SnapTo(Town.PellLake); // wherever it caught her, she comes round at home
             var body = wren.GetComponent<CharacterController>();
             body.enabled = false;
             wren.transform.SetPositionAndRotation(shore.position, shore.rotation);

@@ -24,10 +24,11 @@ namespace Drawdown.EditorTools
         const float BankDrop = 4f;
 
         static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
+        static Transform plots;
 
         // Amber means people, green means Old Pell. Nothing else gives off light.
         static readonly Color Amber = new Color(1f, 0.62f, 0.28f);
-        static readonly Color Green = new Color(0.45f, 1f, 0.72f);
+        internal static readonly Color Green = new Color(0.45f, 1f, 0.72f);
 
         public static readonly Vector3[] OldPellLamps =
         {
@@ -48,18 +49,22 @@ namespace Drawdown.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Materials.Clear();
 
+            plots = Group("Plots");
             BuildGround(Group("Ground"));
-            BuildBuildings(Group("Buildings"));
-            BuildStreetlamps(Group("Streetlamps"));
+            BuildBuildings(Today("Buildings"));
+            BuildStreetlamps(Today("Streetlamps"));
             BuildShore(Group("Shore"));
-            BuildOldPell(Group("Old Pell"));
+            BuildOldPell(Today("Old Pell"));
             BuildBounds(Group("Bounds"));
             BuildLighting(Group("Lighting"));
-            RecorderSetup.AddBosun(Group("Bosun's corner"), GroundY(16f) + 0.32f);
+            var corner = Today("Bosun's corner");
+            RecorderSetup.AddBosun(corner, GroundY(16f) + 0.32f);
+            corner.GetComponent<BelongsTo>().minds = corner.GetComponentsInChildren<Dog>();
             var wren = BuildPlayer();
             RecorderSetup.AddRecorder(wren);
             WrenSetup.AddBody(wren);
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
+            LowTownSetup.Add(wren);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -69,6 +74,7 @@ namespace Drawdown.EditorTools
 
         static void BuildGround(Transform parent)
         {
+            // Both towns stand on this ground. Each material knows what it was like in the other one.
             Slab("Grass", parent, 0f, 90f, 0f, Mat("Grass", 0.36f, 0.33f, 0.19f), Surface.Grass, -20f);
             Slab("Road", parent, 0f, 7f, 0.04f, Mat("Road", 0.16f, 0.16f, 0.17f), Surface.Road);
             Slab("Pavement L", parent, -4.5f, 2f, 0.14f, Mat("Pavement", 0.42f, 0.41f, 0.39f), Surface.Road);
@@ -99,7 +105,7 @@ namespace Drawdown.EditorTools
             float top = GroundY(z) + raise;
             var centre = new Vector3(x - side * plot.center.y, top - 0.6f, z + side * plot.center.x);
             var material = ground == Surface.Gravel ? Mat("Gravel", 0.35f, 0.32f, 0.28f) : Mat("Grass", 0.36f, 0.33f, 0.19f);
-            Box(name + " plot", parent, centre, new Vector3(plot.height - 0.16f, 1.2f, plot.width - 0.16f), material, ground);
+            Box(name + " plot", plots, centre, new Vector3(plot.height - 0.16f, 1.2f, plot.width - 0.16f), material, ground);
             PellLakeArt.Place(model, parent, new Vector3(x, top, z), 90f * side, floor).name = name;
             return top;
         }
@@ -140,8 +146,10 @@ namespace Drawdown.EditorTools
             Box("Lakebed", parent, new Vector3(0f, LakebedY - 0.5f, 234f), new Vector3(260f, 1f, 264f), mud, Surface.Mud);
 
             // The jetty still sits at the old waterline, so it now ends in mid-air.
-            PellLakeArt.Place("Jetty", parent, new Vector3(9f, LakebedY, 85f), 0f, Surface.Wood);
-            PellLakeArt.Place("Rowboat", parent, new Vector3(4.2f, LakebedY, 112.5f), 40f, Surface.Wood).name = "Stranded rowboat";
+            var built = Today("Built on the shore");
+            built.SetParent(parent);
+            PellLakeArt.Place("Jetty", built, new Vector3(9f, LakebedY, 85f), 0f, Surface.Wood);
+            PellLakeArt.Place("Rowboat", built, new Vector3(4.2f, LakebedY, 112.5f), 40f, Surface.Wood).name = "Stranded rowboat";
         }
 
         static void BuildOldPell(Transform parent)
@@ -267,7 +275,15 @@ namespace Drawdown.EditorTools
 
         // ---- shapes ----
 
-        static Transform Group(string name, Transform parent = null)
+        /// <summary>A group of things that are only there in Pell Lake.</summary>
+        static Transform Today(string name)
+        {
+            var group = Group(name);
+            group.gameObject.AddComponent<BelongsTo>().town = Town.PellLake;
+            return group;
+        }
+
+        internal static Transform Group(string name, Transform parent = null)
         {
             var group = new GameObject(name).transform;
             if (parent != null) group.SetParent(parent);
@@ -309,7 +325,7 @@ namespace Drawdown.EditorTools
             return shape;
         }
 
-        static void PointLight(Transform parent, string name, Vector3 position, Color colour, float intensity, float range)
+        internal static Light PointLight(Transform parent, string name, Vector3 position, Color colour, float intensity, float range)
         {
             var light = new GameObject(name).AddComponent<Light>();
             light.transform.SetParent(parent);
@@ -318,9 +334,10 @@ namespace Drawdown.EditorTools
             light.color = colour;
             light.intensity = intensity;
             light.range = range;
+            return light;
         }
 
-        static void Wall(Transform parent, Vector3 centre, Vector3 size)
+        internal static void Wall(Transform parent, Vector3 centre, Vector3 size)
         {
             var wall = new GameObject("Invisible wall");
             wall.transform.SetParent(parent);
@@ -333,13 +350,19 @@ namespace Drawdown.EditorTools
             if (Materials.TryGetValue(name, out var cached)) return cached;
             string path = ArtFolder + "/" + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var shader = Shader.Find("Drawdown/Ground");
             if (material == null)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                material = new Material(shader);
                 AssetDatabase.CreateAsset(material, path);
             }
-            material.SetColor("_BaseColor", new Color(r, g, b));
+            material.shader = shader;
+            material.SetColor("_Tint", new Color(r, g, b));
             material.SetFloat("_Smoothness", 0.12f);
+            var (colour, wet, stones) = LowTownSetup.Underfoot(name);
+            material.SetColor("_LowTint", colour);
+            material.SetFloat("_LowSmoothness", wet);
+            material.SetVector("_Stones", stones);
             EditorUtility.SetDirty(material);
             Materials[name] = material;
             return material;

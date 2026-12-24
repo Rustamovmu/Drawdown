@@ -35,9 +35,10 @@ namespace Drawdown.EditorTools
             var fur = LoadOrCreate("Fur", Shader.Find("Drawdown/Painted"));
             fur.SetColor("_Tint", new Color(1.12f, 1.12f, 1.12f));
             fur.SetFloat("_Brush", 0f);
+            fur.SetFloat("_World", (float)Town.PellLake); // Bosun; the Lamplighter gets its own
             EditorUtility.SetDirty(fur);
             importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Painted"), fur);
-            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Glass"), Lit("Glass", new Color(0.05f, 0.07f, 0.08f), 0.9f));
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "Glass"), Paint("Glass", Town.PellLake));
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.importAnimation = true;
             var clips = importer.defaultClipAnimations;
@@ -60,11 +61,11 @@ namespace Drawdown.EditorTools
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
             if (importer == null) return;
-            var wanted = new Dictionary<string, Material>
-            {
-                { "Painted", Painted() }, { "Glow", Lit("Glow", Color.black, 0.1f, Amber * 1.15f) },
-                { "OldGlow", Lit("OldGlow", Color.black, 0.1f, OldPellGreen) }, { "Glass", Lit("Glass", new Color(0.05f, 0.07f, 0.08f), 0.9f) }
-            };
+            // The recorder goes with her, so it is made of something that is there in both towns.
+            string file = System.IO.Path.GetFileName(path);
+            Town town = file.StartsWith("LowTown") ? Town.LowTown : file.StartsWith("Tape") ? Town.Both : Town.PellLake;
+            var wanted = Paints.ToDictionary(p => p, p => Paint(p, town));
+            if (file.StartsWith("LowTownCoat")) wanted["Coats"] = Coats();
             var current = importer.GetExternalObjectMap();
             bool upToDate = importer.addCollider && wanted.All(w =>
                 current.TryGetValue(new AssetImporter.SourceAssetIdentifier(typeof(Material), w.Key), out var m) && m == w.Value);
@@ -77,12 +78,44 @@ namespace Drawdown.EditorTools
             importer.SaveAndReimport();
         }
 
-        static Material Painted()
+        static readonly string[] Paints = { "Painted", "Glow", "OldGlow", "Glass" };
+
+        /// <summary>One of the four materials the Blender models use, as it is in one town. It is only drawn there.</summary>
+        public static Material Paint(string kind, Town town)
         {
-            var material = LoadOrCreate("Painted", Shader.Find("Drawdown/Painted"));
-            material.SetColor("_Tint", new Color(1.12f, 1.12f, 1.12f));
+            var material = LoadOrCreate((town == Town.LowTown ? "Low" : town == Town.Both ? "Any" : "") + kind, Shader.Find("Drawdown/Painted"));
+            material.shader = Shader.Find("Drawdown/Painted");
+            material.SetFloat("_World", (float)town);
+            bool paint = kind == "Painted", glass = kind == "Glass";
+            material.SetColor("_Tint", paint ? new Color(1.12f, 1.12f, 1.12f) : glass ? new Color(0.05f, 0.07f, 0.08f) : Color.black);
+            material.SetColor("_Emission", kind == "Glow" ? Amber * 1.15f : kind == "OldGlow" ? OldPellGreen * (town == Town.LowTown ? 1.8f : 1f) : Color.black);
+            material.SetFloat("_Smoothness", glass ? 0.9f : paint ? town == Town.LowTown ? 0.42f : 0.12f : 0.1f); // it was raining
+            material.SetFloat("_Paint", paint ? 1f : 0f);
+            material.SetFloat("_Brush", paint ? 0.16f : 0f);
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>Real cloth from photographs, drained of its warmth.</summary>
+        static Material Coats()
+        {
+            const string picture = Root + "/LowTownCoats.png";
+            var material = LoadOrCreate("LowCoats", Shader.Find("Drawdown/Painted"));
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(picture);
+            if (texture == null) throw new System.IO.FileNotFoundException("Run ArtSource/Blender/coats.py first", picture);
+            material.SetTexture("_BaseMap", texture);
+            material.SetFloat("_World", (float)Town.LowTown);
+            material.SetFloat("_Smoothness", 0.35f);
+            material.SetFloat("_Brush", 0f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        /// <summary>The same thing, standing in the other town.</summary>
+        public static void Repaint(GameObject thing, Town town)
+        {
+            foreach (var part in thing.GetComponentsInChildren<Renderer>())
+                part.sharedMaterials = part.sharedMaterials.Select(m => Paints.Contains(m.name) ? Paint(m.name, town) : m).ToArray();
         }
 
         public static Material Lit(string name, Color colour, float smoothness, Color? emission = null)
@@ -157,7 +190,15 @@ namespace Drawdown.EditorTools
             var lines = new GameObject("Power lines", typeof(MeshFilter), typeof(MeshRenderer));
             lines.transform.SetParent(parent);
             lines.GetComponent<MeshFilter>().sharedMesh = mesh;
-            lines.GetComponent<MeshRenderer>().sharedMaterial = Lit("Wire", new Color(0.09f, 0.085f, 0.08f), 0.2f);
+            var rubber = LoadOrCreate("Wire", Shader.Find("Drawdown/Painted"));
+            rubber.shader = Shader.Find("Drawdown/Painted");
+            rubber.SetColor("_Tint", new Color(0.09f, 0.085f, 0.08f));
+            rubber.SetFloat("_World", (float)Town.PellLake);
+            rubber.SetFloat("_Smoothness", 0.2f);
+            rubber.SetFloat("_Paint", 0f);
+            rubber.SetFloat("_Brush", 0f);
+            EditorUtility.SetDirty(rubber);
+            lines.GetComponent<MeshRenderer>().sharedMaterial = rubber;
         }
     }
 }

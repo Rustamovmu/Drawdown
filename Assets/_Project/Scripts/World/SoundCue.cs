@@ -12,5 +12,7 @@ namespace Drawdown
         public AudioClip[] clips = new AudioClip[0];
         [Tooltip("How far away it can be heard, in metres.")]
         public float carry = 30f;
+        [Tooltip("Which town makes this sound. Played in the other one, where the street is thin, it opens the way.")]
+        public Town town = Town.Both;
     }
 }
