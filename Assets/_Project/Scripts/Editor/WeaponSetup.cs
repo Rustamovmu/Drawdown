@@ -103,12 +103,14 @@ namespace Drawdown.EditorTools
             var it = Thing(parent, kind, rounds, false);
             Vector3 along = Vector3.ProjectOnPlane(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, hit.normal).normalized;
             float half = -ModelOf(kind.ToString()).GetComponentInChildren<MeshFilter>().sharedMesh.bounds.min.x;
+            it.GetComponent<Found>().LiesOnItsSide(half);
             it.transform.SetPositionAndRotation(hit.point + hit.normal * (half + 0.002f), Quaternion.LookRotation(along, Vector3.Cross(along, hit.normal))); // on its left side
         }
 
         static void OnPegs(Transform parent, Weapon.Kind kind, int rounds, string plotName, Vector3 middle)
         {
             var it = Thing(parent, kind, rounds, false);
+            it.GetComponent<Found>().StaysThere();
             var plot = Land.Plot.Named(plotName);
             Quaternion along = Quaternion.Euler(0f, plot.Yaw, 0f) * Quaternion.LookRotation(Vector3.left);
             // The pegs are 0.68 apart; it is held behind the trigger and half way along the barrel. Its scope looks up and its bolt into the room.
@@ -119,6 +121,7 @@ namespace Drawdown.EditorTools
         {
             RaycastHit hit = Under(above);
             var it = Thing(parent, kind, 0, false);
+            it.GetComponent<Found>().StaysThere();
             // Its edge has gone three centimetres into the log, and its handle stands up.
             Quaternion way = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(28f, 0f, 0f);
             it.transform.SetPositionAndRotation(hit.point - way * new Vector3(0f, -0.080f, 0.285f), way);

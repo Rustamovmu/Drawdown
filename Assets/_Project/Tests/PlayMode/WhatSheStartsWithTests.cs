@@ -115,5 +115,17 @@ namespace Drawdown.Tests
             Assert.IsTrue(one.Dead, "it still stands after " + shots + " shots");
             Assert.LessOrEqual(shots, 5);
         }
+
+        [UnityTest]
+        public IEnumerator SheCanAlsoDrawItWhenTheEveningGoesOn()
+        {
+            chapter.Continue(new SavedGame { happened = Story.Fact.MetOdell, weapons = new[] { new SavedGame.Arm { kind = Weapon.Kind.Pistol, loaded = 3, spare = 6 }, new SavedGame.Arm { kind = Weapon.Kind.Knife } } });
+            yield return Until(() => chapter.Now == Chapter.Part.Playing, 5f, "it does not go on");
+            yield return Wait(1f);
+            yield return Press(Key.X);
+            yield return Wait(0.3f);
+            Assert.IsNotNull(wren.GetComponent<Armed>().InHand, "she has it, and cannot get at it");
+            Assert.AreEqual(Weapon.Kind.Pistol, wren.GetComponent<Armed>().InHand.Is);
+        }
     }
 }

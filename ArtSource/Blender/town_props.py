@@ -104,5 +104,6 @@ weapons.MADE = {
     "DeskLamp": prop("DeskLamp", "desk_lamp_arm_01", 2200),
     "LifeJacket": prop("LifeJacket", "life_jacket", 2200),
     "Sconce": prop("Sconce", "industrial_caged_sconce", 2400, HALF, only=lambda n: n == "industrial_caged_sconce_c"),
+    "WatchLamp": prop("WatchLamp", "industrial_wall_lamp", 2400, HALF, less=("industrial_wall_lamp_glass",)),
 }
 weapons.main()

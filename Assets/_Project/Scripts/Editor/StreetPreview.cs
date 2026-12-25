@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.IO;
 using UnityEditor.SceneManagement;
@@ -171,6 +172,10 @@ namespace Drawdown.EditorTools
                 beam.enabled = name.Contains("torch");
                 beam.transform.SetPositionAndRotation(camera.transform.position + camera.transform.right * 0.3f, camera.transform.rotation);
                 UnityEngine.Object.FindFirstObjectByType<Lake>().Stand(name.Contains("Friday") ? Lake.Full : Land.WaterY);
+                bool dark = name.StartsWith("by night");
+                if (dark) UnityEngine.Object.FindFirstObjectByType<NightSky>().Begin();
+                foreach (var (post, i) in UnityEngine.Object.FindObjectsByType<KeyPost>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(p => (p.transform.position - from).sqrMagnitude).Select((p, i) => (p, i)))
+                    post.gameObject.SetActive(dark && i < NightPlan.Keys);
                 int dog = 0;
                 foreach (var hound in UnityEngine.Object.FindObjectsByType<Hound>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 {
@@ -225,6 +230,9 @@ namespace Drawdown.EditorTools
             ("out on the lake on Friday", new Vector3(60f, -7.4f, 135f), new Vector3(146f, -7.6f, 192f)),
             ("back to the town on Friday", new Vector3(60f, -7.4f, 135f), new Vector3(0f, -4f, 60f)),
             ("in the farmhouse with her torch", new Vector3(-527f, 22.0f, -121f), new Vector3(-524f, 21.4f, -116f)),
+            ("by night down Lake Street", new Vector3(0.6f, 1.9f, -0.6f), new Vector3(0f, -2f, 60f)),
+            ("by night down Main Street", new Vector3(1f, Land.Drawn(1f, -58f) + 1.75f, -58f), new Vector3(0f, Land.Drawn(0f, -150f) + 3f, -150f)),
+            ("by night with her torch and the Pack", new Vector3(0.5f, -1.2f, 38f), new Vector3(0.5f, -1.4f, 62f)),
         };
 
         static void LowTown(string folder)

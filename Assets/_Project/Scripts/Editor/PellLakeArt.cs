@@ -147,11 +147,10 @@ namespace Drawdown.EditorTools
             return material;
         }
 
-        /// <summary>The photographed evening: what the sky shows, and what puddles and window panes show of it.</summary>
-        public static (Material sky, Cubemap reflections) Evening()
+        /// <summary>A photograph of the whole sky, laid out flat.</summary>
+        internal static void AllTheWayRound(string path)
         {
-            string photo = Root + "/Surfaces/EveningSky.hdr", round = Root + "/Surfaces/EveningReflections.hdr";
-            var importer = (TextureImporter)AssetImporter.GetAtPath(photo);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             if (importer.maxTextureSize != 4096 || importer.wrapModeV != TextureWrapMode.Clamp)
             {
                 importer.maxTextureSize = 4096;
@@ -161,7 +160,12 @@ namespace Drawdown.EditorTools
                 importer.textureCompression = TextureImporterCompression.CompressedHQ;
                 importer.SaveAndReimport();
             }
-            importer = (TextureImporter)AssetImporter.GetAtPath(round);
+        }
+
+        /// <summary>The same as it shows in puddles and window panes.</summary>
+        internal static void AsReflections(string path)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             if (importer.textureShape != TextureImporterShape.TextureCube)
             {
                 var settings = new TextureImporterSettings();
@@ -175,6 +179,14 @@ namespace Drawdown.EditorTools
                 importer.maxTextureSize = 256;
                 importer.SaveAndReimport();
             }
+        }
+
+        /// <summary>The photographed evening: what the sky shows, and what puddles and window panes show of it.</summary>
+        public static (Material sky, Cubemap reflections) Evening()
+        {
+            string photo = Root + "/Surfaces/EveningSky.hdr", round = Root + "/Surfaces/EveningReflections.hdr";
+            AllTheWayRound(photo);
+            AsReflections(round);
             var sky = LoadOrCreate("Sky", Shader.Find("Drawdown/Sky"));
             sky.SetTexture("_Evening", AssetDatabase.LoadAssetAtPath<Texture2D>(photo));
             sky.SetFloat("_Turn", SunInPhoto - Mathf.DeltaAngle(0f, EveningSun.y + 180f) / 360f);
@@ -198,6 +210,20 @@ namespace Drawdown.EditorTools
 
         /// <summary>Which of the paints this is, in whichever town.</summary>
         static string KindOf(Material m) => Paints.FirstOrDefault(p => m.name == p || m.name == "Any" + p || m.name == "Low" + p);
+
+        /// <summary>One colour all over, for something that is only there in Pell Lake and goes with it when the other town comes.</summary>
+        public static Material LitToday(string name, Color colour, float smoothness, Color emission)
+        {
+            var material = LoadOrCreate(name, Shader.Find("Drawdown/Painted"));
+            material.shader = Shader.Find("Drawdown/Painted");
+            material.SetFloat("_World", (float)Town.PellLake);
+            material.SetColor("_Tint", colour);
+            material.SetColor("_Emission", emission);
+            material.SetFloat("_Smoothness", smoothness);
+            foreach (string part in new[] { "_Paint", "_Brush", "_Scan" }) material.SetFloat(part, 0f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
 
         public static Material Lit(string name, Color colour, float smoothness, Color? emission = null)
         {

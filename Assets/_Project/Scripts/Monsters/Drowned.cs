@@ -24,6 +24,7 @@ namespace Drawdown
         const float WalksAt = 0.9f, HurriesAt = 3.2f;
 
         static readonly List<Drowned> all = new List<Drowned>();
+        public static IReadOnlyList<Drowned> All => all;
         static readonly string[] Learned = { "THEY ONLY MOVE", "WHEN I MAKE A SOUND." };
 
         [SerializeField] Transform prey;

@@ -189,6 +189,16 @@ namespace Drawdown
 
         // ---- it calls ----
 
+        bool once;
+
+        /// <summary>It comes soon, whatever else is about, and only this time.</summary>
+        public void ComesNow()
+        {
+            if (Now != Mood.Away) return;
+            Called = once = true;
+            untilNext = SoonCalled;
+        }
+
         void Appear()
         {
             bool found = false;
@@ -266,6 +276,7 @@ namespace Drawdown
         void Vanish(float restsFor)
         {
             Now = Mood.Away;
+            if (once) Called = once = false;
             Borrowed = null;
             if (voice != null) voice.Taken = null;
             Speed = 0f;

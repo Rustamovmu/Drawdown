@@ -1,0 +1,55 @@
+        static readonly Story.Fact Knows = Story.Fact.MetOdell | Story.Fact.HeardTheEcho | Story.Fact.HeardTheBirds | Story.Fact.MetTheTenant | Story.Fact.HeardThePack;
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator OnTheRoad()
+        {
+            yield return Set(Knows); foreach (var p in All<Pack>()) p.enabled = false;
+            // 7 down Main Street in the saloon
+            var car = (Car)All<Vehicle>().First(v => v.name == "Saloon"); var body = car.GetComponent<Rigidbody>(); var rider = w.GetComponent<Rider>();
+            IEnumerator Park(Vector3 at, Vector3 way) { at.y = Land.Drawn(at.x, at.z) + .4f; body.position = car.transform.position = at; body.rotation = car.transform.rotation = Quaternion.LookRotation(way); body.linearVelocity = body.angularVelocity = Vector3.zero; Physics.SyncTransforms(); yield return Frames(30); }
+            yield return Park(new Vector3(1.6f, 0f, -176f), Vector3.forward); Stand(car.Doors[0].position + Vector3.up * .1f, 0f); rider.Tick(0f); rider.GetInOrOut(); yield return Frames(40);
+            for (int i = 0; i < 70; i++) { car.Drive(0f, 1f, false); yield return null; } Debug.Log("[film] car " + car.Speed + " at " + car.transform.position);
+            yield return Take("c1_main_street", 3f, t => { Vector3 c = car.transform.position; Quaternion q = car.transform.rotation; return (c + q * new Vector3(-2.9f - .1f * t, .7f, 4.1f - .35f * t), c + q * new Vector3(0f, .85f, .3f), 44f); }, t => car.Drive(0f, .8f, false));
+            // 8 something stands on the county road
+            var stag = The<Stag>(); var st = stag.transform; var road = Land.Roads.First(r => r.Name == "County road");
+            Vector3 there = road.Points.Where(p => Mathf.Abs(Vector3.Distance(p, st.position) - 30f) < 3f).OrderBy(p => Mathf.Abs(p.x)).First(); Vector3 to = st.position - there; to.y = 0f;
+            yield return Park(there, to); stag.gameObject.SetActive(true); yield return Frames(30);
+            yield return Take("c2_stag", 3.2f, t => { Vector3 c = car.transform.position; Quaternion q = car.transform.rotation; return (c + q * new Vector3(-.36f, 1.17f, .28f), st.position + Vector3.up * 1.2f, 46f - 3f * t); });
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheHill()
+        {
+            yield return Set(Knows); foreach (var p in All<Pack>()) p.enabled = false;
+            // 9 the hill behind the cabin gets up
+            var hill = The<MossGiant>(); var ht = hill.transform; Vector3 G(float x, float z) => new Vector3(x, Land.Drawn(x, z), z); var loud = ScriptableObject.CreateInstance<SoundCue>();
+            Vector3 f = ht.forward, r = ht.right; Vector3 her = ht.position + f * 15f + r * 3f; her = G(her.x, her.z); Stand(her + Vector3.up * .05f, Quaternion.LookRotation(-f).eulerAngles.y); yield return Frames(40);
+            WorldSound.Make(new WorldSound(loud, 0, G(-88f, -58f), 160f)); yield return Frames(45);
+            yield return Take("d1_hill_rises", 5f, t => { Vector3 p = her + f * (3.6f + .15f * t) + r * 1.5f; p.y = Land.Drawn(p.x, p.z) + .9f; return (p, ht.position + Vector3.up * Mathf.Lerp(1.6f, 3.9f, Ease(t / 4.5f)), 56f); });
+            yield return Till(() => hill.State == MossGiant.Mood.Walking, "it walks", 600);
+            yield return Take("d2_giant_walks", 1.8f, t => { Vector3 p = ht.position + ht.forward * 7.5f + ht.right * 2.6f; p.y = Land.Drawn(p.x, p.z) + .7f; return (p, ht.position + Vector3.up * 4.1f, 62f); });
+            yield return Till(() => hill.State == MossGiant.Mood.Smashing, "it smashes", 1500);
+            yield return Take("d3_giant_smashes", 2.2f, t => { Vector3 p = ht.position + ht.forward * 10f + ht.right * 6.5f; p.y = Land.Drawn(p.x, p.z) + 1.1f; return (p, ht.position + ht.forward * 1.5f + Vector3.up * 3f, 60f); });
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator DogsAndBirds()
+        {
+            yield return Set(Knows); var armed = w.GetComponent<Armed>(); var wounds = w.GetComponent<Wounds>(); var fight = w.GetComponent<Struggle>();
+            foreach (var p in All<Townsperson>()) p.gameObject.SetActive(false);
+            var birds = The<WireBirds>(); var pack = The<Pack>(); pack.enabled = false;
+            // 10 the birds on the wire
+            Vector3 m = birds.Middle(0); float g = Floor(new Vector3(0f, 30f, m.z)); Stand(On(.5f, m.z - 9f) + Vector3.up * .05f, 0f); yield return Frames(40); var loud = ScriptableObject.CreateInstance<SoundCue>();
+            yield return Take("e1_wire", 2f, t => (new Vector3(-2.6f, g + 1.5f, m.z - 5.5f + .15f * t), m + new Vector3(0f, -.1f, .8f), 42f));
+            WorldSound.Make(new WorldSound(loud, 0, w.transform.position, 20f)); yield return Frames(24); WorldSound.Make(new WorldSound(loud, 0, w.transform.position, 20f)); yield return Frames(10);
+            yield return Take("e2_scream", 3f, t => (new Vector3(2.4f, g + .8f, m.z - 14.5f + .5f * t), Vector3.Lerp(m, w.transform.position + Vector3.up * 4.5f, Ease(t / 2.2f)), 58f));
+            // 11 four dogs, one pistol
+            birds.enabled = false; pack.enabled = true; Stand(On(.5f, 44f) + Vector3.up * .05f, 0f); w.GetComponent<PlayerInputReader>().enabled = false; armed.Rack.First(x => x.Is == Weapon.Kind.Pistol).Find(6, 60); yield return Frames(10); if (armed.InHand == null) armed.PutAwayOrDraw(); yield return Frames(30); Debug.Log("[film] in hand " + (armed.InHand == null ? "nothing" : armed.InHand.Is.ToString())); pack.ComeFrom(On(2f, 74f));
+            Hound Next() => pack.Out.Where(h => !h.Dead).OrderBy(h => (h.transform.position - w.transform.position).sqrMagnitude).FirstOrDefault();
+            float shot = 0f; int hits = 0; armed.Landed += (_, h) => hits++; void Aim(float t, bool fire) { var h = Next(); if (h == null) return; Vector3 from = w.transform.position + Vector3.up * 1.5f, way = h.transform.position + Vector3.up * .5f - from; w.GetComponent<PlayerInputReader>().LookAlong(Quaternion.LookRotation(new Vector3(way.x, 0, way.z)).eulerAngles.y); armed.Point(true, from, way.normalized); w.Tick(Vector2.zero, false, false, 0f, Time.deltaTime); if (fire && t - shot > .55f) { shot = t; armed.Trigger(); } }
+            yield return Till(() => { Aim(0f, false); return pack.Out.Any(h => h.Now == Hound.Mood.Circling || h.Now == Hound.Mood.Running) && Next() != null && Vector3.Distance(Next().transform.position, w.transform.position) < 9f; }, "the dogs are here", 1500);
+            shot = 0f; yield return Take("e3_dogs", 3.8f, t => { Vector3 she = w.transform.position; var h = Next(); Vector3 away = h == null ? Vector3.back : Vector3.ProjectOnPlane(she - h.transform.position, Vector3.up).normalized; look = Vector3.Slerp(look == Vector3.zero ? away : look, away, .012f); return (she + look * 2.5f + Vector3.Cross(Vector3.up, look) * -.75f + Vector3.up * 1.35f, she - look * 4f + Vector3.up * .95f, 52f); }, t => { Aim(t, true); if (fight.Held) fight.Pull(); wounds.Restore(0, 0); });
+            look = Vector3.zero; Debug.Log("[film] hits " + hits + " dead " + pack.Out.Count(h => h.Dead));
+            look = Vector3.zero;
+        }
+        static Vector3 look;

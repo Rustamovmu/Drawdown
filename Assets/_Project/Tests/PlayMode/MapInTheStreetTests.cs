@@ -101,6 +101,7 @@ namespace Drawdown.Tests
             foreach (string far in new[] { "SAWMILL", "FAIRGROUND", "HOSPITAL", "FARMHOUSE", "SUMMER CAMP", "PELL LAKE" }) Assert.IsTrue(NameOn(map.Page, far).isActiveAndEnabled, far + " is missing");
             Assert.IsTrue(map.GetComponentsInChildren<HandLettering>().Any(l => l.Words == chapter.Goal.Words && l.Words != ""), "it does not say what she wants to do");
             Assert.IsTrue(map.Page.Goal.gameObject.activeInHierarchy);
+            Assert.AreEqual("WEAPONS YOU KNOW OF", map.transform.Find("The whole map/Sign 3").GetComponent<HandLettering>().Words);
             foreach (string panel in new[] { "Screen", "What she wants to do", "Where that is" }) Assert.Less(Seen(panel), 0.05f, panel + " is still in front of the map");
 
             yield return Press(Key.Escape);

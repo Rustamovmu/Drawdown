@@ -33,7 +33,10 @@ namespace Drawdown
         [SerializeField] LayerMask ground = Physics.DefaultRaycastLayers;
 
         StateMachine<Mood> mind;
-        readonly Footpath way = new Footpath();
+        [Tooltip("Down there it keeps to the old streets. Some nights it comes up into the town.")]
+        [SerializeField] bool knowsTheStreets;
+
+        Footpath way = new Footpath();
         int nextLamp;
         float dt, inMood, atLamp, attention, stillFor, sated, pace;
         float reels, sinceBlow = 99f, effect = 1f, share;
@@ -69,6 +72,13 @@ namespace Drawdown
             rounds = lamps;
         }
 
+        /// <summary>From now on it finds its way round the houses of today.</summary>
+        public void LearnsTheStreets()
+        {
+            knowsTheStreets = true;
+            way = new Footpath(true);
+        }
+
         /// <summary>Puts it by another lamp, with other rounds to walk. If it is holding her it finishes that first.</summary>
         public void BeginRounds(Vector3[] lamps, int start)
         {
@@ -84,6 +94,7 @@ namespace Drawdown
 
         void Awake()
         {
+            if (knowsTheStreets) way = new Footpath(true);
             mind = new StateMachine<Mood>();
             mind.AddState(Mood.Patrolling, onEnter: _ => { Begin(); attention = 0f; }, onLogic: _ => Patrol());
             mind.AddState(Mood.Listening, onEnter: _ => Begin(), onLogic: _ => { Slow(); Face(Goal, 70f); });
@@ -283,7 +294,7 @@ namespace Drawdown
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(way), degreesPerSecond * dt);
         }
 
-        void Step(Vector3 move) => transform.position = Footpath.OnGround(Door.Holds(transform.position, transform.position + move, dt), ground);
+        void Step(Vector3 move) => transform.position = way.Keeps(Door.Holds(transform.position, transform.position + move, dt), ground);
 
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
     }

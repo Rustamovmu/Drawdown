@@ -1,0 +1,43 @@
+        class Hand : UnityEngine.UI.MaskableGraphic
+        {
+            public string Words; public float Pen; public int Written = 999, Shake; public Color32 Ink;
+            protected override void OnPopulateMesh(UnityEngine.UI.VertexHelper mesh) { mesh.Clear(); HandLettering.Put(mesh, Words, rectTransform.rect, .5f, Pen, Ink, Written, Shake); }
+        }
+        /// <summary>The words of the trailer in the hand of the game: they write themselves, and the hand never quite holds still.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Words()
+        {
+            SceneManager.LoadScene("PellLake_Street"); yield return Frames(5); foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None)) c.gameObject.SetActive(false);
+            var bone = new Color32(236, 226, 201, 255); var mustard = new Color32(232, 172, 62, 255); string folder = Path.Combine(Cameraman.Folder, "words"); Directory.CreateDirectory(folder);
+            var seeing = new GameObject("Seeing").AddComponent<Camera>(); seeing.transform.position = new Vector3(0f, -90f, 0f); seeing.clearFlags = CameraClearFlags.SolidColor; seeing.backgroundColor = Color.black; seeing.nearClipPlane = .5f; seeing.farClipPlane = 2f; seeing.enabled = false; UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(seeing).renderPostProcessing = false;
+            var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; seeing.targetTexture = rt; var page = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            var canvas = new GameObject("Page", typeof(Canvas)).GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = seeing; canvas.planeDistance = 1f;
+            foreach (string line in File.ReadAllLines(Environment.GetEnvironmentVariable("FILM_WORDS")).Where(l => l.Trim() != ""))
+            {
+                var all = line.Split('|'); string name = all[0]; float size = float.Parse(all[1], System.Globalization.CultureInfo.InvariantCulture); var rows = all.Skip(2).ToArray(); var hands = new List<Hand>(); float high = size * (size > 90f ? .95f : 1.55f);
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    bool small = rows[i].StartsWith("~"); string words = rows[i].TrimStart('~'); foreach (char c in words) Assert.IsTrue(c == ' ' || HandAlphabet.CanWrite(c), "cannot write " + c + " in " + words);
+                    var h = new GameObject("Hand", typeof(RectTransform), typeof(CanvasRenderer)).AddComponent<Hand>(); h.transform.SetParent(canvas.transform, false); h.material = null; h.Words = words; h.Pen = size > 90f ? .82f : 1f; h.Ink = small ? mustard : bone; h.color = Color.white;
+                    h.rectTransform.sizeDelta = new Vector2(1760f, small ? size * .22f : size); h.rectTransform.anchoredPosition = new Vector2(0f, ((rows.Length - 1) * .5f - i) * high); hands.Add(h);
+                }
+                int letters = rows.Sum(r => r.Length), frames = 26;
+                for (int f = 0; f < frames; f++)
+                {
+                    int left = f >= 20 ? 999 : Mathf.CeilToInt(letters * (f + 1) / 20f);
+                    foreach (var h in hands) { h.Written = Mathf.Clamp(left, 0, 999); left = left >= 999 ? 999 : left - h.Words.Length; h.Shake = f / 4 % 3 * 40; h.SetVerticesDirty(); }
+                    Canvas.ForceUpdateCanvases(); seeing.Render(); RenderTexture.active = rt; page.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); page.Apply(false); RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(folder, name + "_" + f.ToString("00") + ".png"), page.EncodeToPNG());
+                }
+                foreach (var h in hands) Object.DestroyImmediate(h.gameObject);
+            }
+        }
+        /// <summary>What is left of a good night.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Photo()
+        {
+            SceneManager.LoadScene("PellLake_Street"); yield return Frames(20); var n = The<NightShift>(); var minutes = new List<float>(); float at = 11f; for (int i = 0; i < 23; i++) { minutes.Add(at); at += 13f + (i * 37 % 11); }
+            int[] keys = { 4, 1, 6, 2, 5, 3, 3, 6, 1, 4, 2, 5, 5, 2, 4, 6, 1, 3, 2, 4, 1, 6, 5 };
+            var good = new NightResult { number = 1987, lived = true, minute = 480f, keys = 23, fallen = 3, by = "", stamps = keys.Select((k, i) => new NightResult.Stamp { key = k, minute = minutes[i] }).ToArray() };
+            Directory.CreateDirectory(Path.Combine(Cameraman.Folder, "photo")); File.Copy(n.Keep(good, Application.temporaryCachePath), Path.Combine(Cameraman.Folder, "photo", "night.png"), true); Debug.Log("[film] last stamp " + minutes.Last());
+        }

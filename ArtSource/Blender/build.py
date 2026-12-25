@@ -27,6 +27,7 @@ import places  # noqa: E402
 import den  # noqa: E402
 import places_kit  # noqa: E402
 import recorder  # noqa: E402
+import watch  # noqa: E402
 
 
 def wren_house():
@@ -288,7 +289,7 @@ def streetlamp():
 
 
 MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS, **low_town.MODELS,
-          **dog.MODELS, **recorder.MODELS, **country.MODELS, **main_street.MODELS, **places.MODELS, **den.MODELS, **refill.MODELS, **gun_club.MODELS}
+          **dog.MODELS, **recorder.MODELS, **country.MODELS, **main_street.MODELS, **places.MODELS, **den.MODELS, **refill.MODELS, **gun_club.MODELS, **watch.MODELS}
 
 
 def preview(path, distance, height):

@@ -34,6 +34,17 @@ namespace Drawdown
             lowTown = ofLowTown;
         }
 
+        /// <summary>What it looks like over Pell Lake just now. The nights change it.</summary>
+        public Sky PellLake
+        {
+            get => pellLake;
+            set
+            {
+                pellLake = value;
+                Show(Mathf.Max(shown, 0f));
+            }
+        }
+
         void Awake()
         {
             crossing.Crossed += Passed;
@@ -66,20 +77,30 @@ namespace Drawdown
         public void Show(float lowTownShare)
         {
             shown = lowTownShare;
-            Sky a = pellLake, b = lowTown;
-            sun.color = Color.Lerp(a.sun, b.sun, shown);
-            sun.intensity = Mathf.Lerp(a.sunStrength, b.sunStrength, shown);
-            sun.transform.rotation = Quaternion.Slerp(Quaternion.Euler(a.sunAngles), Quaternion.Euler(b.sunAngles), shown);
-            RenderSettings.ambientSkyColor = Color.Lerp(a.above, b.above, shown);
-            RenderSettings.ambientEquatorColor = Color.Lerp(a.around, b.around, shown);
-            RenderSettings.ambientGroundColor = Color.Lerp(a.below, b.below, shown);
-            RenderSettings.fogColor = Color.Lerp(a.fog, b.fog, shown);
-            RenderSettings.fogDensity = Mathf.Lerp(a.fogThickness, b.fogThickness, shown);
-            RenderSettings.reflectionIntensity = Mathf.Lerp(a.reflections, b.reflections, shown);
+            Sky now = Between(pellLake, lowTown, shown);
+            sun.color = now.sun;
+            sun.intensity = now.sunStrength;
+            sun.transform.rotation = Quaternion.Euler(now.sunAngles);
+            RenderSettings.ambientSkyColor = now.above;
+            RenderSettings.ambientEquatorColor = now.around;
+            RenderSettings.ambientGroundColor = now.below;
+            RenderSettings.fogColor = now.fog;
+            RenderSettings.fogDensity = now.fogThickness;
+            RenderSettings.reflectionIntensity = now.reflections;
             lowTownVolume.weight = shown;
             Shader.SetGlobalFloat(NightShare, shown);
             if (view == null) view = Camera.main;
             if (view != null) view.backgroundColor = RenderSettings.fogColor;
         }
+
+        /// <summary>Part of one and part of the other.</summary>
+        public static Sky Between(Sky a, Sky b, float share) => new Sky
+        {
+            sun = Color.Lerp(a.sun, b.sun, share), above = Color.Lerp(a.above, b.above, share), around = Color.Lerp(a.around, b.around, share),
+            below = Color.Lerp(a.below, b.below, share), fog = Color.Lerp(a.fog, b.fog, share),
+            sunStrength = Mathf.Lerp(a.sunStrength, b.sunStrength, share), fogThickness = Mathf.Lerp(a.fogThickness, b.fogThickness, share),
+            reflections = Mathf.Lerp(a.reflections, b.reflections, share),
+            sunAngles = Quaternion.Slerp(Quaternion.Euler(a.sunAngles), Quaternion.Euler(b.sunAngles), share).eulerAngles
+        };
     }
 }

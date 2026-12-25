@@ -234,17 +234,22 @@ namespace Drawdown.Tests
             float usual = water.GetFloat("_Nets");
             water.SetFloat("_Nets", 0f);
             yield return Wait(0.2f);
+            Time.timeScale = 0f; // a gust may be passing, and then the waves alone change more than the nets do
+            yield return null;
+            yield return null;
             var plain = Dots(seen);
             yield return null;
-            var next = Dots(seen); // the waves go on by themselves
+            var same = Dots(seen);
             water.SetFloat("_Nets", usual);
             yield return null;
             var nets = Dots(seen);
+            Time.timeScale = 1f;
             Object.Destroy(lamp.gameObject);
             Object.Destroy(eye.gameObject);
             Object.Destroy(seen);
-            Assert.Greater(Apart(next, nets), Apart(plain, next) * 2f + 0.05f, "the bottom looks as if the water stood still");
-            Assert.AreEqual(1f, Light(nets) / Light(next), 0.12f, "the nets make light out of nothing");
+            Assert.Less(Apart(plain, same), 0.005f, "something else moves in the picture");
+            Assert.Greater(Apart(same, nets), 0.06f, "the bottom looks as if the water stood still");
+            Assert.AreEqual(1f, Light(nets) / Light(same), 0.12f, "the nets make light out of nothing");
         }
 
         [UnityTest]

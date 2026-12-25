@@ -8,8 +8,9 @@ namespace Drawdown
     public sealed class MenuKeys : IDisposable
     {
         readonly InputActionMap map = new InputActionMap("Menu");
-        readonly InputAction up, down, left, right, choose, back, goal, click, point, chart, pan;
-        readonly InputAction[] numbers = new InputAction[3];
+        readonly InputAction up, down, left, right, choose, back, goal, rub, click, point, chart, pan;
+        readonly InputAction[] numbers = new InputAction[10];
+        const int Answers = 3;
 
         public MenuKeys()
         {
@@ -18,12 +19,13 @@ namespace Drawdown
             left = Key("Left", "<Keyboard>/a", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left");
             right = Key("Right", "<Keyboard>/d", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right");
             choose = Key("Choose", "<Keyboard>/e", "<Keyboard>/enter", "<Keyboard>/space", "<Gamepad>/buttonSouth");
+            rub = Key("Rub", "<Keyboard>/backspace");
             back = Key("Back", "<Keyboard>/escape", "<Gamepad>/start");
             goal = Key("Goal", "<Keyboard>/tab");
             chart = Key("Map", "<Keyboard>/m", "<Gamepad>/select"); // on it is also written what she wants to do
             click = Key("Click", "<Mouse>/leftButton");
             point = map.AddAction("Point", InputActionType.Value, "<Mouse>/position");
-            for (int i = 0; i < numbers.Length; i++) numbers[i] = Key("Number " + (i + 1), "<Keyboard>/" + (i + 1));
+            for (int i = 0; i < numbers.Length; i++) numbers[i] = Key("Number " + (i + 1) % 10, "<Keyboard>/" + (i + 1) % 10);
             pan = map.AddAction("Pan", InputActionType.Value);
             foreach (string keys in new[] { "w s a d", "upArrow downArrow leftArrow rightArrow" })
             {
@@ -57,11 +59,25 @@ namespace Drawdown
         {
             get
             {
-                for (int i = 0; i < numbers.Length; i++)
+                for (int i = 0; i < Answers; i++)
                     if (numbers[i].WasPressedThisFrame()) return i;
                 return -1;
             }
         }
+
+        /// <summary>What has been typed: 0 to 9, or less than nothing.</summary>
+        public int Digit
+        {
+            get
+            {
+                for (int i = 0; i < numbers.Length; i++)
+                    if (numbers[i].WasPressedThisFrame()) return (i + 1) % 10;
+                return -1;
+            }
+        }
+
+        /// <summary>The last digit was wrong.</summary>
+        public bool Rub => rub.WasPressedThisFrame();
 
         public void Dispose() => map.Dispose();
     }

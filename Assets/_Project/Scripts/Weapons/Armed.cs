@@ -182,9 +182,10 @@ namespace Drawdown
         public void Own(Weapon.Kind kind, int rounds)
         {
             Weapon weapon = Array.Find(rack, w => w.Is == kind);
-            if (weapon == null || weapon.Hers) return;
+            if (weapon == null) return;
+            last ??= weapon; // also what she has from an evening before: it is the first thing she reaches for
+            if (weapon.Hers) return;
             weapon.Receive(rounds);
-            last ??= weapon;
         }
 
         public void PutAwayOrDraw()

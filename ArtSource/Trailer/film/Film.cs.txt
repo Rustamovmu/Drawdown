@@ -1,0 +1,118 @@
+using System; using System.Collections; using System.Collections.Generic; using System.IO; using System.Linq; using NUnit.Framework; using Unity.Collections; using UnityEngine; using UnityEngine.InputSystem; using UnityEngine.InputSystem.LowLevel; using UnityEngine.SceneManagement; using UnityEngine.TestTools; using Object = UnityEngine.Object; using Story = Drawdown.Story;
+namespace Drawdown.Tests
+{
+    /// <summary>Films the running game: every picture is the middle of several short ones, so that what moves is blurred as on film, and the sound is taken along sample by sample.</summary>
+    [DefaultExecutionOrder(32000)]
+    public class Cameraman : MonoBehaviour
+    {
+        public static bool Draft = Environment.GetEnvironmentVariable("FILM_DRAFT") == "1";
+        public static int Sub = Draft ? 2 : 6, Kept = Draft ? 1 : 4, W = Draft ? 640 : 1920, H = Draft ? 360 : 1080, Every = Draft ? 6 : 1;
+        public static string Folder => Environment.GetEnvironmentVariable("DRAWDOWN_PREVIEW_DIR");
+        public string Name; public bool Words, Rolling; public int Part, Frame;
+        RenderTexture one, sum, dark, bright, whole; Material mix; Camera letters; Canvas[] canvases; BinaryWriter sound; Texture2D page; Mirror mirror;
+
+        void Awake()
+        {
+            one = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; dark = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; bright = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            sum = new RenderTexture(W, H, 0, RenderTextureFormat.ARGBHalf); whole = new RenderTexture(W, H, 0, RenderTextureFormat.ARGB32); page = new Texture2D(W, H, TextureFormat.RGB24, false); mix = new Material(Shader.Find("Film/Mix"));
+            Camera.main.targetTexture = one; mirror = Object.FindFirstObjectByType<Mirror>();
+            letters = new GameObject("Letters").AddComponent<Camera>(); letters.transform.position = new Vector3(0f, -90f, 0f); letters.clearFlags = CameraClearFlags.SolidColor; letters.nearClipPlane = .5f; letters.farClipPlane = 1.5f; letters.enabled = false; letters.targetTexture = dark;
+            UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(letters).renderPostProcessing = false;
+            canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(c => c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay).ToArray();
+            foreach (var c in canvases) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = letters; c.planeDistance = c.sortingOrder > 0 ? .9f : 1f; }
+            AudioRenderer.Start();
+        }
+
+        void OnDestroy() { AudioRenderer.Stop(); sound?.Dispose(); }
+
+        public void Begin(string name, bool words)
+        {
+            Name = name; Words = words; Part = Frame = 0; Directory.CreateDirectory(Path.Combine(Folder, name)); sound = new BinaryWriter(File.Create(Path.Combine(Folder, name, "sound.raw"))); Rolling = true;
+        }
+        public void End() { Rolling = false; sound.Dispose(); sound = null; }
+
+        void LateUpdate()
+        {
+            int count = AudioRenderer.GetSampleCountForCaptureFrame();
+            using (var heard = new NativeArray<float>(count * 2, Allocator.Temp))
+            {
+                AudioRenderer.Render(heard);
+                if (Rolling) sound.Write(heard.Reinterpret<byte>(4).ToArray());
+            }
+            if (!Rolling) return;
+            Camera main = Camera.main;
+            if (Part < Kept && Frame % Every == 0)
+            {
+                main.targetTexture = one; if (mirror != null && mirror.enabled) mirror.LookAndDraw(main); main.Render(); if (Part == 0 && Frame == 0) main.Render();
+                mix.SetFloat("_Share", 1f / (Part + 1)); Graphics.Blit(one, sum, mix, 0);
+            }
+            if (++Part < Sub) return;
+            if (Frame % Every == 0)
+            {
+                RenderTexture last = sum;
+                if (Words)
+                {
+                    Canvas.ForceUpdateCanvases(); letters.backgroundColor = Color.black; letters.targetTexture = dark; letters.Render(); letters.backgroundColor = Color.white; letters.targetTexture = bright; letters.Render();
+                    mix.SetTexture("_Dark", dark); mix.SetTexture("_Bright", bright); Graphics.Blit(sum, whole, mix, 1); last = null;
+                }
+                else Graphics.Blit(sum, whole);
+                RenderTexture.active = whole; page.ReadPixels(new Rect(0, 0, W, H), 0, 0); page.Apply(false); RenderTexture.active = null;
+                File.WriteAllBytes(Path.Combine(Folder, Name, Frame.ToString("0000") + ".jpg"), page.EncodeToJPG(Draft ? 85 : 96));
+            }
+            Part = 0; Frame++;
+        }
+    }
+
+    public class Film
+    {
+        const float Rough = 1f / 30f;
+        static Cameraman man; static Camera eye; static Unity.Cinemachine.CinemachineBrain brain; static Keyboard keyboard; static PlayerMotor w; static Chapter ch;
+
+        static IEnumerator Frames(int n) { for (int i = 0; i < n; i++) yield return null; }
+        static IEnumerator Till(Func<bool> done, string what, int most = 4000) { for (int i = 0; i < most && !done(); i++) yield return null; if (!done()) Debug.LogWarning("[film] never: " + what); }
+        static void Keys(params Key[] k) => InputSystem.QueueStateEvent(keyboard, new KeyboardState(k));
+        static T The<T>() where T : Object => Object.FindFirstObjectByType<T>(FindObjectsInactive.Include);
+        static T[] All<T>() where T : Object => Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        static float Floor(Vector3 at) => Physics.Raycast(at, Vector3.down, out var h, 80f, Physics.DefaultRaycastLayers & ~(1 << Townsperson.Layer), QueryTriggerInteraction.Ignore) ? h.point.y : at.y;
+        static Vector3 On(float x, float z, float from = 30f) => new Vector3(x, Floor(new Vector3(x, from, z)), z);
+        static SoundCue Cue(string name) => Resources.FindObjectsOfTypeAll<SoundCue>().First(c => c.name == name);
+        static void Stand(Vector3 at, float yaw)
+        {
+            var cc = w.GetComponent<CharacterController>(); cc.enabled = false; w.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0)); w.Rest(); w.GetComponent<PlayerInputReader>().LookAlong(yaw); cc.enabled = true; Physics.SyncTransforms();
+            var orbit = The<Unity.Cinemachine.CinemachineOrbitalFollow>(); if (orbit != null) { orbit.HorizontalAxis.Value = yaw; orbit.VerticalAxis.Value = 8f; }
+        }
+        static float Ease(float t) { t = Mathf.Clamp01(t); return t * t * (3f - 2f * t); }
+
+        /// <summary>The scene with a story as far as it is wanted, quiet music, and nobody who comes by himself.</summary>
+        static IEnumerator Set(Story.Fact so, bool calm = true, bool director = false)
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            keyboard = InputSystem.AddDevice<Keyboard>("Film"); QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1);
+            Chapter.Wanted = true; Director.Wanted = director; SavedGame.Folder = Path.Combine(Application.temporaryCachePath, "film " + Guid.NewGuid()); Directory.CreateDirectory(SavedGame.Folder);
+            Time.captureDeltaTime = Rough; SceneManager.LoadScene("PellLake_Street"); yield return Frames(20);
+            w = The<PlayerMotor>(); ch = The<Chapter>(); eye = Camera.main; brain = eye.GetComponent<Unity.Cinemachine.CinemachineBrain>();
+            man = new GameObject("Cameraman").AddComponent<Cameraman>();
+            foreach (var part in The<Score>().GetComponentsInChildren<AudioSource>(true)) part.mute = true;
+            foreach (var a in All<Animator>()) a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            if (so != 0) { ch.Continue(new SavedGame { happened = so }); yield return Till(() => ch.Now == Chapter.Part.Playing, "she starts", 300); }
+            if (calm) { The<Lamplighter>().enabled = false; The<Echo>().enabled = false; foreach (var d in All<Drowned>()) d.gameObject.SetActive(false); }
+            yield return Frames(20);
+        }
+
+        /// <summary>One take. Without a place for the camera it is the one the player has.</summary>
+        static IEnumerator Take(string name, float seconds, Func<float, (Vector3 at, Vector3 to, float fov)> where, Action<float> also = null, bool words = false, float slow = 1f)
+        {
+            float usual = eye.fieldOfView; brain.enabled = where == null;
+            void Place(float t) { if (where == null) return; var (at, to, fov) = where(t); eye.transform.position = at; eye.transform.LookAt(to); eye.fieldOfView = fov; eye.nearClipPlane = 0.05f; }
+            // the leaves, the mist and the far places get used to the new camera first
+            Place(0f); for (int i = 0; i < 8; i++) { yield return null; Place(0f); }
+            float step = 1f / 30f / Cameraman.Sub; Time.captureDeltaTime = step; Time.timeScale = slow; yield return null; Place(0f);
+            man.Begin(name, words); int steps = Mathf.RoundToInt(seconds * 30f) * Cameraman.Sub;
+            for (int i = 0; i < steps; i++) { also?.Invoke(i * step); Place(i * step); yield return null; }
+            man.End(); Time.captureDeltaTime = Rough; Time.timeScale = 1f; brain.enabled = true; eye.fieldOfView = usual; Debug.Log("[film] " + name + " done, she is at " + w.transform.position);
+            yield return null;
+        }
+
+        // TAKES
+    }
+}

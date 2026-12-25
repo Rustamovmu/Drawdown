@@ -14,10 +14,16 @@ namespace Drawdown
         [SerializeField] Weapon.Kind kind;
         [SerializeField] int rounds;
         [SerializeField] bool onlyRounds;
+        [Tooltip("For what lies on its side: half of how thick it is.")]
+        [SerializeField] float half;
+        [Tooltip("On pegs, or in a log.")]
+        [SerializeField] bool hangs;
 
         public Weapon.Kind Is => kind;
         public int Rounds => rounds;
         public bool OnlyRounds => onlyRounds;
+        public float Half => half;
+        public bool Hangs => hangs;
 
         /// <summary>What Wren would call it.</summary>
         public string Label => onlyRounds ? rounds + " " + Weapon.Of(kind).Rounds : "THE " + Weapon.Of(kind).Label;
@@ -28,6 +34,9 @@ namespace Drawdown
             rounds = howMany;
             onlyRounds = justTheRounds;
         }
+
+        public void LiesOnItsSide(float halfOfIt) => half = halfOfIt;
+        public void StaysThere() => hangs = true;
 
         /// <summary>The same one has the same name the next evening.</summary>
         public static string KeyOf(Found found)

@@ -236,7 +236,7 @@ namespace Drawdown.EditorTools
                 ("game", GameScreen()), ("map", map), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("friday", friday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
                 ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("settings", settings), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
-            RecorderSetup.Wire(chapter, ("club", RangeSetup.Screen(screen, root.transform, goal)));
+            RecorderSetup.Wire(chapter, ("club", RangeSetup.Screen(screen, root.transform, goal)), ("night", NightSetup.Connect(screen, root.transform, wren)));
             Paper(chapter, "noticeSheet", Picture(), new Vector2(608f, 860f), "TAKE IT");
             Object.FindFirstObjectByType<CinemachineBrain>().DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 1.1f);
         }

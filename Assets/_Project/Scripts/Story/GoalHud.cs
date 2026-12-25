@@ -5,7 +5,7 @@ namespace Drawdown
     /// <summary>What she means to do next, written down when it changes and shown again when she asks. A ring is drawn round where that is.</summary>
     public class GoalHud : MonoBehaviour
     {
-        const float Shows = 9f, FadePerSecond = 3f, LettersPerSecond = 24f, Edge = 120f, AboveTheTape = 270f, Head = 1.7f;
+        const float Shows = 9f, FadePerSecond = 3f, LettersPerSecond = 24f, Edge = 120f, AboveTheTape = 270f, AboveTheMap = 372f, MapWide = 330f, Head = 1.7f;
 
         [SerializeField] CanvasGroup all, mark;
         [SerializeField] HandLettering words, far, hint;
@@ -57,7 +57,9 @@ namespace Drawdown
             if (seen.z < 0f) at = new Vector2(at.x > 0f ? -1f : 1f, -0.3f); // behind her: she has to turn round
             Vector2 half = size * 0.5f - Vector2.one * Edge;
             at = Vector2.Scale(at, size);
-            ring.anchoredPosition = new Vector2(Mathf.Clamp(at.x, -half.x, half.x), Mathf.Clamp(at.y, AboveTheTape - size.y * 0.5f, half.y));
+            at.x = Mathf.Clamp(at.x, -half.x, half.x);
+            float least = at.x < MapWide + 40f - size.x * 0.5f ? AboveTheMap : AboveTheTape;
+            ring.anchoredPosition = new Vector2(at.x, Mathf.Clamp(at.y, least - size.y * 0.5f, half.y));
             float metres = Vector3.Distance(wren.position, place.position);
             far.Words = metres > 6f ? Mathf.RoundToInt(metres) + " M" : "";
         }

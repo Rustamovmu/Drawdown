@@ -32,6 +32,8 @@ namespace Drawdown
         public string[] Choices { get; private set; } = new string[0];
         public int Selected { get; private set; }
         public bool Choosing => Choices.Length > 0;
+        /// <summary>She is looking at something else, a map for instance. It waits until she is back.</summary>
+        public bool Quiet { get; set; }
         /// <summary>Somebody begins to say something that takes about so many seconds.</summary>
         public event Action<string, float> Speaks;
 
@@ -140,7 +142,7 @@ namespace Drawdown
         {
             shownFor += Time.deltaTime;
             if (onScreen && !waits && shownFor >= stays) onScreen = false;
-            all.alpha = Mathf.MoveTowards(all.alpha, onScreen || Choosing ? 1f : 0f, FadePerSecond * Time.deltaTime);
+            all.alpha = Mathf.MoveTowards(all.alpha, (onScreen || Choosing) && !Quiet ? 1f : 0f, FadePerSecond * Menu.Passing);
 
             int written = Mathf.FloorToInt(shownFor * LettersPerSecond);
             rows[0].Written = Choosing ? int.MaxValue : written;

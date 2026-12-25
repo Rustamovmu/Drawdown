@@ -12,7 +12,7 @@ namespace Drawdown
 
         [SerializeField] CanvasGroup all;
         [SerializeField] MapPage page;
-        [SerializeField] HandLettering goalWords, closerWords, cornerWords, moveKeys, moveWords;
+        [SerializeField] HandLettering goalWords, closerWords, cornerWords, moveKeys, moveWords, ringWords;
         [SerializeField] PlayerInputReader wren;
         [SerializeField] GoalHud goal;
         [SerializeField] AudioSource hands;
@@ -98,6 +98,7 @@ namespace Drawdown
             if (Closer) middle = centre; // it does not run on behind the edge
             page.Draw(centre, across, across < (Whole + Close) * 0.5f, wren.transform.position, goal != null ? goal.Place : null);
             goalWords.Words = goal != null ? goal.Words : "";
+            ringWords.Words = MapPage.RingsMean;
             closerWords.Words = Closer ? "ALL OF IT" : "LOOK CLOSER";
             cornerWords.Words = CornerMap.Wanted ? "HIDE THE SMALL MAP" : "SHOW THE SMALL MAP";
             moveKeys.Words = Closer ? "W A S D" : "";

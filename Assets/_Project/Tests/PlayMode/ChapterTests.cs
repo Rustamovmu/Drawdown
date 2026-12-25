@@ -33,7 +33,7 @@ namespace Drawdown.Tests
             Assert.Greater(Camera.main.transform.position.z, 110f, "the title should look out over the drained lake");
             Assert.AreEqual(Aim.None, chapter.Next);
 
-            Assert.AreEqual(3, chapter.Menu.Selected, "the same key goes through the list instead");
+            Assert.AreEqual(4, chapter.Menu.Selected, "the same key goes through the list instead");
             yield return Press(Key.S);
             Assert.AreEqual(0, chapter.Menu.Selected, "and down from the last is the first again");
             yield return Press(Key.E);

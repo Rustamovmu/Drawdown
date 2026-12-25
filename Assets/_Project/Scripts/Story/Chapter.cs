@@ -26,6 +26,7 @@ namespace Drawdown
         const float TapeRuns = 6.4f;
         const float ToldOnWednesday = 115f, ToldOnThursday = 240f; // metres from her street, as far as she knows where weapons lie
         const int HerRounds = 24; // eight in the pistol and sixteen in her pocket
+        const float DawnLasts = 13f; // seconds: the bell strikes six
         const float EveningIsSaid = 3.6f, EveningFades = 1.4f; // seconds, and a share each second
 
         /// <summary>What stands on the dark screen before an evening begins, and at the end of it.</summary>
@@ -61,6 +62,7 @@ namespace Drawdown
         [SerializeField] SecondEvening thursday;
         [SerializeField] ThirdEvening friday;
         [SerializeField] GunClub club;
+        [SerializeField] NightShift night;
 
         [Header("Talking")]
         [SerializeField] DialogueRunner overTheAir;
@@ -106,7 +108,8 @@ namespace Drawdown
         Wounds wounds;
         Struggle struggle;
         float untilCall, blackGoal;
-        bool saidMud, saidMurmur, paused, reading;
+        bool saidMud, saidMurmur, paused, reading, choosing;
+        int typed; // the number of a friend's night
         int began = -1; // the frame in which the key opened a talk or a page; the same press must not answer it
         Action putDown; // what happens when she has read it
         Townsperson[] circle = new Townsperson[0];
@@ -116,8 +119,12 @@ namespace Drawdown
         public Aim Next { get; private set; }
         public Fact Happened => happened;
         public bool Paused => paused;
-        /// <summary>She is at the gun club to try things out, and nothing of it is part of any evening.</summary>
+        /// <summary>She is at the gun club to try things out.</summary>
         public bool Practising { get; private set; }
+        /// <summary>She is out for one night with the watchman's clock.</summary>
+        public bool OnShift { get; private set; }
+        /// <summary>Nothing of it is part of any evening, and nothing of it is kept.</summary>
+        bool Aside => Practising || OnShift;
         public bool Reading => reading;
         /// <summary>She looks at something from close by, until she has seen enough.</summary>
         public bool Looking => looksThrough != null;
@@ -174,6 +181,7 @@ namespace Drawdown
             WireBirds.Told += Birds;
             tenant.Creaks += Boards;
             pack.Says += Dogs;
+            night.Says += Call;
         }
 
         void OnDestroy()
@@ -195,7 +203,7 @@ namespace Drawdown
         void Keep(Bandage one) => taken.Add(Bandage.KeyOf(one));
         void Remember(IMortal one)
         {
-            if (Practising) return;
+            if (Aside) return;
             fallen.Add(one.name);
             if (saidMurmur || roll.Known.Count > 0 || Lost.Of(one.name) == null) return; // the others leave no voice behind
             saidMurmur = true;
@@ -212,7 +220,7 @@ namespace Drawdown
         /// <summary>The first time she comes across something, somebody has a word to say about it.</summary>
         void First(Fact what, string node)
         {
-            if (Now != Part.Playing || Practising || happened.HasFlag(what)) return;
+            if (Now != Part.Playing || Aside || happened.HasFlag(what)) return;
             Happen(what);
             Call(node);
         }
@@ -230,7 +238,13 @@ namespace Drawdown
             KeepWhatCanBeKept();
         }
 
-        void Start() => ShowTitle();
+        void Start()
+        {
+            int next = NightShift.Next;
+            NightShift.Next = 0;
+            if (next > 0) GoOut(next);
+            else ShowTitle();
+        }
 
         void ShowTitle()
         {
@@ -248,6 +262,7 @@ namespace Drawdown
             var rows = new List<Menu.Row>();
             if (saved != null) rows.Add(new Menu.Row("GO ON", () => Continue(saved)));
             rows.Add(new Menu.Row(saved != null ? "START AGAIN" : "START", Begin));
+            rows.Add(new Menu.Row("NIGHT SHIFT", ShowTheNights));
             rows.Add(new Menu.Row("SHOOTING RANGE", Practise));
             rows.Add(new Menu.Row(SettingsRow, () => settings.Open(() =>
             {
@@ -256,6 +271,101 @@ namespace Drawdown
             })));
             rows.Add(new Menu.Row("QUIT", Quit));
             menu.Open(rows.ToArray());
+            choosing = false;
+        }
+
+        // ---- the night shift ----
+
+        /// <summary>Tonight is the same for everybody. Any other night can be called by its number.</summary>
+        void ShowTheNights()
+        {
+            int tonight = NightPlan.Tonight(DateTime.Now);
+            NightResult best = NightBook.Load().Best;
+            var rows = new List<Menu.Row>
+            {
+                new Menu.Row("TONIGHT, NUMBER " + tonight, () => GoOut(tonight)),
+                new Menu.Row("ANY OTHER NIGHT", () => GoOut(AnyNight)),
+                new Menu.Row(() => typed == 0 ? "A FRIEND'S NIGHT, NUMBER ..." : "A FRIEND'S NIGHT, NUMBER " + typed, () => { if (typed > 0) GoOut(typed); })
+                {
+                    Changed = by => typed = Mathf.Clamp(typed + by, 1, NightPlan.Most) // for whoever has no keys with numbers on them
+                }
+            };
+            if (best != null) rows.Add(new Menu.Row("BEST, " + best.InShort, () => GoOut(best.number)));
+            rows.Add(new Menu.Row("BACK", ShowTheList));
+            menu.Open(rows.ToArray());
+            choosing = true;
+        }
+
+        static int AnyNight => UnityEngine.Random.Range(1, NightPlan.Most + 1);
+
+        void Type()
+        {
+            if (keys.Back) ShowTheList();
+            if (keys.Rub) typed /= 10;
+            int digit = keys.Digit;
+            if (digit < 0) return;
+            if (typed * 10 + digit <= NightPlan.Most) typed = typed * 10 + digit;
+            menu.Select("A FRIEND");
+        }
+
+        /// <summary>One night with the watchman's clock. The evening that is kept stays as it is.</summary>
+        public void GoOut(int number)
+        {
+            OnShift = true;
+            choosing = false;
+            happened = 0;
+            thursday.Set(happened);
+            friday.Set(happened);
+            StandAt(returns[0]);
+            night.Begin(number, goal);
+            untilCall = FirstCall;
+            Play();
+            Call("NightBegins");
+        }
+
+        /// <summary>The town goes dark, and the clock lies on a table with what the paper in it has to say.</summary>
+        IEnumerator TheNightEnds()
+        {
+            Now = Part.Ending;
+            HangUp();
+            NightResult result = night.Result;
+            if (result.lived)
+            {
+                night.SendThemHome();
+                yield return new WaitForSeconds(DawnLasts);
+            }
+            else yield return new WaitForSeconds(night.HoldsFor);
+            yield return Darken(1f);
+            night.SendThemHome();
+            NightBook.Load().Add(result);
+            night.ShowWhatIsLeft();
+            Now = Part.Card;
+            string kept = "KEEP THE PICTURE";
+            menu.Open(new Menu.Row(() => kept, () => kept = KeepThePicture(result)), new Menu.Row("ANOTHER NIGHT", () => Again(AnyNight)),
+                new Menu.Row("THE SAME NIGHT AGAIN", () => Again(result.number)), new Menu.Row("BACK TO THE TITLE", Restart), new Menu.Row("QUIT", Quit));
+        }
+
+        /// <summary>Beside the other pictures, and the words that go with it can be pasted into a message.</summary>
+        string KeepThePicture(NightResult result)
+        {
+            try
+            {
+                string path = night.Keep(result, System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Drawdown"));
+                GUIUtility.systemCopyBuffer = NightResult.Tell(result);
+                Debug.Log("[Drawdown] Kept as " + path);
+                return "KEPT IN PICTURES, DRAWDOWN";
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("The picture could not be kept: " + e.Message);
+                return "IT COULD NOT BE KEPT";
+            }
+        }
+
+        void Again(int number)
+        {
+            NightShift.Next = number;
+            Restart();
         }
 
         public void Begin()
@@ -386,8 +496,10 @@ namespace Drawdown
             map.Allowed = screen && !wake.Happening && !struggle.Held && !thursday.Busy && !friday.Busy;
             veil.alpha = Mathf.MoveTowards(veil.alpha, paused || club.Choosing ? 1f : 0f, Drawdown.Menu.Passing * 5f);
             game.alpha = Mathf.MoveTowards(game.alpha, screen || wake.Happening ? 1f : 0f, Drawdown.Menu.Passing * 4f);
+            night.Quiet = !screen && !wake.Happening;
             goal.Asked = keys.Goal && screen && !Practising;
             goal.Quiet = map.IsOpen || Talking || reading || paused || Looking || club.Choosing;
+            air.Quiet = map.IsOpen || paused || club.Choosing;
             heard.Quiet = Talking || air.Speaker != "";
             Cursor.visible = menu.IsOpen || club.Choosing;
             Listen();
@@ -403,6 +515,12 @@ namespace Drawdown
                 if (keys.Back) settings.Close();
                 return;
             }
+            if (choosing && Now == Part.Title) Type();
+            if (OnShift && Now == Part.Playing)
+            {
+                night.Tick(dt);
+                if (night.Over) StartCoroutine(TheNightEnds());
+            }
             if (Now != Part.Playing || map.Busy) return;
 
             if (Looking)
@@ -415,6 +533,11 @@ namespace Drawdown
             if (Practising)
             {
                 club.Tick(keys, screen && !wake.Happening);
+                return;
+            }
+            if (OnShift)
+            {
+                Ring(dt);
                 return;
             }
             if (reading)
@@ -477,7 +600,7 @@ namespace Drawdown
         void Listen()
         {
             bool notYet = !happened.HasFlag(Fact.HasTheNotice);
-            station.OnAir = notYet && Now == Part.Playing && crossing.Here == Town.PellLake;
+            station.OnAir = notYet && !OnShift && Now == Part.Playing && crossing.Here == Town.PellLake;
             cottage.OnAir = notYet && Now == Part.Playing && crossing.Here == Town.LowTown;
             station.Share = Talking && !listening ? 0.22f : 1f;
             chapel.Rings = Now == Part.Playing && crossing.Here == Town.PellLake && happened.HasFlag(Fact.MetOdell) && !happened.HasFlag(Fact.ToldAda);
@@ -489,8 +612,8 @@ namespace Drawdown
         {
             bool alone = Now == Part.Playing && !paused && !reading && !Talking && !Looking && !wake.Happening && !thursday.Busy && !friday.Busy;
             radio.Quiet = !alone || air.Speaker != "";
-            director.Bold = happened.HasFlag(Fact.MetOdell);
-            echo.Knows = happened.HasFlag(Fact.HasTheBell) ? 2 : 1; // whoever has been about for so long has talked to Ada over the fence
+            director.Bold = OnShift || happened.HasFlag(Fact.MetOdell);
+            echo.Knows = OnShift || happened.HasFlag(Fact.HasTheBell) ? 2 : 1; // whoever has been about for so long has talked to Ada over the fence
             director.Busy = !alone;
             director.Watching = Director.Wanted && alone && calls.Count == 0 && !overTheAir.IsDialogueRunning;
         }
@@ -530,7 +653,7 @@ namespace Drawdown
 
         internal void Happen(Fact fact)
         {
-            if (happened.HasFlag(fact) || Practising) return;
+            if (happened.HasFlag(fact) || Aside) return;
             happened |= fact;
             if (crossing.Here == Town.PellLake) Save();
         }

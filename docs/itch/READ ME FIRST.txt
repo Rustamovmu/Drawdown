@@ -1,0 +1,25 @@
+DRAWDOWN
+Pell Lake, October 1987
+
+HOW TO OPEN IT ON A MAC (macOS 12 or newer)
+
+1. Move Drawdown to your Applications folder.
+2. Open it. The Mac says that it cannot check it for malware,
+   because this free game is not registered with Apple. Choose Done.
+3. Open System Settings, Privacy & Security, scroll down to the line
+   about Drawdown, choose Open Anyway and confirm.
+
+You only do this once.
+
+IF IT IS SLOW
+Open SETTINGS and set PICTURE to MEDIUM or LOW.
+
+THE MICROPHONE
+It is off until you turn it on in the game. What you say stays on your
+computer and is gone when the game closes. You do not need it.
+
+PLEASE KNOW BEFORE YOU PLAY
+There are frightening scenes, loud sudden sounds, wounds, guns and
+flickering lights. The story is about people who drowned.
+
+Everybody whose free work is in this game is named in LICENSES.txt.

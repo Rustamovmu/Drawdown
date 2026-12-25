@@ -27,6 +27,8 @@ namespace Drawdown
         public bool Happening { get; private set; }
         /// <summary>Nothing takes her while the story tells its end.</summary>
         public bool Off { get; set; }
+        /// <summary>What happens when she does not come round: some nights being caught is the end.</summary>
+        public System.Action<IHunter> Instead { get; set; }
         /// <summary>Where she comes round. Some evenings the shore is somewhere else.</summary>
         public Transform Shore { get => shore; set => shore = value; }
         /// <summary>She lies there, and it is still dark.</summary>
@@ -61,7 +63,9 @@ namespace Drawdown
 
         void Begin(IHunter by)
         {
-            if (!Happening && !Off) StartCoroutine(Wake(by));
+            if (Happening || Off) return;
+            if (Instead != null) Instead(by);
+            else StartCoroutine(Wake(by));
         }
 
         IEnumerator Wake(IHunter by)

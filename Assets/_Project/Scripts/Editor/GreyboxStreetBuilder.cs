@@ -98,11 +98,13 @@ namespace Drawdown.EditorTools
             NeighbourSetup.Connect();
             AnimalSetup.Connect();
             RangeSetup.Connect(wren);
+            NightSetup.Add(Today("Night shift"), wren);
             ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
             ForestArt.PlantMaples(forest);
             AutumnSetup.Add(Today("In the air"), forest);
             AirSetup.Add(Group("Weather"));
+            NightSetup.PutAway();
             QualitySetup.Make();
             PlacesSetup.Finish();
 

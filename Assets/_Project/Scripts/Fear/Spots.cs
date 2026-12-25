@@ -44,18 +44,22 @@ namespace Drawdown
             return false;
         }
 
-        /// <summary>One can stand there and walk from there, under the open sky, and nobody is about.</summary>
-        public bool Good(ref Vector3 there, bool inSight, Predicate<Vector3> fits)
+        /// <summary>One can stand there and walk from there to her, under the open sky, and nobody is about.</summary>
+        public bool Good(ref Vector3 there, bool inSight, Predicate<Vector3> fits) => Good(ref there, wren.position, inSight, inSight ? 2f * Climbs : Climbs, fits);
+
+        /// <summary>The same, for somebody who has to get to another place than hers.</summary>
+        /// <param name="climbs">How much higher or lower than that place it may be.</param>
+        public bool Good(ref Vector3 there, Vector3 to, bool inSight, float climbs, Predicate<Vector3> fits)
         {
             Vector3 at = there;
-            if (!Footpath.Beyond(at) && NavMesh.SamplePosition(wren.position, out _, 3f, NavMesh.AllAreas))
+            if (!Footpath.Beyond(at) && NavMesh.SamplePosition(to, out _, 3f, NavMesh.AllAreas))
             {
-                if (!Footpath.Leads(at, wren.position, 3f, path ??= new NavMeshPath(), out at)) return false;
+                if (!Footpath.Leads(at, to, 3f, path ??= new NavMeshPath(), out at)) return false;
             }
-            else if (!inSight && !WayIsClear(at)) return false;
+            else if (!inSight && !WayIsClear(at, to)) return false;
             if (!Physics.Raycast(at + Vector3.up * 1.5f, Vector3.down, out RaycastHit floor, 4f, solid, QueryTriggerInteraction.Ignore)) return false;
             at.y = floor.point.y;
-            if (Mathf.Abs(at.y - wren.position.y) > (inSight ? 2f * Climbs : Climbs)) return false;
+            if (Mathf.Abs(at.y - to.y) > climbs) return false;
             if (Physics.Raycast(at + Vector3.up * 0.5f, Vector3.up, 6f, solid, QueryTriggerInteraction.Ignore)) return false;
             if (Physics.CheckSphere(at + Vector3.up * 1.1f, 0.45f, solid, QueryTriggerInteraction.Ignore)) return false;
             if (!fits(at) || AnybodyWithin(at, AmongPeople)) return false;
@@ -64,9 +68,9 @@ namespace Drawdown
         }
 
         /// <summary>In open country nobody has drawn a map. Then no tree may stand between them.</summary>
-        bool WayIsClear(Vector3 from)
+        bool WayIsClear(Vector3 from, Vector3 to)
         {
-            Vector3 begins = from + Vector3.up * 1.1f, way = wren.position + Vector3.up * 1.1f - begins;
+            Vector3 begins = from + Vector3.up * 1.1f, way = to + Vector3.up * 1.1f - begins;
             return !Physics.SphereCast(begins, Shoulders, way, out _, way.magnitude - 1f, solid, QueryTriggerInteraction.Ignore);
         }
 

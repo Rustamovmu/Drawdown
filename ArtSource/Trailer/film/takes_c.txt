@@ -1,0 +1,54 @@
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Indoors()
+        {
+            yield return Set(Knows, true, true); foreach (var p in All<Pack>()) p.enabled = false; foreach (var p in All<Townsperson>()) p.gameObject.SetActive(false);
+            // 12 somebody lives in the empty house
+            var tenant = The<Tenant>(); var body = The<TenantPresence>().Body; var torch = w.GetComponent<Torch>(); var home = All<Home>().Single(h => h.name == "House D");
+            Stand(home.transform.TransformPoint(new Vector3(0f, .7f, -2f)), 0f); yield return Frames(40);
+            if (UnityEngine.AI.NavMesh.SamplePosition(home.transform.TransformPoint(new Vector3(2.4f, .5f, -3f)), out var hit, 2f, -1)) Stand(hit.position + Vector3.up * .1f, 0f);
+            for (int i = 0; i < 3000 && tenant.Now != Tenant.Mood.Here; i++) { if (tenant.Now == Tenant.Mood.Away) tenant.Tick(200f); else tenant.Tick(1f); yield return null; }
+            bool Clear() { Vector3 a = w.transform.position + Vector3.up * 1.5f, b = body.transform.position + Vector3.up * 1.5f; return !Physics.Linecast(a, b, out var x, 1, QueryTriggerInteraction.Ignore) || Vector3.Distance(x.point, b) < .6f; }
+            for (int i = 0; i < 900 && tenant.Now == Tenant.Mood.Here && (Vector3.Distance(body.transform.position, w.transform.position) > 4.2f || !Clear()); i++) yield return null; Debug.Log("[film] tenant " + tenant.Now + " " + Vector3.Distance(body.transform.position, w.transform.position) + " clear " + Clear());
+            Vector3 it = body.transform.position, her = w.transform.position, way = Vector3.ProjectOnPlane(it - her, Vector3.up).normalized; Stand(her, Quaternion.LookRotation(way).eulerAngles.y); yield return Frames(3);
+            bool on = false; yield return Take("f1_tenant", 3.4f, t => (her + Vector3.up * 1.52f + way * .12f + Vector3.Cross(Vector3.up, way) * .16f, body.transform.position + Vector3.up * 1.45f, 52f), t => { if (!on && t > 1.3f) { on = true; torch.Toggle(); } });
+            if (on) torch.Toggle(); tenant.LetGo(); tenant.enabled = false; yield return Frames(20);
+            // 13 a friend stands in the road, and calls
+            var echo = The<Echo>(); echo.enabled = true; var director = The<Director>(); Stand(On(.5f, 24f) + Vector3.up * .05f, 0f); yield return Frames(20);
+            for (int k = 0; k < 60 && (echo.Now == Echo.Mood.Away || echo.Wears != 1); k++) { if (echo.Now != Echo.Mood.Away) echo.LetGo(); echo.Before = true; yield return null; echo.Knows = 2; for (int i = 0; i < 200 && echo.Now == Echo.Mood.Away; i++) { if (director.LeavesHerAlone) echo.Tick(400f); yield return null; } }
+            Debug.Log("[film] echo " + echo.Now + " wears " + echo.Wears + " at " + echo.transform.position); Vector3 e = echo.transform.position, to = Vector3.ProjectOnPlane(e - w.transform.position, Vector3.up).normalized; w.GetComponent<PlayerInputReader>().LookAlong(Quaternion.LookRotation(to).eulerAngles.y); yield return Frames(20);
+            yield return Take("f2_echo", 3.6f, t => (echo.transform.position - echo.transform.forward * (3.6f - .28f * t) + Vector3.up * 1.42f, echo.transform.position + Vector3.up * 1.32f, 40f));
+            var loud = ScriptableObject.CreateInstance<SoundCue>(); WorldSound.Make(new WorldSound(loud, 0, w.transform.position, 60f)); yield return Frames(20);
+            yield return Take("f3_echo_turns", 3f, t => (echo.transform.position + echo.transform.forward * (2.4f - .1f * t) + echo.transform.right * .3f + Vector3.up * 1.5f, echo.transform.position + Vector3.up * 1.42f, 38f));
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Night()
+        {
+            yield return Set(0); ch.Menu.Close(); ch.GoOut(1987); var n = The<NightShift>(); n.Nobody = true; n.Alone = true; yield return Frames(200);
+            // 14 the moon, a lamp, a key
+            Stand(On(1f, 80f) + Vector3.up * .05f, -18f); yield return Frames(30);
+            yield return Take("g1_moon", 6f, t => { Vector3 p = On(-3f, 96f) + Vector3.up * (1.1f + .1f * t); return (p, p + Quaternion.Euler(0f, -20f + .6f * t, 0f) * Vector3.forward * 20f + Vector3.up * 2.4f, 46f); });
+            KeyPost post = n.Posts.Where(p => p.Lit).OrderBy(p => Mathf.Abs(p.transform.position.x) + Mathf.Abs(p.transform.position.z + 100f)).First(); Vector3 f = post.transform.forward, r = post.transform.right; Debug.Log("[film] post " + post.Place + " " + post.transform.position);
+            Vector3 far = post.Front + f * 9f + r * 2f; far = On(far.x, far.z); Stand(far + Vector3.up * .05f, Quaternion.LookRotation(post.Front - far).eulerAngles.y); yield return Frames(20); Keys(Key.W); yield return Frames(6);
+            yield return Take("g2_lamp", 3.2f, t => { Vector3 p = far + f * 2.6f - r * .9f + Vector3.up * (.8f + .05f * t); return (p, post.transform.position + Vector3.up * 1.5f, 44f); }); Keys();
+            Stand(post.Front + Vector3.up * .1f, Quaternion.LookRotation(-f).eulerAngles.y); yield return Frames(20); post.GetComponent<Usable>().Use();
+            yield return Take("g3_key", 2.6f, t => (post.Front + r * -2.6f + f * (2.7f - .05f * t) + Vector3.up * 1.1f, post.Front + Vector3.up * 1.5f, 44f));
+            // as the player sees it
+            Stand(On(0f, -60f) + Vector3.up * .05f, 180f); yield return Frames(40); Keys(Key.W); yield return Frames(15); yield return Take("g4_as_played", 4f, null, null, true); Keys();
+            // 15 the dawn
+            n.Pass(462f - n.Minute); yield return Frames(40); yield return Take("g5_dawn", 2.6f, t => { Vector3 p = On(1f, 84f) + Vector3.up * (1.3f + .15f * t); return (p, p + Quaternion.Euler(0f, 4f - .5f * t, 0f) * Vector3.forward * 20f + Vector3.up * 1.2f, 46f); });
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Rolls()
+        {
+            yield return Set(Knows, calm: true); foreach (var p in All<Pack>()) p.enabled = false; foreach (var p in All<Townsperson>()) p.gameObject.SetActive(false);
+            // 16 the drowned come up the lakebed
+            var drowned = All<Drowned>().OrderBy(d => d.name).ToArray(); foreach (var d in drowned) d.gameObject.SetActive(true); yield return Frames(20); var one = drowned[0]; var loud = ScriptableObject.CreateInstance<SoundCue>();
+            var armed = w.GetComponent<Armed>(); armed.Rack.First(x => x.Is == Weapon.Kind.Shotgun).Receive(12); armed.PutAwayOrDraw(); yield return Frames(30); for (int i = 0; i < 6 && armed.InHand != null && armed.InHand.Is != Weapon.Kind.Shotgun; i++) { armed.Change(1); yield return Frames(20); } w.GetComponent<PlayerInputReader>().enabled = false; foreach (var d in drowned.Skip(1).Take(2)) d.gameObject.SetActive(false);
+            Debug.Log("[film] in hand " + (armed.InHand == null ? "nothing" : armed.InHand.Is.ToString()) + ", drowned " + drowned.Length + " at " + one.transform.position);
+            Vector3 her = one.transform.position + one.transform.forward * 11f; her = On(her.x, her.z, one.transform.position.y + 6f); Stand(her + Vector3.up * .05f, one.transform.eulerAngles.y + 180f); yield return Frames(20);
+            for (int i = 0; i < 40; i++) { if (i % 10 == 0) WorldSound.Make(new WorldSound(loud, 0, w.transform.position, 30f)); yield return null; }
+            void Aim() { Vector3 from = w.transform.position + Vector3.up * 1.5f, to = one.transform.position + Vector3.up * 1.2f - from; w.GetComponent<PlayerInputReader>().LookAlong(Quaternion.LookRotation(new Vector3(to.x, 0, to.z)).eulerAngles.y); armed.Point(true, from, to.normalized); w.Tick(Vector2.zero, false, false, 0f, Time.deltaTime); }
+            yield return Take("h1_drowned", 2.6f, t => { Vector3 d = one.transform.position, she = w.transform.position, way = Vector3.ProjectOnPlane(she - d, Vector3.up).normalized; return (she + way * 1.5f + Vector3.Cross(Vector3.up, way) * -.62f + Vector3.up * 1.42f, d + Vector3.up * 1.15f, 46f); }, t => { Aim(); if (t < 2f && (int)(t * 180f) % 60 == 0) WorldSound.Make(new WorldSound(loud, 0, w.transform.position, 30f)); });
+        }

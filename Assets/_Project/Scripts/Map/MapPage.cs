@@ -20,6 +20,13 @@ namespace Drawdown
         /// <summary>How far from the start she has been told of weapons, in metres.</summary>
         public static float Told { get; set; } = float.MaxValue;
 
+        /// <summary>What stands beside the sign of a red ring.</summary>
+        public static string RingsMean { get; set; } = Weapons;
+        public const string Weapons = "WEAPONS YOU KNOW OF";
+
+        /// <summary>What else is marked in red just now: where it is, and what it is called.</summary>
+        public static readonly List<(Vector3 at, string words)> Marks = new List<(Vector3, string)>();
+
         [SerializeField] RawImage paper;
         [Tooltip("One for every place, in the same order.")]
         [SerializeField] HandLettering[] names = new HandLettering[0];
@@ -46,7 +53,12 @@ namespace Drawdown
         public Color Tint { set => paper.color = value; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Forget() => Told = float.MaxValue;
+        static void Forget()
+        {
+            Told = float.MaxValue;
+            RingsMean = Weapons;
+            Marks.Clear();
+        }
 
         /// <summary>Has she heard of the weapon that lies there?</summary>
         public static bool Knows(Found one)
@@ -91,21 +103,26 @@ namespace Drawdown
         void Rings(bool closer)
         {
             int next = 0, places = written.Count;
+            foreach (var (there, words) in Marks) Ring(there, words);
             foreach (Found one in Found.Everywhere)
             {
                 if (next >= rings.Length) break;
-                Vector3 there = one.transform.position;
-                Vector2 at = OnPage(new Vector2(there.x, there.z));
-                if (!Knows(one) || !On(at, 6f)) continue;
-                rings[next].anchoredPosition = at;
-                Show(rings[next], true);
-                ringNames[next].Words = Weapon.Of(one.Is).Label;
-                Write(at + centre * Scale, rings[next].sizeDelta * 0.7f, 0f);
-                next++;
+                if (Knows(one)) Ring(one.transform.position, Weapon.Of(one.Is).Label);
             }
             for (int i = 0; i < next; i++) Show(ringNames[i], !small && closer && Fits(ringNames[i], rings[i]));
             for (; next < rings.Length; next++) Show(rings[next], false);
             written.RemoveRange(places, written.Count - places);
+
+            void Ring(Vector3 there, string words)
+            {
+                Vector2 at = OnPage(new Vector2(there.x, there.z));
+                if (next >= rings.Length || !On(at, 6f)) return;
+                rings[next].anchoredPosition = at;
+                Show(rings[next], true);
+                ringNames[next].Words = words;
+                Write(at + centre * Scale, rings[next].sizeDelta * 0.7f, 0f);
+                next++;
+            }
         }
 
         /// <summary>What it is, on whichever side of its ring nothing else is written.</summary>

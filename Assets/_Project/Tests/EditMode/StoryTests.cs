@@ -111,6 +111,7 @@ namespace Drawdown.Tests
         [TestCase("Chapter1", 50, 6)]
         [TestCase("Chapter2", 60, 6)]
         [TestCase("Chapter3", 60, 6)]
+        [TestCase("Night", 8, 0)]
         public void EveryLineOfTheChapterFitsOnTheScreen(string chapter, int atLeast, int answers)
         {
             string text = File.ReadAllText("Assets/_Project/Dialogue/" + chapter + ".yarn");

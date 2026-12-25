@@ -13,7 +13,7 @@ namespace Drawdown.EditorTools
         const string MapPath = "Assets/_Project/Art/PellLake/AirMap.exr";
         const int Side = 256;
         static readonly string[] Pipelines = { "Assets/Settings/PC_Renderer.asset" };
-        static readonly string[] Outside = { "Lamp light", "Gas light", "Old Pell light", "Clock light", "Phone box light", "Gate lamp", "Warning lamp", "Chapel door light", "Its light", "Flame", "Muzzle flash" };
+        static readonly string[] Outside = { "Lamp light", "Gas light", "Old Pell light", "Clock light", "Phone box light", "Gate lamp", "Warning lamp", "Watch light", "Chapel door light", "Its light", "Flame", "Muzzle flash" };
 
         public static void Add(Transform parent)
         {

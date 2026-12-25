@@ -61,7 +61,8 @@ namespace Drawdown.EditorTools
             Ring(dark.transform, "Sign: goal", new Vector2(signs, 88f), 26f, RecorderSetup.Mustard);
             Line("Sign 2", 88f, 15f, RecorderSetup.Bone, meaning).Words = "WHERE YOU WANT TO GO";
             Ring(dark.transform, "Sign: weapon", new Vector2(signs, 46f), 20f, new Color32(0xD8, 0x4A, 0x38, 0xFF));
-            Line("Sign 3", 46f, 15f, RecorderSetup.Bone, meaning).Words = "WEAPONS YOU KNOW OF";
+            var rings = Line("Sign 3", 46f, 15f, RecorderSetup.Bone, meaning);
+            rings.Words = MapPage.Weapons;
 
             HandLettering Key(string key, float y, float wide = 100f)
             {
@@ -82,7 +83,7 @@ namespace Drawdown.EditorTools
             hands.spatialBlend = 0f;
             hands.ignoreListenerPause = true;
             var map = screen.AddComponent<PaperMap>();
-            RecorderSetup.Wire(map, ("all", dark), ("page", page), ("goalWords", words), ("closerWords", closer), ("cornerWords", corner), ("moveKeys", moveKeys), ("moveWords", move),
+            RecorderSetup.Wire(map, ("all", dark), ("page", page), ("goalWords", words), ("closerWords", closer), ("cornerWords", corner), ("moveKeys", moveKeys), ("moveWords", move), ("ringWords", rings),
                 ("wren", wren.GetComponent<PlayerInputReader>()), ("goal", goal), ("hands", hands), ("unfold", RecorderSetup.Sound("Story/Unfold")));
             return map;
         }

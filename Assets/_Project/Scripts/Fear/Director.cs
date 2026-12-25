@@ -62,6 +62,8 @@ namespace Drawdown
         public bool Busy { get; set; }
         /// <summary>Somebody has warned her. Until then there are only signs.</summary>
         public bool Bold { get; set; }
+        /// <summary>How much sooner than usual everything comes. The later the night, the sooner.</summary>
+        public float Haste { get; set; } = 1f;
         /// <summary>Where something has come up already. Never there again.</summary>
         public IReadOnlyList<Vector3> Places => places;
 
@@ -182,7 +184,7 @@ namespace Drawdown
         {
             State = mood;
             inMood = disturbed = untilTry = 0f;
-            lasts = mood == Mood.Quiet ? Between(QuietLeast, QuietMost) : mood == Mood.Unease ? Between(UneasyLeast, UneasyMost) : Between(RestLeast, RestMost);
+            lasts = mood == Mood.Quiet ? Between(QuietLeast, QuietMost) / Haste : mood == Mood.Unease ? Between(UneasyLeast, UneasyMost) : Between(RestLeast, RestMost) / Haste;
             if (mood != Mood.Unease && stalker != null) stalker.End();
             if (mood == Mood.Rest || mood == Mood.Quiet) Shows = Sign.Nothing;
         }

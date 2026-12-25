@@ -1,0 +1,44 @@
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheLake()
+        {
+            yield return Set(0); Vector3 at = eye.transform.position, ahead = eye.transform.forward; float fov = eye.fieldOfView; Debug.Log("[film] title view " + at + " " + ahead + " " + fov);
+            // 1 the evening over what the lake has left behind
+            yield return Take("a1_lake", 5f, t => { Vector3 p = at + ahead * (1.1f * t) + Vector3.up * (.12f * t - .3f); return (p, p + ahead * 20f + Vector3.up * (.6f - .12f * t), fov); });
+            ch.Continue(new SavedGame { happened = Story.Fact.MetOdell }); yield return Till(() => ch.Now == Chapter.Part.Playing, "she starts", 300); The<Lamplighter>().enabled = false;
+            // 2 she walks in between the lamps, towards the chapel
+            var chapel = GameObject.Find("The bell of the old chapel").transform; Vector3 c = On(chapel.position.x, chapel.position.z);
+            Vector3 start = On(1.5f, 118f); Stand(start + Vector3.up * .05f, 0f); yield return Frames(30); Debug.Log("[film] chapel " + chapel.position + " she " + w.transform.position);
+            w.GetComponent<PlayerInputReader>().LookAlong(Quaternion.LookRotation(new Vector3(c.x - start.x, 0, c.z - start.z)).eulerAngles.y); Keys(Key.W); yield return Frames(20);
+            yield return Take("a2_walks_in", 4.5f, t => { Vector3 she = w.transform.position, f = w.transform.forward, r = w.transform.right; Vector3 p = she - f * (3.4f - .15f * t) + r * (1.1f - .2f * t) + Vector3.up * (.55f + .1f * t); return (p, she + f * 6f + Vector3.up * (1.9f), 42f); });
+            Keys();
+            // 3 the bell goes on the tape
+            Stand(chapel.position + new Vector3(3f, .1f, -6f), -26f); yield return Frames(40); Keys(Key.R); yield return Frames(10);
+            yield return Take("a3_records", 4f, null, null, true);
+            yield return Take("a3b_records_near", 3f, t => { var rec = The<TapeRecorder>().transform; Vector3 f = w.transform.forward, r = w.transform.right; Vector3 p = rec.position - f * (.52f - .02f * t) + r * (.36f + .02f * t) + Vector3.up * .16f; return (p, rec.position + f * .1f + Vector3.up * .06f, 46f); });
+            Keys(); yield return Frames(5);
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ComingOver()
+        {
+            yield return Set(Story.Fact.MetOdell); var rec = The<TapeRecorder>(); var it = The<Lamplighter>();
+            var tape = new Tape(); tape.Advance(.2f); tape.Write(Cue("ChapelBell"), 0, 1f); tape.Advance(6f); rec.Insert(0, tape);
+            Vector3 thin = ch.Crossing.transform.position; Debug.Log("[film] thin place " + thin);
+            // 4 she plays the bell where the street is thin, and the other town comes out of the ground
+            Stand(On(thin.x + .4f, thin.z - 1.8f) + Vector3.up * .05f, 180f); yield return Frames(40); Keys(Key.F); yield return Frames(3); Keys();
+            yield return Till(() => ch.Crossing.Underway, "it begins", 300);
+            yield return Take("b1_crossing", 5f, t => { Vector3 she = w.transform.position; Vector3 p = she + new Vector3(1.3f - .1f * t, 1.05f + .12f * t, 3.6f + .22f * t); return (p, she + new Vector3(-.3f, 1.5f, -6f), 50f); });
+            yield return Till(() => ch.Crossing.Here == Town.LowTown && !ch.Crossing.Underway, "over", 900); yield return Frames(30);
+            // 5 he comes down the street and lights it
+            it.enabled = true; yield return Frames(30); Debug.Log("[film] he is at " + it.transform.position + " " + it.State);
+            Stand(On(5.6f, 26f) + Vector3.up * .05f, 0f); yield return Till(() => it.State == Lamplighter.Mood.Patrolling && it.Speed > .3f, "he walks", 900);
+            Vector3 fixedAt = it.transform.position + it.transform.forward * 9f + it.transform.right * 1.3f; fixedAt = On(fixedAt.x, fixedAt.z); Vector3 way = it.transform.forward;
+            yield return Take("b2_he_comes", 4.5f, t => (fixedAt + Vector3.up * .45f + way * (.35f * t), it.transform.position + Vector3.up * 1.65f, 40f));
+            yield return Take("b3_he_is_near", 3f, t => { Vector3 p = it.transform.position + it.transform.forward * 2.1f + it.transform.right * .55f + Vector3.up * 1.35f; return (p, it.transform.position + Vector3.up * 2.0f, 42f); });
+            // 6 a dog barks from the tape on the ground, and he goes to it
+            var bark = new Tape(); bark.Advance(.1f); foreach (var _ in new int[4]) { bark.Write(Cue("DogBark"), 0, 1f); bark.Advance(1.1f); } rec.Insert(0, bark);
+            Vector3 lies = it.transform.position + it.transform.forward * 9f; lies = On(lies.x, lies.z);
+            Stand(lies + Vector3.up * .05f, 0f); yield return Frames(3); w.GetComponent<RecorderCarrier>().PutDownOrPickUp(); yield return Frames(25); Stand(On(-7.5f, lies.z - 14f) + Vector3.up * .05f, 0f); rec.TogglePlay();
+            Vector3 lay = rec.transform.position, over = Vector3.ProjectOnPlane(lay - it.transform.position, Vector3.up).normalized, beside = Vector3.Cross(Vector3.up, over); Debug.Log("[film] recorder " + lay + " he " + it.transform.position);
+            yield return Take("b4_the_lure", 3.4f, t => (lay + over * (1.25f + .04f * t) + beside * .34f + Vector3.up * .22f, lay - over * 1.5f - beside * .1f + Vector3.up * Mathf.Lerp(.55f, 1.1f, Ease(t / 3f)), 54f), t => { if (rec.Mode != TapeRecorder.State.Playing) rec.TogglePlay(); });
+        }
