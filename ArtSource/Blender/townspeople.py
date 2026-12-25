@@ -15,7 +15,8 @@ FOLK = os.path.join(PROJECT, "Assets", "_Project", "Art", "People", "Folk")
 # Who they are in the town, and which Rocketbox avatar plays them.
 CAST = {"Sheriff": "Security_Male_01", "Hale": "Construction_Male_02", "Rosa": "Female_Adult_01", "Holt": "Delivery_Male_01", "Bram": "Male_Adult_05", "Ada": "Business_Female_02",
         "Lyle": "Male_Adult_03", "June": "Female_Adult_09", "Dell": "Male_Adult_12", "Emmett": "Male_Adult_13", "Pete": "Wood_Male_01",
-        "Odell": "Male_Adult_10", "Hollis": "Male_Adult_14", "Joe": "Male_Adult_02", "Vera": "Female_Adult_14", "Rick": "Male_Adult_20", "Connie": "Medical_Female_01"}
+        "Odell": "Male_Adult_10", "Hollis": "Male_Adult_14", "Joe": "Male_Adult_02", "Vera": "Female_Adult_14", "Rick": "Male_Adult_20", "Connie": "Medical_Female_01",
+        "Mina": "Female_Child_02", "Gus": "Male_Child_01", "Crewe": "Business_Male_03"}
 # The recordings, and how many frames of each are kept.
 MOVES = {"Idle": ("idle_neutral_01", 300), "Breathe": ("idle_breathe_01", None), "LookAround": ("idle_look_around_01", None), "Wait": ("idle_waiting_01", 420),
          "TouchFace": ("idle_touch_face_01", None), "Talk1": ("gestic_talk_neutral_01", 420), "Talk2": ("gestic_talk_relaxed_01", 420), "Walk": ("walk_neutral", None),
@@ -148,7 +149,8 @@ def portrait(arm, name):
     scene.camera = cam
     arm.animation_data.action = bpy.data.actions["Idle"]
     scene.frame_set(5)
-    for i, (at, angle, away) in enumerate(((0.9, 0.35, 3.9), (1.62, 0.2, 0.95), (0.9, 2.7, 3.9))):
+    face = arm.pose.bones["Bip01 Head"].head.z + 0.06
+    for i, (at, angle, away) in enumerate(((0.9, 0.35, 3.9), (face, 0.2, 0.95), (0.9, 2.7, 3.9))):
         hips = arm.pose.bones["Bip01 Pelvis"].head
         at = Vector((hips.x, hips.y, at))
         cam.location = at + Vector((math.sin(angle) * away, -math.cos(angle) * away, 0.1))

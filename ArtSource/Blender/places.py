@@ -1179,7 +1179,7 @@ def barrier():
     m.box((0, -0.03, 1.5), (1.9, 0.05, 0.7), m.jit(MUSTARD))
     F = Frame((-0.95, -0.056, 0), (1, 0, 0))
     m.text(F, "ROAD CLOSED", 0.95, 1.62, 0.25, 0.002, BLACK)
-    m.text(F, "PELL VALLEY WATER", 0.95, 1.33, 0.16, 0.002, BLACK)
+    m.text(F, "TRI-VALLEY WATER", 0.95, 1.33, 0.16, 0.002, BLACK)
     for x in (-1.5, 1.5):
         m.box((x, 0, 1.2), (0.16, 0.12, 0.14), m.jit(BLACK))
         m.tube([(x, -0.07, 1.34), (x, 0.07, 1.34)], 0.1, AMBER, 10, mat=GLOW)

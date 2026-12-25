@@ -53,6 +53,15 @@ namespace Drawdown.EditorTools
             Person(parent, "Connie", "NURSE CONNIE", true, new[] { Room("Hospital", 0.6f, -1.05f, 0.31f, 0f, Doing.Wait, 26f), Room("Hospital", -1.6f, -1.05f, 0.31f, 10f, Doing.LookAround, 12f) }, Room("Hospital", 1.8f, -1.05f, 0.31f, 0f).at,
                 "THEY COME IN DROWNED. THE LAKE IS A MILE OFF.", "WARD TWO HUMS AT NIGHT. DON'T HUM BACK.");
 
+            // In the garage beside the Tamuras' house, surrounded by boxes.
+            Person(parent, "Gus", "GUS", false, new[] { Garage(-0.42f, 0.95f, 8f, Doing.Wait, 22f), Garage(-0.42f, 0.95f, 40f, Doing.LookAround, 9f) }, Garage(-0.42f, 0.95f, 0f).at, 1.42f,
+                "DON'T TOUCH THAT BOX. OR THAT ONE. SORRY.", "IT'S ALL IN ORDER. IT'S MY ORDER.");
+            Person(parent, "Mina", "MINA", true, new[] { Garage(1.18f, 0.62f, 62f, Doing.Wait, 17f), Garage(1.18f, 0.62f, 20f, Doing.Breathe, 13f) }, Garage(1.18f, 0.62f, 0f).at, 1.52f,
+                "I CAN HOLD MY BREATH FOR NINE MINUTES. IT'S TRUE.", "OUR BOAT IS FINE. IT ONLY NEEDS A LAKE.");
+            // And one who is there from the second evening on.
+            Person(parent, "Crewe", "MR. CREWE", false, new[] { Yard("Water Authority", 0f, 10.3f, 0f, Doing.Wait, 60f) }, Yard("Water Authority", 0f, 10.3f, 0f).at,
+                "GOOD EVENING. WE ARE CLOSED.", "DO MIND THE PUDDLE.");
+
             parent.GetComponent<BelongsTo>().minds = parent.GetComponentsInChildren<Townsperson>().Cast<Behaviour>().ToArray();
         }
 
@@ -70,7 +79,9 @@ namespace Drawdown.EditorTools
             RecorderSetup.Wire(screen.gameObject.AddComponent<SpeechHud>(), ("all", group), ("who", who), ("rows", rows));
         }
 
-        static Townsperson Person(Transform parent, string name, string calledBy, bool woman, Stop[] round, Vector3 refuge, params string[] says)
+        static Townsperson Person(Transform parent, string name, string calledBy, bool woman, Stop[] round, Vector3 refuge, params string[] says) => Person(parent, name, calledBy, woman, round, refuge, 1.75f, says);
+
+        static Townsperson Person(Transform parent, string name, string calledBy, bool woman, Stop[] round, Vector3 refuge, float tall, params string[] says)
         {
             var it = FolkArt.Person(name, woman, parent);
             it.layer = Townsperson.Layer;
@@ -79,8 +90,8 @@ namespace Drawdown.EditorTools
             RecorderSetup.Wire(person, ("face", it.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.sharedMesh.blendShapeCount > 0)));
             var solid = it.AddComponent<CapsuleCollider>();
             solid.radius = 0.24f;
-            solid.height = 1.75f;
-            solid.center = Vector3.up * 0.9f;
+            solid.height = tall;
+            solid.center = Vector3.up * (tall * 0.5f + 0.025f);
             GroundShade.Under(it.transform, new Vector2(0.95f, 0.85f), 0.5f, Town.PellLake);
             return person;
         }
@@ -91,6 +102,12 @@ namespace Drawdown.EditorTools
 
         /// <summary>In a shop in Main Street, measured on the Blender model.</summary>
         static Stop Shop(string plotName, float x, float y, float yaw, Doing doing = Doing.Idle, float seconds = 10f) => Room(plotName, x, y, 0.14f, yaw, doing, seconds);
+
+        static Stop Garage(float x, float y, float yaw, Doing doing = Doing.Idle, float seconds = 10f)
+        {
+            var (at, turned) = EveningSetup.InTheGarage(x, y, yaw);
+            return new Stop { at = at, yaw = turned, doing = doing, seconds = seconds };
+        }
 
         /// <summary>In front of a building: x to the right of whoever comes out of the door, z metres in front of the middle of the plot.</summary>
         static Stop Yard(string plotName, float x, float z, float yaw, Doing doing = Doing.Idle, float seconds = 10f)

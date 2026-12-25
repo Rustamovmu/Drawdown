@@ -61,6 +61,7 @@ namespace Drawdown.EditorTools
             // The galleries inside the dam. Their floor is level with the mud in front of the wall.
             Stand("DamTunnels", "Under the dam", new Vector3(Land.DamX, Land.DamCrest - 12.2f, (Land.DamSouth + Land.DamNorth) * 0.5f), 90f, Surface.Road);
             Closed();
+            EveningSetup.Stand();
         }
 
         /// <summary>What was already there sleeps too when nobody can see it.</summary>

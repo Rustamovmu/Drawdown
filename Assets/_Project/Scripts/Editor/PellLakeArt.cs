@@ -193,8 +193,11 @@ namespace Drawdown.EditorTools
         public static void Repaint(GameObject thing, Town town)
         {
             foreach (var part in thing.GetComponentsInChildren<Renderer>())
-                part.sharedMaterials = part.sharedMaterials.Select(m => Paints.Contains(m.name) ? Paint(m.name, town) : m).ToArray();
+                part.sharedMaterials = part.sharedMaterials.Select(m => KindOf(m) is string kind ? Paint(kind, town) : m).ToArray();
         }
+
+        /// <summary>Which of the paints this is, in whichever town.</summary>
+        static string KindOf(Material m) => Paints.FirstOrDefault(p => m.name == p || m.name == "Any" + p || m.name == "Low" + p);
 
         public static Material Lit(string name, Color colour, float smoothness, Color? emission = null)
         {

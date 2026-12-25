@@ -99,6 +99,10 @@ weapons.MADE = {
     "Ladder": prop("Ladder", "wooden_ladder", 1700),
     "Tyre": prop("Tyre", "old_tyre", 1100),
     "Crate": prop("Crate", "wooden_crate_02", 1900),
+    "Sofa": prop("Sofa", "Sofa_01", 3000, FULL),
+    "Bookshelf": prop("Bookshelf", "wooden_bookshelf_worn", 2200),
+    "DeskLamp": prop("DeskLamp", "desk_lamp_arm_01", 2200),
+    "LifeJacket": prop("LifeJacket", "life_jacket", 2200),
     "Sconce": prop("Sconce", "industrial_caged_sconce", 2400, HALF, only=lambda n: n == "industrial_caged_sconce_c"),
 }
 weapons.main()

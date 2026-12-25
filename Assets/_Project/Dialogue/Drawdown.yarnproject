@@ -1,6 +1,6 @@
 {
   "projectFileVersion": 4,
-  "sourceFiles": ["**/*.yarn"],
+  "sourceFiles": ["Chapter1.yarn", "Chapter2.yarn"],
   "excludeFiles": ["**/*~/*"],
   "localisation": {},
   "baseLanguage": "en",

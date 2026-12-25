@@ -17,6 +17,7 @@ namespace Drawdown
             lookFrom = seenFirst;
             lookTo = seenLast;
             seconds = takes;
+            gone = 0f;
             Place(0f);
         }
 

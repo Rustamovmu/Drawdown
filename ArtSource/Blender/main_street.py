@@ -397,7 +397,7 @@ def launderette():
 
 
 def authority():
-    """The Pell Valley Water Authority built this in 1953, before it built the dam."""
+    """The Tri-Valley Water Authority built this in 1953, before it built the dam."""
     m = Model("Authority", 439)
     W, D, H = 19.8, 15.7, 3.7
     stone = rgb("A9A292")
@@ -428,7 +428,7 @@ def authority():
     cornice(m, Frame(f.pt(0, H, 0), f.u), W, 3.45, CEMENT, 0.5, 0.6)
     with m.made_of(CONCRETE):
         m.fbox(f, W / 2 - 3.5, W / 2 + 3.5, 3.05, 3.85, 0.0, 0.34, m.jit(CEMENT))
-    m.text(f, "PELL VALLEY", W / 2, 3.62, 0.27, 0.345, rgb("4A463E"))
+    m.text(f, "TRI-VALLEY", W / 2, 3.62, 0.27, 0.345, rgb("4A463E"))
     m.text(f, "WATER AUTHORITY", W / 2, 3.28, 0.27, 0.345, rgb("4A463E"))
     crossing_steps(m, f, W / 2, 6.2, 0.55, 3, CEMENT)
     for s in (-1, 1):
@@ -475,8 +475,11 @@ def authority():
         for i in range(3):
             thing(m, "SteelShelves", -8.6 + i * 1.5, 6.9, 0, 0)
             thing(m, "SteelShelves", -8.6 + i * 1.5, 3.2, 0, 0)
-        for x, y, z, t in ((-8.2, 5.0, 0, 9), (-7.4, 5.2, 0, -20), (-8.0, 5.05, 0.34, 40), (5.0, 5.6, 0, 30)):
+        for x, y, z, t in ((-8.2, 5.0, 0, 9), (-7.4, 5.2, 0, -20), (-8.0, 5.05, 0.34, 40), (4.1, 1.2, 0, 30), (4.15, 1.75, 0, -8)):
             thing(m, "Carton", x, y, z, t)
+        thing(m, "Desk", 6.55, 6.7, 0, 0)  # where the gate book lies, clear of the back door
+        thing(m, "DeskLamp", 5.87, 6.98, 0.76, 34, 0.8)
+        thing(m, "Chair", 7.55, 5.9, 0, 128)
         rug(m, 0.01, 0.01, PLUM, PLUM)
         with at(m, 6.6, -3.6, 0):
             rug(m, 4.0, 3.2, rgb("5A3030"), MUSTARD)
@@ -487,7 +490,6 @@ def authority():
         tube(m, -6.6, 4.6, H, on=True, strength=3, bad=True)
         loot(m, "Pistol", 7.2, -3.95, 0.8, 60)
         loot(m, "Bandage", -6.2, -1.7, 0.8, 10)
-        lamp(m, 5.0, 5.0, 2.2, "lamp", 0.01, 0.1) if False else None
     return m.finish(sag=0, dirt_most=0.5), 30.0, 4.2
 
 

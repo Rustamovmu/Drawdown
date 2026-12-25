@@ -1068,7 +1068,7 @@ def pump_station():
     h.flat_roof(0.45, mix(CONC, CREAM, 0.35), CONC, CONCRETE)
     f, B = h.out["front"], h.B
     m.fbox(f, 3.9, 9.6, 2.95, 3.35, 0.03, 0.06, m.jit(ENAMEL))
-    m.text(f, "PELL VALLEY WATER  ·  STATION 1", 6.75, 3.15, 0.26, 0.065, NAVY)
+    m.text(f, "TRI-VALLEY WATER  ·  STATION 1", 6.75, 3.15, 0.26, 0.065, NAVY)
     m.fbox(f, 0.6, 1.6, 1.2, 2.0, 0.03, 0.05, m.jit(MUSTARD))
     for words, z, s in (("DANGER", 1.8, 0.18), ("DEEP WATER", 1.55, 0.13), ("KEEP OUT", 1.34, 0.13)):
         m.text(f, words, 1.1, z, s, 0.055, BLACK)

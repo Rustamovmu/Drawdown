@@ -98,6 +98,19 @@ namespace Drawdown
             Say();
         }
 
+        /// <summary>Somebody else has been at it: it simply is so. A broken one stays broken.</summary>
+        public void Set(bool locked, bool open)
+        {
+            GetReady(); // it may still be asleep
+            if (Broken) return;
+            this.locked = locked;
+            wantsOpen = open;
+            share = open ? 1f : 0f;
+            SheShut = false;
+            Turn();
+            Say();
+        }
+
         /// <summary>A kick throws it open. If it is locked it takes a few, or something harder.</summary>
         public void Struck(Blow blow)
         {

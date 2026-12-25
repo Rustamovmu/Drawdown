@@ -8,7 +8,7 @@ using Yarn.Unity;
 
 namespace Drawdown.EditorTools
 {
-    /// <summary>Puts the first chapter into the street: Odell's loudspeaker, what Elias left behind, the chapel bell, the talks, and everything written on the screen.</summary>
+    /// <summary>Puts the story into the street: Odell's loudspeaker, what Elias left behind, the chapel bell, the talks, and everything written on the screen.</summary>
     static class ChapterSetup
     {
         const string Art = "Assets/_Project/Art/Story";
@@ -144,7 +144,7 @@ namespace Drawdown.EditorTools
 
         public static void Add(GameObject wren)
         {
-            var root = new GameObject("The first chapter");
+            var root = new GameObject("The story");
             var chapter = root.AddComponent<Chapter>();
             var people = Object.FindObjectsByType<Townsperson>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             Townsperson odell = people.Single(p => p.name == "Odell"), ada = people.Single(p => p.name == "Ada");
@@ -163,6 +163,7 @@ namespace Drawdown.EditorTools
             var tune = RecorderSetup.MadeIn(Town.PellLake, RecorderSetup.Cue("OdellsTune", "ODELL'S TUNE", 34f, "Story/OdellsTune"));
             var paper = RecorderSetup.Cue("Paper", "PAPER", 16f, "Story/Tear");
             var bell = AssetDatabase.LoadAssetAtPath<SoundCue>("Assets/_Project/Audio/Recordings/ChapelBell.asset");
+            EveningSetup.Cues();
             var sounds = AssetDatabase.FindAssets("t:SoundCue").Select(id => AssetDatabase.LoadAssetAtPath<SoundCue>(AssetDatabase.GUIDToAssetPath(id))).OrderBy(c => c.name).ToArray();
 
             var station = Speaker(root.transform, "The voice at the radio station", GameObject.Find("Odell's loudspeaker").transform.position + Vector3.up * 0.2f, poem, wren, 3f, 42f);
@@ -178,7 +179,8 @@ namespace Drawdown.EditorTools
             {
                 Place(root.transform, "At the start", wren.transform.position, 0f),
                 Place(root.transform, "Outside the radio station", new Vector3(4.6f, Ground(59f) + 0.2f, 59f), 0f),
-                Place(root.transform, "Beside the thin place", new Vector3(1.4f, Ground(38f) + 0.1f, 38f), 180f)
+                Place(root.transform, "Beside the thin place", new Vector3(1.4f, Ground(38f) + 0.1f, 38f), 180f),
+                Place(root.transform, "Outside the garage", new Vector3(-4.3f, Ground(20.4f) + 0.2f, 20.4f), -110f)
             };
 
             Transform screen = Screen(root.transform);
@@ -188,6 +190,7 @@ namespace Drawdown.EditorTools
             var ether = Everywhere(root.transform, "Its hiss", "Story/Ether", 0.05f);
             var air = Words(screen, "Over the air", 240f, 20f, 1080f, false);
             RecorderSetup.Wire(air, ("keys", walkie), ("bed", ether), ("pressed", RecorderSetup.Sound("Story/WalkieOn")), ("released", RecorderSetup.Sound("Story/WalkieOff")));
+            var photograph = Hands(screen, "A photograph in her hands", 0.55f, new Vector2(0f, 118f), 1.6f, false);
             var face = Words(screen, "Face to face", 150f, 23f, 1240f, true);
 
             var project = AssetDatabase.LoadAssetAtPath<YarnProject>(Script) ?? throw new FileNotFoundException("There is no script", Script);
@@ -203,12 +206,14 @@ namespace Drawdown.EditorTools
             titleView.gameObject.AddComponent<Drift>().Configure(new Vector3(9f, bed + 5.2f, 124f), new Vector3(-7f, bed + 3.4f, 138f), new Vector3(-31.8f, bed + 5.4f, 190f), new Vector3(-27f, bed + 5.8f, 196f), 70f);
 
             // From the back to the front of the screen.
+            var nothing = Dark(screen, "No light at all", 1f);
             var veil = Dark(screen, "Veil", 0.62f);
             Keys(veil.transform);
-            var page = Page(screen);
+            var page = Hands(screen, "A page in her hands", 0.8f, Vector2.zero, -1.2f, true);
             var black = Dark(screen, "Black", 1f);
             var title = Title(screen);
-            var card = Card(screen);
+            var (card, cardLines) = Card(screen);
+            var (date, dateLines) = Date(screen);
             var menu = List(screen, root.transform);
 
             var microphone = EchoSetup.Ask(screen, menu);
@@ -216,14 +221,16 @@ namespace Drawdown.EditorTools
             var hands = RecorderSetup.Source("Her hands", root.transform, 1f, 10f, 0.7f);
             hands.spatialBlend = 0f;
             var ending = End(root.transform, bell);
+            var thursday = EveningSetup.Add(root.transform, screen, wren, people, nothing);
 
             RecorderSetup.Wire(chapter, ("wren", wren.GetComponent<PlayerMotor>()), ("recorder", Object.FindFirstObjectByType<TapeRecorder>()), ("crossing", crossing),
                 ("wake", Object.FindFirstObjectByType<WakeOnTheShore>()), ("score", score), ("odell", odell), ("ada", ada), ("odellTalks", odellTalks), ("adaTalks", adaTalks), ("notice", notice),
                 ("station", station), ("cottage", cottage), ("chapel", toll), ("bell", bell), ("tune", tune), ("paper", paper), ("sounds", sounds), ("mud", mud), ("returns", returns),
                 ("overTheAir", overTheAir), ("facing", facing), ("air", air), ("face", face), ("shoulders", shoulders),
-                ("game", GameScreen()), ("title", title), ("page", page), ("black", black), ("card", card), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
+                ("game", GameScreen()), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
                 ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
+            Paper(chapter, "noticeSheet", Picture(), new Vector2(608f, 860f), "TAKE IT");
             Object.FindFirstObjectByType<CinemachineBrain>().DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 1.1f);
         }
 
@@ -267,7 +274,7 @@ namespace Drawdown.EditorTools
             return runner;
         }
 
-        static CinemachineCamera View(Transform parent, string name, int priority, float wide)
+        internal static CinemachineCamera View(Transform parent, string name, int priority, float wide)
         {
             var view = new GameObject(name).AddComponent<CinemachineCamera>();
             view.transform.SetParent(parent, false);
@@ -418,18 +425,32 @@ namespace Drawdown.EditorTools
             }
         }
 
-        static CanvasGroup Page(Transform screen)
+        /// <summary>Something flat, held up in front of a darker world.</summary>
+        static Held Hands(Transform screen, string name, float dark, Vector2 at, float lean, bool sheTakesIt)
         {
-            var group = Dark(screen, "The notice in her hands", 0.8f);
-            var sheet = RecorderSetup.Panel("Sheet", group.transform, new Vector2(0f, 0f), new Vector2(608f, 860f));
-            sheet.localRotation = Quaternion.Euler(0f, 0f, -1.2f);
+            var group = Dark(screen, name, dark);
+            var sheet = RecorderSetup.Panel("Sheet", group.transform, at, new Vector2(608f, 860f));
+            sheet.localRotation = Quaternion.Euler(0f, 0f, lean);
             var picture = sheet.gameObject.AddComponent<RawImage>();
-            picture.texture = Picture();
             picture.color = new Color(0.90f, 0.93f, 0.88f);
             picture.raycastTarget = false;
-            RecorderSetup.Lettering("Key", group.transform, new Vector2(430f, -386f), new Vector2(24f, 21f), RecorderSetup.Mustard, 0.5f, 1.15f).Words = "E";
-            RecorderSetup.Lettering("Hint", group.transform, new Vector2(560f, -386f), new Vector2(200f, 18f), RecorderSetup.Bone, 0f, 1f).Words = "TAKE IT";
-            return group;
+            var held = group.gameObject.AddComponent<Held>();
+            RecorderSetup.Wire(held, ("all", group), ("picture", picture));
+            if (!sheTakesIt) return held;
+            var key = RecorderSetup.Lettering("Key", group.transform, new Vector2(460f, -420f), new Vector2(24f, 21f), RecorderSetup.Mustard, 0.5f, 1.15f);
+            var hint = RecorderSetup.Lettering("Hint", group.transform, new Vector2(640f, -420f), new Vector2(300f, 18f), RecorderSetup.Bone, 0f, 1f);
+            RecorderSetup.Wire(held, ("key", key), ("hint", hint));
+            return held;
+        }
+
+        internal static void Paper(Component on, string field, Texture picture, Vector2 size, string hint)
+        {
+            var data = new SerializedObject(on);
+            var sheet = data.FindProperty(field);
+            sheet.FindPropertyRelative("picture").objectReferenceValue = picture;
+            sheet.FindPropertyRelative("size").vector2Value = size;
+            sheet.FindPropertyRelative("hint").stringValue = hint;
+            data.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static CanvasGroup Title(Transform screen)
@@ -443,7 +464,17 @@ namespace Drawdown.EditorTools
             return Faded(panel);
         }
 
-        static CanvasGroup Card(Transform screen)
+        /// <summary>Which evening it is, on a dark screen before it begins.</summary>
+        static (CanvasGroup, HandLettering[]) Date(Transform screen)
+        {
+            var panel = Whole(screen, "Which evening it is");
+            var date = RecorderSetup.Lettering("Date", panel, new Vector2(0f, -62f), new Vector2(1000f, 19f), RecorderSetup.Mustard, 0.5f, 1f);
+            var name = RecorderSetup.Lettering("Name", panel, new Vector2(0f, 14f), new Vector2(1400f, 58f), RecorderSetup.Bone, 0.5f, 0.9f);
+            var number = RecorderSetup.Lettering("Number", panel, new Vector2(0f, 92f), new Vector2(1000f, 19f), RecorderSetup.Mustard, 0.5f, 1f);
+            return (Faded(panel), new[] { date, name, number });
+        }
+
+        static (CanvasGroup, HandLettering[]) Card(Transform screen)
         {
             var panel = Whole(screen, "End card");
             var lines = new[]
@@ -453,13 +484,16 @@ namespace Drawdown.EditorTools
                 (y: 34f, tall: 16f, colour: RecorderSetup.Mustard, words: "IT WAS READ BY DAVID WALES, FOR LIBRIVOX."),
                 (y: 2f, tall: 16f, colour: RecorderSetup.Mustard, words: "EVERYBODY ELSE WHO HELPED IS NAMED IN LICENSES.MD.")
             };
-            foreach (var line in lines)
+            var written = new HandLettering[lines.Length];
+            for (int i = 0; i < lines.Length; i++)
             {
+                var line = lines[i];
                 var words = RecorderSetup.Lettering("Line", panel, new Vector2(580f, line.y), new Vector2(1020f, line.tall), line.colour, 0f, 1f);
                 words.Words = line.words;
                 words.rectTransform.anchorMin = words.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                written[i] = words;
             }
-            return Faded(panel);
+            return (Faded(panel), written.Take(3).ToArray());
         }
 
         static Menu List(Transform screen, Transform sounds)

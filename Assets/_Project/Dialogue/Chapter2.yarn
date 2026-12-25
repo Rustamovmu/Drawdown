@@ -1,0 +1,128 @@
+title: LampsStayedOn
+tags: air
+---
+Odell: Wren? It's Odell. Look out of your window. The lamps on our street never went out.
+Odell: The county sent a man this morning. He pulled the fuse. They went on burning.
+Odell: And the Tamura kid has been at my door since breakfast. He wants to see that notice.
+Odell: He's in the garage beside his house. Mind the boxes.
+===
+title: Gus
+---
+Gus: Is that it? Is that really the notice?
+Wren: Careful. It's wet. It has been wet for thirty-three years.
+Gus: Okay. That's fine. That's a normal thing to say.
+Mina: Hi, Wren. He hasn't slept. I have, so you're welcome.
+Gus: 'The gates of the dam will be closed at twelve midnight.' But Mrs. Lindqvist says it was eight minutes to.
+Wren: The clocks down there say so too.
+Mina: Down where?
+-> In Old Pell.
+    Mina: The one under the lake.
+    Wren: The lamps are lit. Somebody goes round and lights them.
+    Gus: I'm going to sit down.
+-> You wouldn't believe me.
+    Mina: I told Coach I had a wooden leg. For a year. Try me.
+    Wren: I've been to Old Pell. The lamps are lit.
+    Mina: Okay. I believe you. I hate it.
+-> Forget I said that.
+    Gus: I can't. I never forget anything. It's a real problem.
+Gus: So somebody gave the order early. With people still on the road.
+Gus: Whenever the gates move, somebody has to sign the gate book. That's the law. It's also just nice.
+Mina: So he went to the Water Authority and asked for it. In a tie.
+Gus: They said there is no book for 1954. Then the man at the door asked for my full name.
+Wren: What man?
+Gus: Mr. Crewe. He stands outside their office on Main Street. He's very polite.
+Mina: The whole valley is mud, and his shoes are clean. Think about that. I can't stop.
+Wren: Then I'll ask him. And I'll let the tape run.
+<<happened MetGus>>
+===
+title: Crewe
+---
+Mr. Crewe: Good evening. It's Wren, isn't it? I'm afraid the office is closed.
+Wren: How do you know my name?
+Mr. Crewe: I like to know everybody's name. It makes the counting easier.
+-> Who closed the gates in 1954?
+    Mr. Crewe: The Authority did. At midnight, as announced.
+    Wren: The clocks down there stopped at eight minutes to.
+    Mr. Crewe: Clocks are so often wrong. Watches too.
+-> I'd like to see the gate book.
+    Mr. Crewe: There was a flood. We lost a great deal of paper.
+    Wren: A flood. At the Water Authority.
+    Mr. Crewe: One does see the funny side. Afterwards.
+-> Why are your shoes so clean?
+    Mr. Crewe: How kind of you to notice.
+    Mr. Crewe: One is careful, once one has been careless.
+Mr. Crewe: The water comes back tomorrow night. Then everything will be just as it was.
+Wren: There are people down there.
+Mr. Crewe: Everybody came up the hill. It is carved in stone.
+Wren: Then the stone is wrong.
+Mr. Crewe: Do go home, Wren. The evenings are so damp.
+<<happened MetCrewe>>
+===
+title: CreweAgain
+---
+Mr. Crewe: You are still here. So am I.
+Wren: I only wanted to hear you say that it's closed.
+Mr. Crewe: It is closed. It will be closed tomorrow. Mind the puddle.
+===
+title: TheTapeRan
+tags: thought
+---
+Wren: The tape was running. I've got every word of it.
+===
+title: OnlyWater
+tags: air
+---
+Wren: Gus, are you there? I taped him. Listen to this.
+Gus: That's water. That's somebody running a bath. Over.
+Wren: That's what is on the tape. That's all that is on the tape.
+Mina: Why does he get to say over?
+Gus: I'm turning all the lights on. They're on. Okay.
+Gus: He never leaves that door. Only when the dam siren goes, then everybody from the Authority has to run. Over.
+Gus: They're testing it tonight, down at the pump station. That's past the lake. You'll want a car. Over.
+Wren: Then he'll hear a siren.
+===
+title: SirenOnTape
+tags: air
+---
+Gus: I heard that from here. So did everything else, I think. Over.
+Mina: Play it right at his door. And then don't be at his door.
+===
+title: HeIsGone
+tags: thought
+---
+Wren: He didn't walk away. He was there, and then there was a puddle.
+Wren: And the door is open.
+===
+title: TheBook
+tags: air
+---
+Wren: Gus, I've got the gate book. And he was here. He stood right behind me.
+Gus: Was? Where is he now? Over.
+Wren: I don't know. His shoes are still here. They're clean.
+Mina: Wren, get out of there. Walk. No. Run.
+===
+title: GusBook
+---
+Gus: You look terrible. Sorry. Is that the book?
+Wren: Read the last page.
+Gus: 'Persons living in Pell, fifty-seven. Counted at the top of the hill, forty-one.'
+Mina: And then he crossed it out, and wrote fifty-seven.
+Gus: That's sixteen people. He closed the gates on them, and wrote down that they were fine.
+Wren: They aren't fine. I've met them.
+Gus: 'Gates closed, eight minutes to twelve. By order, A. Crewe.'
+Gus: And then, 'Eight minutes past. Gone down to look.'
+Mina: And after that?
+Gus: Nothing. It's the last thing anybody ever wrote in it.
+<<show Photograph>>
+Gus: This was in box nineteen. The Water Authority, summer of 1954. Look at the one in the middle.
+Mina: So that's his dad.
+Wren: That's Mr. Crewe.
+Gus: It's the same tie. I checked. I didn't want to check.
+Mina: It's the same shoes.
+<<hide>>
+Gus: And here, right at the edge of the page. 'Lindqvist and child, on duty. To follow.' What child?
+Wren: This was lying under the book. 'Nell, children's hour.'
+Mina: There's no Nell on the stone. There's no Nell on anything.
+Gus: Odell gave me his old machine. It works. I think it works. You press the button, Wren.
+<<happened ShowedGus>>
+===

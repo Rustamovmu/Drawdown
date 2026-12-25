@@ -8,6 +8,7 @@ using UnityEngine;
 using Yarn.Unity;
 using Aim = Drawdown.Story.Aim;
 using Fact = Drawdown.Story.Fact;
+using Kept = Drawdown.Story.Kept;
 
 namespace Drawdown.Tests
 {
@@ -15,19 +16,48 @@ namespace Drawdown.Tests
     public class StoryTests
     {
         const Fact Bell = Fact.MetOdell | Fact.HasTheBell, Over = Bell | Fact.WasInLowTown;
+        const Fact First = Over | Fact.HasTheNotice | Fact.CameHome | Fact.ToldAda;
+        const Fact Asked = First | Fact.MetGus, Water = Asked | Fact.MetCrewe | Fact.HeardTheWater, Alone = Water | Fact.CreweLeft;
+        const Kept Nothing = Kept.Nothing;
 
-        [TestCase((Fact)0, false, false, false, ExpectedResult = Aim.MeetOdell)]
-        [TestCase((Fact)0, false, true, false, ExpectedResult = Aim.MeetOdell, TestName = "OdellComesFirstEvenIfSheHasRecordedABell")]
-        [TestCase(Fact.MetOdell, false, false, true, ExpectedResult = Aim.RecordTheBell)]
-        [TestCase(Bell, false, true, true, ExpectedResult = Aim.PlayTheBell)]
-        [TestCase(Bell, false, false, true, ExpectedResult = Aim.RecordTheBell, TestName = "SheHasRecordedOverTheBell")]
-        [TestCase(Over, true, true, true, ExpectedResult = Aim.FollowTheVoice)]
-        [TestCase(Over, false, true, true, ExpectedResult = Aim.PlayTheBell, TestName = "CaughtBeforeSheHadTheNoticeSheGoesBack")]
-        [TestCase(Over | Fact.HasTheNotice, true, true, true, ExpectedResult = Aim.PlaySomethingFromHome)]
-        [TestCase(Over | Fact.HasTheNotice, true, true, false, ExpectedResult = Aim.RecordSomethingFromHome, TestName = "SheHasRecordedOverOdellsTune")]
-        [TestCase(Over | Fact.HasTheNotice, false, true, false, ExpectedResult = Aim.ShowAda)]
-        [TestCase(Over | Fact.HasTheNotice | Fact.ToldAda, false, true, true, ExpectedResult = Aim.None)]
-        public Aim WhatComesNext(Fact happened, bool inLowTown, bool bellOnTape, bool homeOnTape) => Story.Next(happened, inLowTown, bellOnTape, homeOnTape);
+        [TestCase((Fact)0, false, Nothing, ExpectedResult = Aim.MeetOdell)]
+        [TestCase((Fact)0, false, Kept.Bell, ExpectedResult = Aim.MeetOdell, TestName = "OdellComesFirstEvenIfSheHasRecordedABell")]
+        [TestCase(Fact.MetOdell, false, Kept.Home, ExpectedResult = Aim.RecordTheBell)]
+        [TestCase(Bell, false, Kept.Bell | Kept.Home, ExpectedResult = Aim.PlayTheBell)]
+        [TestCase(Bell, false, Kept.Home, ExpectedResult = Aim.RecordTheBell, TestName = "SheHasRecordedOverTheBell")]
+        [TestCase(Over, true, Kept.Bell | Kept.Home, ExpectedResult = Aim.FollowTheVoice)]
+        [TestCase(Over, false, Kept.Bell | Kept.Home, ExpectedResult = Aim.PlayTheBell, TestName = "CaughtBeforeSheHadTheNoticeSheGoesBack")]
+        [TestCase(Over | Fact.HasTheNotice, true, Kept.Bell | Kept.Home, ExpectedResult = Aim.PlaySomethingFromHome)]
+        [TestCase(Over | Fact.HasTheNotice, true, Kept.Bell, ExpectedResult = Aim.RecordSomethingFromHome, TestName = "SheHasRecordedOverOdellsTune")]
+        [TestCase(Over | Fact.HasTheNotice, false, Kept.Bell, ExpectedResult = Aim.ShowAda)]
+        // Thursday.
+        [TestCase(First, false, Nothing, ExpectedResult = Aim.ShowGusTheNotice)]
+        [TestCase(Asked, false, Nothing, ExpectedResult = Aim.TalkToCrewe)]
+        [TestCase(Asked | Fact.MetCrewe, false, Kept.Crewe, ExpectedResult = Aim.PlayCrewe)]
+        [TestCase(Asked | Fact.MetCrewe, false, Kept.Siren, ExpectedResult = Aim.TalkToCrewe, TestName = "SheHasRecordedOverMrCrewe")]
+        [TestCase(Water, false, Kept.Crewe, ExpectedResult = Aim.RecordTheSiren)]
+        [TestCase(Water, false, Kept.Siren, ExpectedResult = Aim.PlayTheSiren)]
+        [TestCase(Alone, false, Nothing, ExpectedResult = Aim.FindTheGateBook)]
+        [TestCase(Alone | Fact.HasTheGateBook, false, Nothing, ExpectedResult = Aim.ShowGusTheBook)]
+        [TestCase(Asked | Fact.HasTheGateBook, false, Nothing, ExpectedResult = Aim.ShowGusTheBook, TestName = "SheGotInAnotherWayAndNeedsNoSiren")]
+        [TestCase(Alone | Fact.HasTheGateBook | Fact.ShowedGus, false, Nothing, ExpectedResult = Aim.PlayNell)]
+        [TestCase(Alone | Fact.HasTheGateBook | Fact.ShowedGus | Fact.HeardNell, false, Kept.Bell | Kept.Home, ExpectedResult = Aim.None)]
+        [TestCase(First, true, Kept.Bell, ExpectedResult = Aim.RecordSomethingFromHome, TestName = "OnThursdaySheStillNeedsSomethingFromHomeToComeBack")]
+        [TestCase(Water, true, Kept.Home, ExpectedResult = Aim.PlaySomethingFromHome, TestName = "OnThursdaySheStillComesBackWithSomethingFromHome")]
+        public Aim WhatComesNext(Fact happened, bool inLowTown, Kept onTape) => Story.Next(happened, inLowTown, onTape);
+
+        [TestCase((Fact)0, ExpectedResult = 1)]
+        [TestCase(Over | Fact.HasTheNotice, ExpectedResult = 1)]
+        [TestCase(First, ExpectedResult = 2)]
+        [TestCase(Alone, ExpectedResult = 2)]
+        public int WhichEveningItIs(Fact happened) => Story.Evening(happened);
+
+        [Test]
+        public void AnEveningSavedAfterTheFirstChapterGoesOnWithTheSecond()
+        {
+            SavedGame old = SavedGame.Read("{\"version\":1,\"happened\":63,\"selected\":1,\"tapes\":[],\"weapons\":[],\"taken\":[]}");
+            Assert.AreEqual(Aim.ShowGusTheNotice, Story.Next(old.happened, false, Nothing));
+        }
 
         [Test]
         public void EveryGoalCanBeWrittenByHand()
@@ -42,12 +72,14 @@ namespace Drawdown.Tests
                 }
         }
 
-        [Test]
-        public void EveryLineOfTheChapterFitsOnTheScreen()
+        [TestCase("Chapter1", 50, 6)]
+        [TestCase("Chapter2", 60, 6)]
+        public void EveryLineOfTheChapterFitsOnTheScreen(string chapter, int atLeast, int answers)
         {
-            string text = File.ReadAllText("Assets/_Project/Dialogue/Chapter1.yarn");
-            var said = Regex.Matches(text, @"^\s*(Odell|Wren|Ada): (.+)$", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[2].Value.Trim()).ToArray();
-            Assert.Greater(said.Length, 50, "the chapter is almost silent");
+            string text = File.ReadAllText("Assets/_Project/Dialogue/" + chapter + ".yarn");
+            var said = Regex.Matches(text, @"^\s*(Odell|Wren|Ada|Gus|Mina|Mr. Crewe): (.+)$", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[2].Value.Trim()).ToArray();
+            Assert.Greater(said.Length, atLeast, "the chapter is almost silent");
+            Assert.AreEqual(Regex.Matches(text, @"^\s*[A-Z][A-Za-z. ]*: ", RegexOptions.Multiline).Count, said.Length, "somebody speaks whom nobody knows");
             foreach (string line in said)
             {
                 string[] rows = Lines.Wrap(line.ToUpperInvariant(), Lines.RowLength);
@@ -55,7 +87,7 @@ namespace Drawdown.Tests
                 Assert.IsTrue(line.ToUpperInvariant().All(HandAlphabet.CanWrite), "cannot be written: " + line);
             }
             var options = Regex.Matches(text, @"^->\s*(.+)$", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[1].Value.Trim()).ToArray();
-            Assert.AreEqual(6, options.Length);
+            Assert.AreEqual(answers, options.Length);
             foreach (string option in options)
             {
                 Assert.LessOrEqual(option.Length, 30, option);
@@ -69,6 +101,7 @@ namespace Drawdown.Tests
             var project = AssetDatabase.LoadAssetAtPath<YarnProject>("Assets/_Project/Dialogue/Drawdown.yarnproject");
             Assert.IsNotNull(project, "there is no Yarn project");
             CollectionAssert.IsSubsetOf(new[] { "Called", "Odell", "OdellRecordTheBell", "OdellPlayTheBell", "OdellShowAda", "Lakebed", "BellOnTape", "OverThere", "Tore", "Home", "Ada" }, project.NodeNames);
+            CollectionAssert.IsSubsetOf(new[] { "LampsStayedOn", "Gus", "Crewe", "CreweAgain", "TheTapeRan", "OnlyWater", "SirenOnTape", "HeIsGone", "TheBook", "GusBook" }, project.NodeNames);
         }
 
         [Test]

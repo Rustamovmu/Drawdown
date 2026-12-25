@@ -53,6 +53,8 @@ namespace Drawdown
         [SerializeField] float seat = 0.47f;
         [SerializeField] Transform wren;
         [SerializeField] SkinnedMeshRenderer face;
+        [Tooltip("Nothing frightens them, and they get out of nobody's way.")]
+        [SerializeField] bool calm;
 
         enum Mind { Busy, OnTheWay, Afraid, Hiding, Dodging }
 
@@ -107,11 +109,14 @@ namespace Drawdown
         public void Speak(float seconds) => talking = seconds;
 
         Transform watchesFrom, watched;
+        float watchedAt = TallOnes;
 
         /// <summary>They stand there and look the way it looks, until there is nothing to see any more.</summary>
-        public void Watch(Transform from, Transform whom = null)
+        /// <param name="up">How far above its feet they look at it.</param>
+        public void Watch(Transform from, Transform whom = null, float up = TallOnes)
         {
             watched = whom;
+            watchedAt = up;
             if (from == null && watchesFrom != null) mind = Mind.OnTheWay;
             watchesFrom = from;
             speed = 0f;
@@ -160,7 +165,7 @@ namespace Drawdown
             if (loud > 0.3f) listens = 2.4f;
             if (sound.Carry < Alarming || sound.Echo) return;
             listens = 4f;
-            if (seated || InTalk || watchesFrom != null) return;
+            if (seated || calm || InTalk || watchesFrom != null) return;
             mind = mind == Mind.Hiding ? Mind.Hiding : Mind.Afraid;
             left = HidesFor;
         }
@@ -175,7 +180,7 @@ namespace Drawdown
                 Stay(deltaTime);
                 return;
             }
-            if (!seated) Dodge();
+            if (!seated && !calm) Dodge();
             float wanted = 0f;
             switch (mind)
             {
@@ -327,7 +332,7 @@ namespace Drawdown
             if (attention <= 0f) return;
             float share = Mathf.SmoothStep(0f, 1f, attention);
             body.SetLookAtWeight(share, seated ? 0.06f : 0.12f, 0.9f, 0.7f, 0.45f);
-            Vector3 at = Notices ? wren.position + Vector3.up * (rider != null && rider.Riding != null ? 0.75f : 1.42f) : watched != null ? watched.position + Vector3.up * TallOnes : Source();
+            Vector3 at = Notices ? wren.position + Vector3.up * (rider != null && rider.Riding != null ? 0.75f : 1.42f) : watched != null ? watched.position + Vector3.up * watchedAt : Source();
             if (Notices || sound)
             {
                 // A neck only turns so far. What is behind them, they look for over the shoulder.

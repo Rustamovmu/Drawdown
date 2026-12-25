@@ -38,9 +38,9 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
-        public IEnumerator SeventeenPeopleLiveHereAndStandOnTheGround()
+        public IEnumerator TwentyPeopleAreHereAndStandOnTheGround()
         {
-            CollectionAssert.AreEquivalent(new[] { "Ada", "Bram", "Connie", "Dell", "Emmett", "Hale", "Hollis", "Holt", "Joe", "June", "Lyle", "Odell", "Pete", "Rick", "Rosa", "Sheriff", "Vera" }, everyone.Select(e => e.name));
+            CollectionAssert.AreEquivalent(new[] { "Ada", "Bram", "Connie", "Crewe", "Dell", "Emmett", "Gus", "Hale", "Hollis", "Holt", "Joe", "June", "Lyle", "Mina", "Odell", "Pete", "Rick", "Rosa", "Sheriff", "Vera" }, everyone.Select(e => e.name));
             yield return Wait(1.5f);
             foreach (var one in everyone)
             {
@@ -50,7 +50,8 @@ namespace Drawdown.Tests
                 if (one.Seated) Assert.That(height, Is.InRange(0.95f, 1.35f), one.name + " does not sit");
                 else
                 {
-                    Assert.That(height, Is.InRange(1.4f, 1.8f), one.name + " does not stand upright");
+                    float tall = one.GetComponent<CapsuleCollider>().height; // Gus and Mina are not grown up yet
+                    Assert.That(height, Is.InRange(Mathf.Min(1.4f, tall * 0.8f), Mathf.Min(1.8f, tall * 0.95f)), one.name + " does not stand upright");
                     float toe = Mathf.Min(body.GetBoneTransform(HumanBodyBones.LeftToes).position.y, body.GetBoneTransform(HumanBodyBones.RightToes).position.y);
                     Assert.IsTrue(Physics.Raycast(one.transform.position + Vector3.up * 0.6f, Vector3.down, out RaycastHit ground, 2f, ~Folk, QueryTriggerInteraction.Ignore), one.name + " stands on nothing");
                     Assert.That(toe - ground.point.y, Is.InRange(-0.03f, 0.09f), one.name + "'s shoes are not on the ground");

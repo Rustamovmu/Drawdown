@@ -130,6 +130,8 @@ namespace Drawdown.EditorTools
             PointLight(parent, "Studio light", new Vector3(8.4f, yard + 2.2f, 57.6f), Amber, 5f, 7f);
             PellLakeArt.Place("RadioMast", parent, new Vector3(22.5f, GroundY(60f), 60f), -90f).name = "Radio mast";
 
+            EveningSetup.Garage(plots, Mat("Grass", 0.36f, 0.33f, 0.19f));
+
             PellLakeArt.Place("BaitShop", parent, new Vector3(-12f, GroundY(78f), 78f), 90f, Surface.Wood).name = "Bait shop";
         }
 
@@ -331,7 +333,7 @@ namespace Drawdown.EditorTools
         // ---- shapes ----
 
         /// <summary>A group of things that are only there in Pell Lake.</summary>
-        static Transform Today(string name)
+        internal static Transform Today(string name)
         {
             var group = Group(name);
             group.gameObject.AddComponent<BelongsTo>().town = Town.PellLake;

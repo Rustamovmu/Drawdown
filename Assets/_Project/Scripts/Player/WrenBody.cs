@@ -21,7 +21,8 @@ namespace Drawdown
         const float LongestPin = 0.16f;     // further than this and she takes a step instead
         const float LetGo = 14f;
         const float ListenSeconds = 2.6f;
-        const float EyeLevel = 1.55f;
+        public const float EyeLevel = 1.55f;
+        const float EyesOf = 0.89f; // metres, and the share of somebody else's height
         const float HeadTurnSpeed = 3.2f;
         const float QuietestSound = 0.05f;
         const float OwnReach = 1.2f;        // sounds nearer than this come from her own hands
@@ -110,6 +111,8 @@ namespace Drawdown
 
         /// <summary>Somebody she looks in the face, whatever she hears.</summary>
         public Transform Regards { get; set; }
+        /// <summary>How far above it her eyes are, if it is not somebody of a certain height.</summary>
+        public float RegardsAt { get; set; } = EyeLevel;
 
         void Awake()
         {
@@ -549,7 +552,7 @@ namespace Drawdown
             }
             if (Regards != null)
             {
-                soundAt = Regards.position + Vector3.up * EyeLevel;
+                soundAt = Regards.position + Vector3.up * (Regards.TryGetComponent(out CapsuleCollider them) ? them.height * EyesOf : RegardsAt);
                 listenLeft = 0.2f;
             }
             listenLeft -= Time.deltaTime;
