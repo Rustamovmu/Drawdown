@@ -170,6 +170,9 @@ namespace Drawdown.EditorTools
             // Slung across her back while she does not need them.
             Slung(rack[0], chest, body, V(0.10f, -0.20f, -0.150f), V(-0.34f, 0.94f, 0f));
             Slung(rack[4], chest, body, V(-0.14f, -0.20f, -0.150f), V(0.42f, 0.90f, 0.02f));
+            // The pistol sits in the back of her waistband, the knife at her left hip.
+            Slung(rack[2], hips, body, V(0.060f, 0.050f, -0.126f), V(-0.24f, -0.93f, 0.26f));
+            Slung(rack[5], hips, body, V(-0.152f, 0.040f, 0.045f), V(0.17f, -0.96f, -0.20f));
 
             // The recorder hangs from her belt while both her hands are full.
             var belt = new GameObject("Belt").transform;

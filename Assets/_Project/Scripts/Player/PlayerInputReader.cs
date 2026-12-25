@@ -14,6 +14,8 @@ namespace Drawdown
         [SerializeField] float stickDegreesPerSecond = 160f;
         [SerializeField, Tooltip("Share of the usual speed while she aims.")] float whileAiming = 0.55f;
 
+        const float Tap = 0.25f, HasStopped = 0.15f; // seconds
+
         /// <summary>What the player prefers: 1 is what it was made for.</summary>
         public static float LookSpeed { get; set; } = 1f;
 
@@ -30,7 +32,8 @@ namespace Drawdown
         Wounds wounds;
         Struggle struggle;
         Torch torch;
-        bool crouching;
+        bool crouching, runsOn, ranOn;
+        float pressedFor, stoodFor;
 
         /// <summary>Puts the camera behind her when she is set down somewhere.</summary>
         public void LookAlong(float yaw)
@@ -88,6 +91,7 @@ namespace Drawdown
         void OnDisable()
         {
             map.Disable();
+            runsOn = false;
             Cursor.lockState = CursorLockMode.None;
         }
 
@@ -109,8 +113,9 @@ namespace Drawdown
                 if (carrier != null) UseRecorder(carrier.Recorder);
                 return;
             }
-            Move();
-            motor.Tick(move.ReadValue<Vector2>(), run.IsPressed(), crouching, orbit.HorizontalAxis.Value, Time.deltaTime);
+            bool runs = Runs(move.ReadValue<Vector2>());
+            Move(runs);
+            motor.Tick(move.ReadValue<Vector2>(), runs, crouching, orbit.HorizontalAxis.Value, Time.deltaTime);
             if (armed != null) UseWeapon();
             if (carrier != null) UseRecorder(carrier.Recorder);
         }
@@ -118,21 +123,40 @@ namespace Drawdown
         /// <summary>Something holds her. Every key she would fight with helps.</summary>
         void Fight()
         {
-            crouching = false;
+            crouching = runsOn = false;
             if (jump.WasPressedThisFrame() || attack.WasPressedThisFrame() || kick.WasPressedThisFrame() || interact.WasPressedThisFrame()) struggle.Pull();
             if (carrier != null) carrier.Recorder.StopRecording();
             if (rider != null && rider.Riding != null) rider.Riding.Drive(0f, 0f, false);
             else motor.Tick(Vector2.zero, false, false, orbit.HorizontalAxis.Value, Time.deltaTime);
         }
 
-        void Move()
+        /// <summary>Whoever holds the key runs for as long as they hold it. After a short tap she runs until she stops.</summary>
+        bool Runs(Vector2 way)
+        {
+            bool goes = way != Vector2.zero;
+            if (run.WasPressedThisFrame())
+            {
+                ranOn = runsOn;
+                runsOn = false;
+                pressedFor = 0f;
+            }
+            if (run.IsPressed()) pressedFor += Time.deltaTime;
+            if (run.WasReleasedThisFrame() && pressedFor < Tap && goes) runsOn = !ranOn;
+            stoodFor = goes ? 0f : stoodFor + Time.deltaTime;
+            if (stoodFor > HasStopped) runsOn = false;
+            bool runs = goes && (run.IsPressed() || runsOn);
+            if (runs) crouching = false; // nobody runs on their knees
+            return runs;
+        }
+
+        void Move(bool runs)
         {
             Vector2 way = move.ReadValue<Vector2>();
             float yaw = orbit.HorizontalAxis.Value;
-            bool low = crouch.WasPressedThisFrame(), runs = run.IsPressed() && !crouching && way != Vector2.zero;
+            bool low = crouch.WasPressedThisFrame();
             if (dodge.WasPressedThisFrame() || low && runs)
             {
-                if (motor.Dodge(way, yaw)) crouching = false;
+                if (motor.Dodge(way, yaw)) crouching = false; // and if she cannot just now, she runs on
             }
             else if (low) crouching = !crouching;
             if (jump.WasPressedThisFrame())
@@ -160,7 +184,7 @@ namespace Drawdown
         {
             if (view == null && Camera.main != null) view = Camera.main.transform;
             if (view != null) armed.Point(aim.IsPressed(), view.position, view.forward);
-            if (draw.WasPressedThisFrame()) armed.PutAwayOrDraw();
+            if (draw.WasPressedThisFrame() || aim.WasPressedThisFrame() && armed.InHand == null) armed.PutAwayOrDraw();
             if (armed.InHand == null) return;
             if (attack.WasPressedThisFrame()) armed.Trigger();
             if (record.WasPressedThisFrame()) armed.Reload();
@@ -170,7 +194,7 @@ namespace Drawdown
 
         void Drive(Vehicle vehicle)
         {
-            crouching = false;
+            crouching = runsOn = false;
             Vector2 pedals = move.ReadValue<Vector2>();
             vehicle.Drive(pedals.x, pedals.y, vehicle.ByStrength ? run.IsPressed() : jump.IsPressed());
             if (throwIt.WasPressedThisFrame()) vehicle.Warn();

@@ -5,7 +5,7 @@ namespace Drawdown
     /// <summary>What she could pick up, what is left in the gun, and where she aims. Nothing of it is there when it is not needed.</summary>
     public class WeaponHud : MonoBehaviour
     {
-        const float FadePerSecond = 6f, TellsFor = 3f, ExplainsFor = 12f, BeforeTheWords = 80f;
+        const float FadePerSecond = 6f, TellsFor = 3f, ExplainsFor = 12f, BeforeTheWords = 80f, RemindsFor = 25f;
 
         [SerializeField] Armed armed;
         [SerializeField] Handy handy;
@@ -17,7 +17,8 @@ namespace Drawdown
         [SerializeField] AimMark mark;
         [SerializeField] HandLettering[] keys = new HandLettering[4], hints = new HandLettering[4];
 
-        float told = 99f, drawn = 99f;
+        float told = 99f, drawn = 99f, reminded;
+        bool everDrawn;
         string news = "";
 
         /// <summary>What it says in the middle of the screen now.</summary>
@@ -30,7 +31,11 @@ namespace Drawdown
                 news = found.OnlyRounds ? found.Label : found.Label.Substring(4);
                 told = 0f;
             };
-            armed.Drawn += _ => drawn = 0f;
+            armed.Drawn += _ =>
+            {
+                drawn = 0f;
+                everDrawn = true;
+            };
             Bandage.Took += Keep;
         }
 
@@ -82,7 +87,16 @@ namespace Drawdown
             if (story != null) return ("E", story.Words);
             if (near != null) return ("E", "TAKE " + near.Label);
             if (told < TellsFor) return ("", news);
-            return wounds.Level > 0 && wounds.Bandages > 0 ? ("H", "BIND IT UP") : ("", "");
+            if (wounds.Level > 0 && wounds.Bandages > 0) return ("H", "BIND IT UP");
+            return Reminds() ? ("X", "DRAW YOUR PISTOL") : ("", "");
+        }
+
+        /// <summary>For the first half minute, as long as she has never had it in her hand.</summary>
+        bool Reminds()
+        {
+            if (everDrawn || reminded > RemindsFor || System.Array.Find(armed.Rack, w => w.Is == Weapon.Kind.Pistol && w.Hers) == null) return false;
+            reminded += Time.deltaTime;
+            return true;
         }
 
         void Show(int row, string key, string hint)

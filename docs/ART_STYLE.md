@@ -121,6 +121,16 @@ Somebody in Pell Lake always owned a rifle. Now the rack is there and most of th
 - **Dark steel, old wood, no gold and no numbers.** What is left in the gun is a row of drawn cartridges.
 - **Something that lies about glints now and then,** a small amber light, because amber is what belongs to people.
 
+From the first evening on Wren has a pistol (Odell lent it to her) and a knife. When she does not hold them, the pistol sits in the back of her waistband and the knife at her left hip. Everything else has to be found. It glints from 30 m.
+
+## The map
+
+- One picture for the small map and the whole one: `Art/Map/PellLake.jpg`, 4096 px. `MapArt` draws it anew with every build of the street, from `Land` and from the real walls, so it is never wrong. Never paint on it by hand.
+- A folded road map of 1987: cream paper, fold lines, orange main roads, cream side roads, brown tracks, small pencil firs, dark brown houses. The houses of Old Pell are pencilled into the lake, because Wren has drawn them in herself.
+- North is always up. Names are not in the picture: they stand in `PlaceNames` and are written over it in her hand, so they stay sharp. The page looks for a free side for each name; none may lie over another or be cut off.
+- Amber arrow: she herself. Mustard ring: where she wants to go. Red ring: a weapon she has heard of.
+- In Low Town the same paper is green, as if it lay under water.
+
 ## What lives here
 
 Three things besides the Lamplighter, and each has its own rule. Each of them has one weak moment, none of them is gory, and a player who listens can get past all of them without a blow. What dies stays dead when the evening is saved.

@@ -186,6 +186,7 @@ namespace Drawdown.EditorTools
 
             Transform screen = Screen(root.transform);
             var goal = Goals(screen, wren);
+            var map = MapSetup.Add(wren, goal);
             var walkie = RecorderSetup.Source("Walkie-talkie", root.transform, 1f, 10f, 0.45f);
             walkie.spatialBlend = 0f;
             var ether = Everywhere(root.transform, "Its hiss", "Story/Ether", 0.05f);
@@ -229,7 +230,7 @@ namespace Drawdown.EditorTools
                 ("wake", Object.FindFirstObjectByType<WakeOnTheShore>()), ("score", score), ("odell", odell), ("ada", ada), ("odellTalks", odellTalks), ("adaTalks", adaTalks), ("notice", notice),
                 ("station", station), ("cottage", cottage), ("chapel", toll), ("bell", bell), ("tune", tune), ("paper", paper), ("sounds", sounds), ("mud", mud), ("returns", returns),
                 ("overTheAir", overTheAir), ("facing", facing), ("air", air), ("face", face), ("shoulders", shoulders),
-                ("game", GameScreen()), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("friday", friday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
+                ("game", GameScreen()), ("map", map), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("friday", friday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
                 ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
             Paper(chapter, "noticeSheet", Picture(), new Vector2(608f, 860f), "TAKE IT");

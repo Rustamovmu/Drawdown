@@ -49,7 +49,7 @@ namespace Drawdown.Tests
             yield return Wait(1f);
             LetGo();
             Assert.Greater(Flat(wren.transform.position - at), 0.8f, "she has to stand still while he talks");
-            yield return Until(() => said.Count == 5, 40f, "he does not finish");
+            yield return Until(() => said.Count == 6, 40f, "he does not finish");
         }
 
         [UnityTest]

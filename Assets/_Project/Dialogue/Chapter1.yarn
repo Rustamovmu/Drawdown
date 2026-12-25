@@ -6,6 +6,7 @@ Wren: I'm here. It's late, Odell.
 Odell: There's a station on my frequency. It went off the air in 1954.
 Wren: So somebody's playing a joke.
 Odell: Come down and hear it. And bring your tape machine.
+Odell: And the pistol I lent you. I'm not joking, Wren.
 ===
 title: Odell
 ---
@@ -30,6 +31,8 @@ Wren: Somebody is lighting them?
 Odell: Ada says it can't see. She says it listens.
 <<give>>
 Odell: Here. That's my own tune, on your second tape. If it gets too quiet down there, play something from home.
+Odell: And give me your map. There. That's where people keep their guns.
+Odell: But every shot carries, Wren. It hears them all.
 <<happened MetOdell>>
 ===
 title: OdellRecordTheBell

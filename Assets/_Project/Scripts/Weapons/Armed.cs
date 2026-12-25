@@ -173,9 +173,18 @@ namespace Drawdown
                 weapon.Receive(found.Rounds);
                 if (first) Hold(weapon);
             }
-            found.gameObject.SetActive(false);
+            found.Take();
             Took?.Invoke(found);
             return true;
+        }
+
+        /// <summary>Something that is hers from the start. She does not take it in her hand for that.</summary>
+        public void Own(Weapon.Kind kind, int rounds)
+        {
+            Weapon weapon = Array.Find(rack, w => w.Is == kind);
+            if (weapon == null || weapon.Hers) return;
+            weapon.Receive(rounds);
+            last ??= weapon;
         }
 
         public void PutAwayOrDraw()

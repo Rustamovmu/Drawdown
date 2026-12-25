@@ -6,8 +6,10 @@ namespace Drawdown
     /// <summary>A weapon or a box of rounds that somebody left somewhere in Pell Lake.</summary>
     public class Found : MonoBehaviour
     {
-        /// <summary>Everything that still lies about.</summary>
+        /// <summary>Everything that lies where she could see it. The houses far away from her sleep.</summary>
         public static readonly List<Found> All = new List<Found>();
+        /// <summary>Everything that still lies about, in the houses that sleep too.</summary>
+        public static readonly List<Found> Everywhere = new List<Found>();
 
         [SerializeField] Weapon.Kind kind;
         [SerializeField] int rounds;
@@ -34,10 +36,23 @@ namespace Drawdown
             return $"{found.Label} {Mathf.RoundToInt(at.x * 10f)} {Mathf.RoundToInt(at.z * 10f)}";
         }
 
+        /// <summary>From now on it does not lie there any more, not even when the house wakes up.</summary>
+        public void Take()
+        {
+            Everywhere.Remove(this);
+            gameObject.SetActive(false);
+        }
+
+        void Awake() => Everywhere.Add(this);
+        void OnDestroy() => Everywhere.Remove(this);
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Forget() => All.Clear();
+        static void Forget()
+        {
+            All.Clear();
+            Everywhere.Clear();
+        }
     }
 }

@@ -24,6 +24,8 @@ namespace Drawdown
 
         const float FadesIn = 1.2f, FirstCall = 3.5f, BetweenCalls = 1.6f;
         const float TapeRuns = 6.4f;
+        const float ToldOnWednesday = 115f, ToldOnThursday = 240f; // metres from her street, as far as she knows where weapons lie
+        const int HerRounds = 24; // eight in the pistol and sixteen in her pocket
         const float EveningIsSaid = 3.6f, EveningFades = 1.4f; // seconds, and a share each second
 
         /// <summary>What stands on the dark screen before an evening begins, and at the end of it.</summary>
@@ -73,6 +75,7 @@ namespace Drawdown
         [SerializeField] Sheet noticeSheet;
         [SerializeField] GoalHud goal;
         [SerializeField] SpeechHud heard;
+        [SerializeField] PaperMap map;
         [SerializeField] Menu menu;
         [SerializeField] CinemachineCamera titleView;
         [SerializeField] Ending ending;
@@ -99,6 +102,7 @@ namespace Drawdown
         Fact happened;
         List<string> taken = new List<string>(), fallen = new List<string>();
         Wounds wounds;
+        Struggle struggle;
         float untilCall, blackGoal;
         bool saidMud, saidMurmur, paused, reading;
         int began = -1; // the frame in which the key opened a talk or a page; the same press must not answer it
@@ -156,6 +160,7 @@ namespace Drawdown
             crossing.Crossed += Arrive;
             armed.Took += found => taken.Add(Found.KeyOf(found));
             wounds = wren.GetComponent<Wounds>();
+            struggle = wren.GetComponent<Struggle>();
             Bandage.Took += Keep;
             Mortals.Died += Remember;
             roll.Learned += Recognise;
@@ -248,6 +253,7 @@ namespace Drawdown
         {
             SavedGame.Forget();
             happened = 0;
+            HerOwn();
             thursday.Set(happened);
             friday.Set(happened);
             untilCall = FirstCall;
@@ -268,9 +274,10 @@ namespace Drawdown
                 weapon.Receive(0);
                 weapon.Find(arm.loaded, arm.spare);
             }
+            HerOwn();
             taken = saved.taken.ToList();
-            foreach (Found found in Found.All.Where(f => taken.Contains(Found.KeyOf(f))).ToArray()) found.gameObject.SetActive(false);
-            foreach (Bandage one in Bandage.All.Where(b => taken.Contains(Bandage.KeyOf(b))).ToArray()) one.gameObject.SetActive(false);
+            foreach (Found found in Found.Everywhere.Where(f => taken.Contains(Found.KeyOf(f))).ToArray()) found.Take();
+            foreach (Bandage one in Bandage.Everywhere.Where(b => taken.Contains(Bandage.KeyOf(b))).ToArray()) one.Take();
             fallen = saved.fallen.ToList();
             foreach (IMortal one in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None).OfType<IMortal>())
                 if (fallen.Contains(one.name)) one.Gone();
@@ -292,6 +299,13 @@ namespace Drawdown
             untilCall = FirstCall;
             Play();
             if (happened == 0) Call("Called");
+        }
+
+        /// <summary>The pistol Odell has lent her, and the knife out of her own kitchen.</summary>
+        void HerOwn()
+        {
+            armed.Own(Weapon.Kind.Pistol, HerRounds);
+            armed.Own(Weapon.Kind.Knife, 0);
         }
 
         void StandAt(Transform where)
@@ -346,11 +360,12 @@ namespace Drawdown
             black.alpha = Mathf.MoveTowards(black.alpha, blackGoal, Drawdown.Menu.Passing / FadesIn);
             menu.Tick(keys);
             Hold(dt);
-            bool screen = Now == Part.Playing && !Talking && !paused && !reading && !Looking;
+            bool screen = Now == Part.Playing && !Talking && !paused && !reading && !Looking && !map.IsOpen;
+            map.Allowed = screen && !wake.Happening && !struggle.Held && !thursday.Busy && !friday.Busy;
             veil.alpha = Mathf.MoveTowards(veil.alpha, paused ? 1f : 0f, Drawdown.Menu.Passing * 5f);
             game.alpha = Mathf.MoveTowards(game.alpha, screen || wake.Happening ? 1f : 0f, Drawdown.Menu.Passing * 4f);
             goal.Asked = keys.Goal && screen;
-            goal.Quiet = Talking || reading || paused || Looking;
+            goal.Quiet = map.IsOpen || Talking || reading || paused || Looking;
             heard.Quiet = Talking || air.Speaker != "";
             Cursor.visible = menu.IsOpen;
             Listen();
@@ -361,7 +376,7 @@ namespace Drawdown
                 if (keys.Back) microphone.Close();
                 return;
             }
-            if (Now != Part.Playing) return;
+            if (Now != Part.Playing || map.Busy) return;
 
             if (Looking)
             {
@@ -383,7 +398,7 @@ namespace Drawdown
         /// <summary>While something else has her attention she stands where she is, with her feet on the ground.</summary>
         void Hold(float dt)
         {
-            bool free = Now == Part.Playing && !paused && !reading && !Talking && !Looking && !wake.Happening;
+            bool free = Now == Part.Playing && !paused && !reading && !Talking && !Looking && !wake.Happening && !map.IsOpen;
             if (input.enabled != free) input.enabled = free;
             if (free || wake.Happening) return;
             if (Talking) wren.Facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(Partner.position - wren.transform.position, Vector3.up)).eulerAngles.y;
@@ -411,6 +426,7 @@ namespace Drawdown
                 calls.Clear();
                 Call("BellOnTape");
             }
+            MapPage.Told = !happened.HasFlag(Fact.MetOdell) ? 0f : Story.Evening(happened) == 1 ? ToldOnWednesday : Story.Evening(happened) == 2 ? ToldOnThursday : float.MaxValue;
             Next = Story.Next(happened, here, OnTape());
             goal.Aim(Talking ? goal.Words : Story.Words(Next, !crossing.Sleeping), PlaceOf(Next));
 

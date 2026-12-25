@@ -8,7 +8,7 @@ namespace Drawdown
     public sealed class MenuKeys : IDisposable
     {
         readonly InputActionMap map = new InputActionMap("Menu");
-        readonly InputAction up, down, left, right, choose, back, goal, click, point;
+        readonly InputAction up, down, left, right, choose, back, goal, click, point, chart, pan;
         readonly InputAction[] numbers = new InputAction[3];
 
         public MenuKeys()
@@ -19,10 +19,18 @@ namespace Drawdown
             right = Key("Right", "<Keyboard>/d", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right");
             choose = Key("Choose", "<Keyboard>/e", "<Keyboard>/enter", "<Keyboard>/space", "<Gamepad>/buttonSouth");
             back = Key("Back", "<Keyboard>/escape", "<Gamepad>/start");
-            goal = Key("Goal", "<Keyboard>/tab", "<Gamepad>/select");
+            goal = Key("Goal", "<Keyboard>/tab");
+            chart = Key("Map", "<Keyboard>/m", "<Gamepad>/select"); // on it is also written what she wants to do
             click = Key("Click", "<Mouse>/leftButton");
             point = map.AddAction("Point", InputActionType.Value, "<Mouse>/position");
             for (int i = 0; i < numbers.Length; i++) numbers[i] = Key("Number " + (i + 1), "<Keyboard>/" + (i + 1));
+            pan = map.AddAction("Pan", InputActionType.Value);
+            foreach (string keys in new[] { "w s a d", "upArrow downArrow leftArrow rightArrow" })
+            {
+                string[] way = keys.Split(' ');
+                pan.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/" + way[0]).With("Down", "<Keyboard>/" + way[1]).With("Left", "<Keyboard>/" + way[2]).With("Right", "<Keyboard>/" + way[3]);
+            }
+            pan.AddBinding("<Gamepad>/leftStick");
             map.Enable();
         }
 
@@ -39,6 +47,9 @@ namespace Drawdown
         public bool Click => click.WasPressedThisFrame();
         public bool Back => back.WasPressedThisFrame();
         public bool Goal => goal.IsPressed();
+        public bool Map => chart.WasPressedThisFrame();
+        /// <summary>For as long as it is held: x to the right, y up.</summary>
+        public Vector2 Pan => pan.ReadValue<Vector2>();
         public Vector2 Pointer => point.ReadValue<Vector2>();
 
         /// <summary>0 for the 1 key, and so on; less than nothing if none was pressed.</summary>

@@ -8,8 +8,10 @@ namespace Drawdown
     [RequireComponent(typeof(Usable))]
     public class Bandage : MonoBehaviour
     {
-        /// <summary>Everything that still lies about.</summary>
+        /// <summary>Everything that lies where she could see it. The houses far away from her sleep.</summary>
         public static readonly List<Bandage> All = new List<Bandage>();
+        /// <summary>Everything that still lies about, in the houses that sleep too.</summary>
+        public static readonly List<Bandage> Everywhere = new List<Bandage>();
         public static event Action<Bandage> Took;
 
         [SerializeField] Wounds wren;
@@ -30,6 +32,16 @@ namespace Drawdown
         {
             Offer = GetComponent<Usable>();
             Offer.Used += Give;
+            Everywhere.Add(this);
+        }
+
+        void OnDestroy() => Everywhere.Remove(this);
+
+        /// <summary>From now on it does not lie there any more, not even when the house wakes up.</summary>
+        public void Take()
+        {
+            Everywhere.Remove(this);
+            gameObject.SetActive(false);
         }
 
         void OnEnable() => All.Add(this);
@@ -49,7 +61,7 @@ namespace Drawdown
         void Give()
         {
             if (!wren.Take()) return;
-            gameObject.SetActive(false);
+            Take();
             Took?.Invoke(this);
         }
 
@@ -57,6 +69,7 @@ namespace Drawdown
         static void Forget()
         {
             All.Clear();
+            Everywhere.Clear();
             Took = null;
         }
     }
