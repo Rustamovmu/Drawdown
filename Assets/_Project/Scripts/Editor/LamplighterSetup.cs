@@ -159,6 +159,7 @@ namespace Drawdown.EditorTools
                 var timber = PellLakeArt.MaterialAt("Assets/_Project/Art/PellLake/BlackTimber.mat", Shader.Find("Drawdown/Painted"));
                 timber.SetColor("_Tint", new Color(0.42f, 0.42f, 0.42f));
                 timber.SetFloat("_Brush", 0f);
+                timber.SetFloat("_Rim", MonsterSetup.Rim);
                 EditorUtility.SetDirty(timber);
                 return timber;
             }

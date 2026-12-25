@@ -114,8 +114,10 @@ namespace Drawdown.Tests
         {
             var trees = forest.AllTrees.ToArray();
             Assert.Greater(trees.Length, 14000, "that is not a forest");
+            var gardens = forest.Planted.Select(p => p.at).ToArray(); // these were put where they are on purpose, see AutumnTests
             foreach (var tree in trees)
             {
+                if (Forest.IsMaple(forest.KindOf(tree).name) && gardens.Any(g => (g - tree.At).sqrMagnitude < 0.01f)) continue;
                 float x = tree.At.x, z = tree.At.z;
                 Assert.Greater(Land.RoadEdge(x, z), 1f, $"{forest.KindOf(tree).name} in the road at {tree.At}");
                 Assert.IsFalse(Mathf.Abs(x) < 22f && z > -31f && z < 104f, "a tree in a front garden at " + tree.At);

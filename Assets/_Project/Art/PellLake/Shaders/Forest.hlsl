@@ -36,6 +36,9 @@ float3 _LightDirection;
 float3 _LightPosition;
 #endif
 
+/// Leaves and needles let light through and are cut out finely. Stones, bark and dead wood are not.
+bool IsLeaf(half layer) { return layer > 0.5 && layer < 6.5 || layer > 11.5; }
+
 float3 Wind(float3 positionWS, float3 root, half sway, half rhythm)
 {
     float t = _Time.y;
@@ -83,7 +86,7 @@ void FadeByDistance(float3 root, float2 pixel)
 half4 Leaf(Varyings input)
 {
     half4 colour = SAMPLE_TEXTURE2D_ARRAY(_ForestColour, sampler_ForestColour, input.uv, input.layer);
-    if (input.layer < 0.5 || input.layer > 6.5) return half4(colour.rgb, 1.0);
+    if (!IsLeaf(input.layer)) return half4(colour.rgb, 1.0);
     // Worked out by hand: Metal refuses the built-in question for a stack of pictures.
     float2 dx = ddx(input.uv) * 1024.0, dy = ddy(input.uv) * 1024.0;
     float level = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-8)));

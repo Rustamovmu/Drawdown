@@ -223,7 +223,7 @@ class Model:
             pinch = cover * 0.35
             top = (l, l + cover) if side < 0 else (r - cover, r)
             bottom = (e0, e1 - pinch) if side < 0 else (e0 + pinch, e1)
-            with self.made_of(CLOTH):
+            with self.made_of(CLOTH + (0.35 if glow == GLOW else -0.35) if lit else CLOTH):  # the shader lets the lamp behind it through
                 self.fbox(F, bottom[0], bottom[1], b, t, 0.005, 0.012, self.jit(CURTAIN), a_top=top)
         for i in range(1, bars[0] + 1):
             x = l + w * i / (bars[0] + 1)
@@ -411,7 +411,7 @@ class Model:
             v0, v1 = 1 - (bottom - edge) / 2048, 1 - (top + edge) / 2048
             size = 2048 * 0.17 / (bottom - top)  # a board in the photo is about 17 cm wide
             return kind, [(x / size + shift, v0 + (y - low) / max(wide, 0.02) * (v1 - v0)) for x, y in zip(a, b)]
-        across = 2.3 if kind == BRICKS and whole is not None else ACROSS[kind]  # a whole wall shows the photo at its real size
+        across = 2.3 if kind == BRICKS and whole is not None else ACROSS[round(kind)]  # a whole wall shows the photo at its real size
         return kind, [(x / across + shift, y / across + shift * 7) for x, y in zip(a, b)]
 
     def finish(self, sag=0.05, lean=(0.0, 0.0), rays=12, reach=1.6, ground=True,

@@ -32,6 +32,9 @@ namespace Drawdown.EditorTools
                 new Air.Weather { haze = 0.013f, thins = 0.03f, mist = 0.06f, deep = 2.4f, drift = 0.12f, glow = 0.8f, woods = 0.8f });
             holder.SetActive(true);
 
+            var lake = Object.FindFirstObjectByType<Lake>();
+            RecorderSetup.Wire(lake.gameObject.AddComponent<Mirror>(), ("lake", lake), ("crossing", Object.FindFirstObjectByType<Crossing>()));
+
             foreach (var light in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 bool beam = light.type == LightType.Spot;

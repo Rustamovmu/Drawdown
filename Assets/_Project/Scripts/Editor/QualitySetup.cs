@@ -8,11 +8,21 @@ namespace Drawdown.EditorTools
     /// <summary>Low and Medium are copies of High with a few numbers changed, so that they can never become another game.</summary>
     public static class QualitySetup
     {
-        const string Folder = "Assets/Settings/", High = Folder + "PC_RPAsset.asset", HighRenderer = Folder + "PC_Renderer.asset";
+        const string Folder = "Assets/Settings/", High = Folder + "PC_RPAsset.asset", HighRenderer = Folder + "PC_Renderer.asset", PlainRenderer = Folder + "PC_Mirror_Renderer.asset";
 
         [MenuItem("Drawdown/Make the picture settings")]
         public static void Make()
         {
+            var bare = Copy(HighRenderer, PlainRenderer, renderer =>
+            {
+                foreach (var feature in renderer.FindProperty("m_RendererFeatures").Items().Select(p => p.objectReferenceValue).OfType<ScriptableRendererFeature>()) feature.SetActive(false);
+            });
+            var high = new SerializedObject(AssetDatabase.LoadMainAssetAtPath(High));
+            var list = high.FindProperty("m_RendererDataList");
+            list.arraySize = 2; // the second one draws what the lake shows
+            list.GetArrayElementAtIndex(1).objectReferenceValue = bare;
+            high.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets(); // the others are copies of this file
             var plain = Copy(HighRenderer, Folder + "PC_Low_Renderer.asset", renderer =>
             {
                 foreach (var feature in renderer.FindProperty("m_RendererFeatures").Items().Select(p => p.objectReferenceValue).OfType<ScriptableRendererFeature>())

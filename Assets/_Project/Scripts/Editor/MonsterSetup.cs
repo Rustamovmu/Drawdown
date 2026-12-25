@@ -399,6 +399,9 @@ namespace Drawdown.EditorTools
             return eyes;
         }
 
+        /// <summary>How strong the thin line of light is that stands round what hunts, against the dark.</summary>
+        internal const float Rim = 1.2f;
+
         internal static Material Painted(string name, float smoothness, Color? tint = null, string folder = Folder)
         {
             string file = folder + "/" + name;
@@ -411,6 +414,7 @@ namespace Drawdown.EditorTools
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(file + ".jpg") ?? throw new FileNotFoundException("Run ArtSource/Blender/monsters.py first", file + ".jpg"));
             material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(file + "_Normal.jpg"));
             material.SetColor("_Tint", tint ?? Color.white);
+            material.SetFloat("_Rim", Rim);
             material.SetFloat("_Smoothness", smoothness); // everything that comes out of that lake is wet
             Finish(material, false);
             return material;
@@ -419,7 +423,9 @@ namespace Drawdown.EditorTools
         /// <summary>The same grey-green as the ground it lies in.</summary>
         static Material Stone()
         {
-            return Painted("Giant", 0.2f, new Color(1.35f, 1.45f, 1.1f));
+            var stone = Painted("Giant", 0.2f, new Color(1.35f, 1.45f, 1.1f));
+            stone.SetFloat("_Rim", 0f); // it is not there, until it gets up
+            return stone;
         }
 
         internal static Material Weed()

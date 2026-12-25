@@ -17,6 +17,7 @@ Shader "Drawdown/Lifelike"
         _See ("See through", Range(0, 1)) = 0
         _Emission ("Colour of its lamp", Color) = (0, 0, 0, 1)
         _Glow ("How bright its lamp burns", Float) = 0
+        _Rim ("Light round its edge", Range(0, 2)) = 0
         [Enum(Both, 0, Pell Lake, 1, Low Town, 2)] _World ("Belongs to", Float) = 1
         [HideInInspector] _To ("Blend", Float) = 0
         [HideInInspector] _Writes ("Depth", Float) = 1
@@ -53,6 +54,7 @@ Shader "Drawdown/Lifelike"
             #endif
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "TwoTowns.hlsl"
+            #include "Around.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
@@ -164,6 +166,7 @@ Shader "Drawdown/Lifelike"
                 lighting.shadowMask = half4(1, 1, 1, 1);
 
                 half4 colour = UniversalFragmentPBR(lighting, surface);
+                if (_Rim > 0.0) colour.rgb += LightAround(lighting) * _Rim * 0.5;
                 half glancing = pow(1.0 - saturate(dot(normal, lighting.viewDirectionWS)), 4.0);
                 half solid = lerp(1.0, saturate(0.26 + 0.6 * glancing), _See);
                 colour.rgb = lerp(MixFog(colour.rgb, lighting.fogCoord), MixFog(colour.rgb, lighting.fogCoord) * solid + colour.rgb * (1.0 - solid) * 0.6, _See);

@@ -189,9 +189,11 @@ namespace Drawdown.EditorTools
                 var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
                 var times = new System.Collections.Generic.List<double>();
                 var clock = new System.Diagnostics.Stopwatch();
+                var mirror = UnityEngine.Object.FindFirstObjectByType<Mirror>();
                 for (int i = 0; i < 70; i++)
                 {
                     clock.Restart();
+                    mirror.LookAndDraw(camera);
                     camera.Render();
                     RenderTexture.active = target;
                     pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // waits until the frame is really finished

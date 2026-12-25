@@ -4,6 +4,7 @@ Blender -b --python forest.py -- <folder with the downloaded models> <project fo
 
 A fir comes out twice. Near: real bent twigs low down, flat ones higher up. Middle: every twig is one flat card.
 From further away the game shows a picture of the tree, which ForestArt.cs takes in Unity.
+Run make_maple_leaves.py and maple.py after this one: they add the maples to the same pictures.
 All plants share one material: the vertex alpha says which picture in the stack a piece uses.
 Vertex colours: red is soft shadow, green is how far the wind moves it, blue is its own rhythm.
 """

@@ -45,8 +45,10 @@ Material:
     - _BrushScale: 2.6
     - _Bumps: 1
     - _Paint: 0
+    - _Rim: 0
     - _Scan: 0
     - _Smoothness: 0.12
+    - _Through: 0.5
     - _World: 2
     m_Colors:
     - _Emission: {r: 2.1, g: 0.72, b: 0.13, a: 1}

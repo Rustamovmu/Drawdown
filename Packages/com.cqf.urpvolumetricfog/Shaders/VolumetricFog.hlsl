@@ -202,6 +202,12 @@ float4 VolumetricFog(float2 uv, float2 positionCS)
     // Drawdown: short steps near her and long ones far away, the last one ends at what is seen, and the air
     // is thicker where the map says so. What a step adds is what it hides, so it can never glow by itself.
     float ends = min(offsetLength, _Distance);
+    // Mist lies on the lake, not in it: whoever looks down at the water looks no further than its surface.
+    if (rd.y < -0.0001 && ro.y > _AirHaze.w)
+    {
+        float down = (ro.y - _AirHaze.w) / -rd.y;
+        if (down < ends && AirOverWater(ro + rd * down)) ends = down;
+    }
     float jitter = InterleavedGradientNoise(positionCS, _FrameCount);
     float phaseMainLight = GetMainLightPhase(rdPhase);
     float3 volumetricFogColor = 0.0;

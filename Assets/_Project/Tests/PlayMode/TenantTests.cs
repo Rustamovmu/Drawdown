@@ -217,6 +217,25 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void WhereNoWayLeadsToHerItDoesNotWalkOnTheSpotForEver()
+        {
+            UntilItIsThere();
+            // Her room has no door at all.
+            Wall(new Vector3(0f, 1.3f, 0f), new Vector3(12f, 2.6f, 0.3f));
+            Wall(new Vector3(0f, 1.3f, -7f), new Vector3(12f, 2.6f, 0.3f));
+            Wall(new Vector3(-6f, 1.3f, -3.5f), new Vector3(0.3f, 2.6f, 7.3f));
+            Wall(new Vector3(6f, 1.3f, -3.5f), new Vector3(0.3f, 2.6f, 7.3f));
+            Physics.SyncTransforms();
+            Map();
+            Place(new Vector3(1.5f, 0f, 2f));
+            var path = new NavMeshPath();
+            NavMesh.CalculatePath(tenant.transform.position, wren.position, NavMesh.AllAreas, path);
+            Assert.AreNotEqual(NavMeshPathStatus.PathComplete, path.status, "the test needs a room without a way in");
+            Go(9f, () => tenant.Now != Mood.Here);
+            Assert.AreNotEqual(Mood.Here, tenant.Now, "it walks against the wall for ever, at " + tenant.transform.position);
+        }
+
+        [Test]
         public void ItDoesNotReachThroughAWall()
         {
             UntilItIsThere();

@@ -43,6 +43,7 @@ Shader "Drawdown/Ground"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "TwoTowns.hlsl"
+            #include "Mirror.hlsl"
 
             Texture2DArray _GroundColour, _GroundNormal, _GroundMask;
             SAMPLER(sampler_GroundColour);
@@ -179,7 +180,7 @@ Shader "Drawdown/Ground"
                 under.bump = lerp(under.bump, top.bump, share);
             }
 
-            void TodaysGround(float3 positionWS, float2 spot, half3 kinds, float2 dx, float2 dy, inout half3 normal, inout half3 albedo, inout half smoothness, inout half shade)
+            void TodaysGround(float3 positionWS, float2 spot, half3 kinds, float2 dx, float2 dy, inout half3 normal, inout half3 albedo, inout half smoothness, inout half shade, inout half stands)
             {
                 bool upright = abs(normal.y) < 0.6; // the side of a kerb or a bank: the picture hangs down it
                 float2 at = positionWS.xz;
@@ -235,6 +236,7 @@ Shader "Drawdown/Ground"
                 albedo = lerp(colour, colour * 0.35, pool);
                 smoothness = lerp(lerp((1.0 - mask.g) * 0.7, 0.62, wet * 0.8), 0.96, pool);
                 shade = mask.r;
+                stands = pool;
                 bump *= lerp(1.0, 0.04, pool);
                 if (!upright) normal = normalize(normal + float3(bump.x, 0, bump.y) * 1.1);
             }
@@ -258,7 +260,7 @@ Shader "Drawdown/Ground"
                 half3 normal = normalize(input.normalWS), albedo = _Tint.rgb;
                 half smoothness = _Smoothness;
                 half3 sky = 0;
-                half daylight = 1;
+                half daylight = 1, stands = 0;
                 float2 dx = ddx(input.positionWS.xz), dy = ddy(input.positionWS.xz);
                 bool drowned = false;
                 float edge = 1000.0;
@@ -277,7 +279,7 @@ Shader "Drawdown/Ground"
                 }
 
                 if (!drowned && _Land > 2.5) TodaysLake(input.positionWS, normal, albedo, smoothness, daylight);
-                else if (!drowned && _Scan > 0.0) TodaysGround(input.positionWS, input.spot, input.kinds, dx, dy, normal, albedo, smoothness, daylight);
+                else if (!drowned && _Scan > 0.0) TodaysGround(input.positionWS, input.spot, input.kinds, dx, dy, normal, albedo, smoothness, daylight, stands);
 
                 SurfaceData surface = (SurfaceData)0;
                 surface.albedo = albedo;
@@ -299,6 +301,15 @@ Shader "Drawdown/Ground"
                 lighting.shadowMask = half4(1, 1, 1, 1);
 
                 half4 colour = UniversalFragmentPBR(lighting, surface);
+                // The pools the lake left behind show what stands over them, like the lake itself.
+                half close = saturate(1.4 - abs(input.positionWS.y - _MirrorHow.y) / 2.5) * stands;
+                if (_MirrorHow.x > 0.0 && close > 0.01)
+                {
+                    half3 bounced = reflect(-lighting.viewDirectionWS, normal);
+                    half4 shown = Mirrored(input.positionWS, bounced, 16.0, 0.0);
+                    half3 before = GlossyEnvironmentReflection(bounced, input.positionWS, 1.0 - smoothness, daylight, lighting.normalizedScreenSpaceUV);
+                    colour.rgb += (shown.rgb - before) * lerp(0.04, 1.0, Pow4(1.0 - saturate(dot(normal, lighting.viewDirectionWS)))) * shown.a * close;
+                }
                 colour.rgb = MixFog(colour.rgb, lighting.fogCoord);
                 return half4(colour.rgb, 1);
             }

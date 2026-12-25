@@ -33,6 +33,8 @@ namespace Drawdown.EditorTools
             var water = PellLakeArt.MaterialAt(Art + "/Lake.mat", Shader.Find("Drawdown/Lake"));
             water.SetTexture("_WavesMap", Waves("Waves"));
             water.SetTexture("_RipplesMap", Waves("Ripples"));
+            water.SetTexture("_NetsMap", PellLakeArt.Stack(Art + "/LightNets.png", false, 64));
+            water.SetFloat("_Nets", 0.75f);
             water.SetFloat("_World", (float)Town.Both);
             water.renderQueue = -1;
             EditorUtility.SetDirty(water);

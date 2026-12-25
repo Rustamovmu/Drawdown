@@ -14,7 +14,9 @@ namespace Drawdown
         /// <summary>On Friday, after they have closed the gates again, and once somebody has opened the one under the dam.</summary>
         public const float Full = -8.9f, LetOut = -9.2f;
         public const float Knee = 0.45f;
-        const float West = -176f, South = 88f, North = 306f, Square = 12f;
+        /// <summary>Everywhere there can be water, and the size of the squares it is made of.</summary>
+        public static readonly Rect Covers = Rect.MinMaxRect(-176f, 88f, Land.DamX, 306f);
+        public const float Square = 12f;
         const float Carries = 2.5f, Turns = 9f, JustTooDeep = 0.25f;     // metres a second, and how much too deep that is
         const float DrownsAnEngine = 0.5f;
         const float DamFace = Land.DamX - 2.6f;                          // behind that it is dry, however deep the tunnels lie
@@ -24,6 +26,8 @@ namespace Drawdown
         [SerializeField] PlayerMotor wren;
         [SerializeField] AudioSource splashes;
         [SerializeField] AudioClip[] small = new AudioClip[0];
+        [Tooltip("The mist on it: it goes up and down with the water.")]
+        [SerializeField] Transform above;
 
         Transform surface;
         CharacterController body;
@@ -67,9 +71,9 @@ namespace Drawdown
         {
             var points = new List<Vector3>();
             var corners = new List<int>();
-            int wide = Mathf.CeilToInt((Land.DamX - West) / Square), deep = Mathf.CeilToInt((North - South) / Square);
+            int wide = Mathf.CeilToInt(Covers.width / Square), deep = Mathf.CeilToInt(Covers.height / Square);
             for (int k = 0; k <= deep; k++)
-                for (int i = 0; i <= wide; i++) points.Add(new Vector3(Mathf.Lerp(West, Land.DamX, i / (float)wide), 0f, Mathf.Lerp(South, North, k / (float)deep)));
+                for (int i = 0; i <= wide; i++) points.Add(new Vector3(Mathf.Lerp(Covers.xMin, Covers.xMax, i / (float)wide), 0f, Mathf.Lerp(Covers.yMin, Covers.yMax, k / (float)deep)));
             for (int k = 0; k < deep; k++)
                 for (int i = 0; i < wide; i++)
                 {
@@ -80,7 +84,7 @@ namespace Drawdown
             mesh.SetVertices(points);
             mesh.SetTriangles(corners, 0);
             mesh.RecalculateNormals();
-            var thing = new GameObject("The water", typeof(MeshFilter), typeof(MeshRenderer)) { hideFlags = HideFlags.DontSave };
+            var thing = new GameObject("The water", typeof(MeshFilter), typeof(MeshRenderer)) { hideFlags = HideFlags.DontSave, layer = Mirror.WaterLayer };
             surface = thing.transform;
             surface.SetParent(transform, false);
             thing.GetComponent<MeshFilter>().sharedMesh = mesh;
@@ -93,6 +97,7 @@ namespace Drawdown
         void Lie()
         {
             if (surface != null) surface.position = new Vector3(0f, Level, 0f);
+            if (above != null) above.position = new Vector3(0f, Level, 0f);
         }
 
         /// <summary>So high, at once.</summary>

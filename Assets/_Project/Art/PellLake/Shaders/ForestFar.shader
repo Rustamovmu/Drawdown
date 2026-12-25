@@ -6,6 +6,7 @@ Shader "Drawdown/ForestFar"
         [NoScaleOffset] _Pictures ("Pictures", 2D) = "white" {}
         [NoScaleOffset] _PictureBumps ("Bumps and soft shadow", 2D) = "bump" {}
         _Sheet ("Pictures across and down", Vector) = (8, 6, 0, 0)
+        _Maples ("The first row that is a maple", Float) = 99
         _World ("Town", Float) = 1
     }
 
@@ -22,6 +23,7 @@ Shader "Drawdown/ForestFar"
         SAMPLER(sampler_Pictures);
         TEXTURE2D(_PictureBumps);
         float4 _Fade, _Sheet;
+        float _Maples;
 
         struct Attributes
         {
@@ -104,7 +106,8 @@ Shader "Drawdown/ForestFar"
                 half2 flat = bumps.rg * 2.0 - 1.0;
                 half3 facing = cross(input.right, half3(0, 1, 0));
                 half3 normal = normalize(input.right * flat.x + half3(0, 1, 0) * flat.y + facing * sqrt(saturate(1.0 - dot(flat, flat))));
-                half3 albedo = colour.rgb * lerp(half3(0.80, 0.86, 0.74), half3(1.12, 1.0, 0.74), input.root.w) * 0.92;
+                bool maple = (1.0 - input.uv.y) * _Sheet.y > _Maples;
+                half3 albedo = colour.rgb * (maple ? MapleTurns(input.root.w) : lerp(half3(0.80, 0.86, 0.74), half3(1.12, 1.0, 0.74), input.root.w)) * 0.92;
                 Light sun = GetMainLight();
                 half3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 // Deep in a forest most of the sun has already been caught by the next tree.

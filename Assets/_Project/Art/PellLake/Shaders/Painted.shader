@@ -16,6 +16,8 @@ Shader "Drawdown/Painted"
         _Paint ("Painted colours", Range(0, 1)) = 1
         _Brush ("Brush variation", Range(0, 0.5)) = 0.16
         _BrushScale ("Brush scale", Float) = 2.6
+        _Through ("Light through cloth", Range(0, 1)) = 0.5
+        _Rim ("Light round its edge", Range(0, 2)) = 0
         [Enum(Both, 0, Pell Lake, 1, Low Town, 2)] _World ("Belongs to", Float) = 0
     }
 
@@ -41,6 +43,7 @@ Shader "Drawdown/Painted"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "TwoTowns.hlsl"
+            #include "Around.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
@@ -84,6 +87,7 @@ Shader "Drawdown/Painted"
                 half fog : TEXCOORD4;
                 float2 uv : TEXCOORD5;
                 nointerpolation half made : TEXCOORD6;
+                nointerpolation half before : TEXCOORD7; // a curtain in front of a pane that is lit: 1 amber, -1 green
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -102,6 +106,8 @@ Shader "Drawdown/Painted"
                 output.fog = ComputeFogFactor(output.positionCS.z);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.made = round(input.colour.a * 15.0);
+                half more = input.colour.a * 15.0 - output.made;
+                output.before = abs(more) > 0.2 ? sign(more) : 0.0;
                 return output;
             }
 
@@ -150,6 +156,12 @@ Shader "Drawdown/Painted"
                 lighting.shadowMask = half4(1, 1, 1, 1);
 
                 half4 colour = UniversalFragmentPBR(lighting, surface);
+                if (_Through > 0.0 && abs(input.made - 8.0) < 0.5)
+                {
+                    colour.rgb += ThroughCloth(lighting, surface.albedo) * _Through;
+                    if (abs(input.before) > 0.5) colour.rgb += surface.albedo * (input.before > 0.0 ? half3(2.2, 0.95, 0.30) : half3(0.35, 1.7, 0.85)) * _Through;
+                }
+                if (_Rim > 0.0) colour.rgb += LightAround(lighting) * _Rim * 0.5;
                 colour.rgb = MixFog(colour.rgb, lighting.fogCoord);
                 return half4(colour.rgb, 1);
             }

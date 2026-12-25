@@ -54,7 +54,12 @@ namespace Drawdown.EditorTools
 
         public static void Connect() => RecorderSetup.Wire(Object.FindFirstObjectByType<Wildlife>(), ("crossing", Object.FindFirstObjectByType<Crossing>()));
 
-        static Material Painted(string name, float smoothness, Color tint) => MonsterSetup.Painted(name, smoothness, tint, Folder);
+        static Material Painted(string name, float smoothness, Color tint)
+        {
+            var coat = MonsterSetup.Painted(name, smoothness, tint, Folder);
+            coat.SetFloat("_Rim", 0f); // nobody has to be afraid of a deer
+            return coat;
+        }
 
         /// <summary>Its animator, once its model is there to take the moves from.</summary>
         static Func<AnimatorController> Moves(string name, string path, string eats)

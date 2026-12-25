@@ -3,7 +3,7 @@ Shader "Drawdown/Puff"
 {
     Properties
     {
-        [Enum(Smoke, 0, Flash, 1, Hole, 2, Spark, 3)] _What ("What it is", Float) = 0
+        [Enum(Smoke, 0, Flash, 1, Hole, 2, Spark, 3, Mist, 4, Firefly, 5)] _What ("What it is", Float) = 0
         [HDR] _Colour ("Colour", Color) = (1, 1, 1, 1)
         [HideInInspector] _Onto ("Blend", Float) = 10
         [Enum(Both, 0, Pell Lake, 1, Low Town, 2)] _World ("Which town", Float) = 0
@@ -27,6 +27,7 @@ Shader "Drawdown/Puff"
             #pragma fragment Frag
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Assets/_Project/Art/PellLake/Shaders/TwoTowns.hlsl"
 
             struct Attributes
@@ -44,6 +45,8 @@ Shader "Drawdown/Puff"
                 float3 positionWS : TEXCOORD1;
                 half fog : TEXCOORD2;
             };
+
+            float4 _MirrorHow; // y: how high the water stands
 
             float Hash(float2 p)
             {
@@ -76,6 +79,24 @@ Shader "Drawdown/Puff"
                 float2 at = input.uv.xy * 2.0 - 1.0;
                 float seed = input.uv.z * 37.0, away = length(at);
                 half4 paint = _Colour * input.colour;
+                if (_What > 4.5)
+                {
+                    // A small round light, and a soft ring of it in the damp air.
+                    half ring = saturate(1.0 - away), core = saturate(1.0 - away * 3.2);
+                    return half4(paint.rgb * (ring * ring * ring * 0.10 + core * core) * paint.a, 0);
+                }
+                if (_What > 3.5)
+                {
+                    // Thin rags of mist that stand on the water: they end where it begins, and there is nothing of them right before the eye.
+                    float2 place = input.positionWS.xz * 0.16 + seed;
+                    float rag = Noise(place + _Time.y * 0.05) * 0.6 + Noise(place * 2.6 - _Time.y * 0.08) * 0.4;
+                    float eye = distance(input.positionWS, _WorldSpaceCameraPos);
+                    float behind = LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(input.positionCS)), _ZBufferParams) - input.positionCS.w;
+                    half thin = saturate(1.0 - away) * saturate(behind * 0.7) * smoothstep(0.30, 0.75, rag) * smoothstep(0.0, 0.5, input.positionWS.y - _MirrorHow.y) * smoothstep(2.0, 9.0, eye) * paint.a;
+                    Light low = GetMainLight();
+                    half towards = pow(saturate(dot(normalize(input.positionWS - _WorldSpaceCameraPos), low.direction)), 4.0);
+                    return half4(MixFog(paint.rgb * (SampleSH(half3(0, 1, 0)) + low.color * (0.10 + 0.55 * towards)), input.fog) * thin, thin);
+                }
                 if (_What > 2.5)
                 {
                     // Small ones are a point of light. Large ones have the four thin rays of something that glints.

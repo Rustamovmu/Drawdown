@@ -32,6 +32,9 @@ CBUFFER_START(UnityPerMaterial)
     half _Frays;
     float _What;
     half4 _Colour;
+    half _Nets;
+    half _Rim;
+    half _Through;
 CBUFFER_END
 
 float4 _ThinPlace; // where it is, and how far the other town reaches from there
@@ -83,4 +86,6 @@ half3 EdgeLight(float metres, float3 positionWS)
     half broken = smoothstep(0.25, 0.75, Noise(positionWS * 5.3 + 2.0) * 0.6 + Noise(positionWS * 17.0) * 0.4);
     return colour * _ThinEdge.z * (1.6 * broken * exp(-metres / wide) + 0.16 * exp(-metres / (wide * 6.0)));
 }
+/// One maple is still gold when the next is red. "own" is the tree's own number.
+half3 MapleTurns(half own) { return own < 0.5 ? lerp(half3(1.12, 0.98, 0.62), half3(1.16, 0.86, 0.55), own * 2.0) : lerp(half3(1.10, 0.68, 0.48), half3(0.98, 0.50, 0.42), own * 2.0 - 1.0); }
 #endif

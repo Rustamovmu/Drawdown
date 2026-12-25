@@ -90,6 +90,7 @@ namespace Drawdown
         {
             picture = wanted;
             Air.Steps = wanted == Quality.High ? 28 : wanted == Quality.Medium ? 18 : 12;
+            Mirror.Fineness = wanted == Quality.High ? 0.5f : wanted == Quality.Medium ? 0.4f : 0.3f;
             int level = Array.IndexOf(QualitySettings.names, wanted.ToString());
             if (level >= 0 && level != QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(level, true);
         }

@@ -21,6 +21,12 @@ float Drift(float3 p)
     return sin(q.x + 1.7 * sin(q.y * 1.3 + p.y * 0.35)) * sin(q.y * 0.9 + 1.4 * sin(q.x * 0.8 - p.y * 0.2));
 }
 
+bool AirOverWater(float3 p)
+{
+    float4 land = SAMPLE_TEXTURE2D_LOD(_AirMap, sampler_LinearClamp, (p.xz - _AirArea.xy) * _AirArea.zw, 0);
+    return land.a > 0.5 && land.r < _AirHaze.w;
+}
+
 Air AirAt(float3 p)
 {
     Air air;

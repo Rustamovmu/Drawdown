@@ -273,8 +273,8 @@ namespace Drawdown
                 held += dt;
                 return;
             }
-            held = 0f;
             float went = Footpath.Flat(to - transform.position).magnitude;
+            held = went < Speed * dt * 0.3f ? held + dt : 0f; // sliding along a wall is not walking
             transform.position = to;
             Walked += went;
             if ((walked += went) < Boards) return;

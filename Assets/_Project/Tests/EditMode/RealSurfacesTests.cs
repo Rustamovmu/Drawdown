@@ -9,6 +9,7 @@ namespace Drawdown.Tests
     public class RealSurfacesTests
     {
         const int Plain = 15;
+        const float Cloth = 8f, LitFromBehind = 0.35f;
 
         [TestCase("AdaHouse")]
         [TestCase("FarrowHouse")]
@@ -30,7 +31,8 @@ namespace Drawdown.Tests
                 Assert.AreEqual(mesh.vertexCount, mesh.uv.Length, model + " has no grain to lay the photos along");
                 foreach (float alpha in mesh.colors.Select(c => c.a * Plain))
                 {
-                    Assert.AreEqual(Mathf.Round(alpha), alpha, 0.05f, model + " has a piece made of nothing we know");
+                    bool curtain = Mathf.Abs(Mathf.Abs(alpha - Cloth) - LitFromBehind) < 0.05f; // one that hangs before a lamp says so
+                    if (!curtain) Assert.AreEqual(Mathf.Round(alpha), alpha, 0.05f, model + " has a piece made of nothing we know");
                     all++;
                     if (Mathf.RoundToInt(alpha) != Plain) made++;
                 }

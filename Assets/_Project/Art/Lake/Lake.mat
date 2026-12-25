@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _NetsMap:
+        m_Texture: {fileID: 18700000, guid: 0b5a8ca707e8f4f718dbac41518b3b20, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _RipplesMap:
         m_Texture: {fileID: 2800000, guid: 13c3f72cf0889431d97ac83abd7038c1, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -34,6 +38,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Bumps: 0.55
+    - _Nets: 0.75
     - _Smoothness: 0.93
     - _World: 0
     m_Colors:

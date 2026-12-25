@@ -151,6 +151,17 @@ namespace Drawdown.Tests
             foreach (var skin in range.Here.SelectMany(o => o.GetComponentsInChildren<SkinnedMeshRenderer>())) Assert.IsTrue(skin.gameObject.activeInHierarchy, skin.name);
         }
 
+        /// <summary>She may stand on a bed or a step. What is after her must still find the door, and not walk against the wall between them.</summary>
+        [UnityTest]
+        public IEnumerator TheWayLeadsToHerWhereverSheStandsInTheHouse()
+        {
+            yield return Practise();
+            var way = new Footpath(true);
+            Vector3 from = new Vector3(270.7f, 11.67f, -9.68f), her = new Vector3(271f, 12.18f, -14.25f);
+            Assert.IsTrue(range.House.Contains(from) && range.House.Contains(her));
+            Assert.Greater(Vector3.Distance(way.Next(from, her), her), 1f, "it goes straight for her, through the wall");
+        }
+
         [UnityTest]
         public IEnumerator WhateverCanDieDiesAsItsLineSays([ValueSource(nameof(Mortal))] Guest who)
         {

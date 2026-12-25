@@ -38,7 +38,7 @@ Shader "Drawdown/Forest"
                 FadeByDistance(input.root.xyz, input.positionCS.xy);
                 half4 leaf = Leaf(input);
                 clip(leaf.a - 0.02);
-                bool soft = input.layer > 0.5 && input.layer < 6.5;
+                bool soft = IsLeaf(input.layer);
 
                 half4 bumps = SAMPLE_TEXTURE2D_ARRAY(_ForestBumps, sampler_ForestColour, input.uv, input.layer);
                 half3 normal = normalize(input.normalWS);
@@ -55,6 +55,7 @@ Shader "Drawdown/Forest"
                 if (input.layer > 0.5 && input.layer < 1.5) albedo *= lerp(half3(0.80, 0.86, 0.74), half3(1.12, 1.0, 0.74), own);          // no two firs are the same green
                 if (input.layer > 1.5 && input.layer < 2.5) albedo = lerp(albedo, Luminance(albedo) * half3(1.9, 1.02, 0.42), smoothstep(0.35, 0.8, own)); // ferns turn first
                 if (input.layer > 2.5 && input.layer < 4.5) albedo *= lerp(half3(0.62, 0.56, 0.40), half3(0.52, 0.56, 0.34), own);
+                if (input.layer > 11.5) albedo *= MapleTurns(own);
                 if (!soft)
                 {
                     // Moss climbs from the ground and sits where the rain stays.
@@ -174,7 +175,7 @@ Shader "Drawdown/Forest"
             half4 Frag(Varyings input) : SV_Target
             {
                 half4 leaf = SAMPLE_TEXTURE2D_ARRAY(_ForestColour, sampler_ForestColour, input.uv, input.layer);
-                bool soft = input.layer > 0.5 && input.layer < 6.5;
+                bool soft = IsLeaf(input.layer);
                 clip(soft ? leaf.a - 0.35 : 1.0);
                 if (_PictureOf < 1.5) return half4(leaf.rgb * (soft ? half3(0.96, 0.93, 0.74) : half3(0.8, 0.85, 0.7)), 1.0);
                 half3 n = TransformWorldToViewDir(normalize(input.normalWS));

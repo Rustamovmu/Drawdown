@@ -7,7 +7,7 @@ namespace Drawdown
     /// <summary>The way from here to there over the map of where one can walk. Without a map it is a straight line.</summary>
     public class Footpath
     {
-        const float MapReach = 40f, TownReach = 3f, WayOut = 12f, Rounds = 0.4f, AtIt = 0.12f, Rim = 0.25f, NewerIsBetter = 1f;
+        const float MapReach = 40f, TownReach = 3f, WayOut = 12f, Rounds = 0.4f, AtIt = 0.12f, Rim = 0.25f, NewerIsBetter = 1f, CloseBy = 1.5f;
 
         /// <summary>The number of the map of today's streets. The Lamplighter, and those who stand in the mud, do not have it: they stay by the lake.</summary>
         public const int Streets = 3;
@@ -36,16 +36,20 @@ namespace Drawdown
             float off = float.MaxValue;
             foreach (int map in new[] { 1 << Streets, Maps(false) })
             {
-                if (!NavMesh.SamplePosition(from, out NavMeshHit one, TownReach, map) || !NavMesh.SamplePosition(to, out NavMeshHit other, reach, map)) continue;
+                if (!Nearest(from, TownReach, map, out NavMeshHit one) || !Nearest(to, reach, map, out NavMeshHit other)) continue;
                 float aside = Flat(one.position - from).magnitude + Flat(other.position - to).magnitude + (map == 1 << Streets ? 0f : NewerIsBetter);
                 if (aside >= off || !NavMesh.CalculatePath(one.position, other.position, map, path) || path.status != NavMeshPathStatus.PathComplete) continue;
                 off = aside;
                 best = map;
                 begins = one.position;
             }
-            if (best == 0 || !NavMesh.SamplePosition(to, out NavMeshHit ends, reach, best)) return false;
+            if (best == 0 || !Nearest(to, reach, best, out NavMeshHit ends)) return false;
             return NavMesh.CalculatePath(begins, ends.position, best, path);
         }
+
+        /// <summary>First close by: asked for everything within three metres, Unity takes the roof right above her before the floor a step beside her, and no way leads up there.</summary>
+        static bool Nearest(Vector3 at, float reach, int map, out NavMeshHit on) =>
+            NavMesh.SamplePosition(at, out on, Mathf.Min(reach, CloseBy), map) || reach > CloseBy && NavMesh.SamplePosition(at, out on, reach, map);
 
         /// <summary>The next place to walk to.</summary>
         public Vector3 Next(Vector3 from, Vector3 to)

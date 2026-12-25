@@ -100,6 +100,8 @@ namespace Drawdown.EditorTools
             RangeSetup.Connect(wren);
             ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
+            ForestArt.PlantMaples(forest);
+            AutumnSetup.Add(Today("In the air"), forest);
             AirSetup.Add(Group("Weather"));
             QualitySetup.Make();
             PlacesSetup.Finish();
@@ -187,7 +189,8 @@ namespace Drawdown.EditorTools
             var bank = Box("Bank", parent, Vector3.zero, new Vector3(90f, 1f, length + 0.6f), mud, Surface.Gravel);
             bank.transform.rotation = Quaternion.Euler(Mathf.Atan2(BankDrop, BankLength) * Mathf.Rad2Deg, 0f, 0f);
             bank.transform.position = new Vector3(0f, top - BankDrop * 0.5f, StreetLength + BankLength * 0.5f) - bank.transform.up * 0.5f;
-            Box("Lakebed", parent, new Vector3(0f, LakebedY - 0.5f, 164f), new Vector3(90f, 1f, 124f), mud, Surface.Mud); // the rest of the lake is Land's
+            var bed = Box("Lakebed", parent, new Vector3(0f, LakebedY - 0.5f, 164f), new Vector3(90f, 1f, 124f), mud, Surface.Mud); // the rest of the lake is Land's
+            foreach (var slab in new[] { bank, bed }) slab.GetComponent<MeshFilter>().sharedMesh = OnlyTheTop(); // the lake mirrors what stands over it, not the underside of the mud
 
             // The jetty still sits at the old waterline, so it now ends in mid-air.
             var built = Today("Built on the shore");
@@ -367,6 +370,22 @@ namespace Drawdown.EditorTools
             box.GetComponent<MeshRenderer>().sharedMaterial = material;
             if (surface != Surface.Road) box.AddComponent<SurfaceTag>().surface = surface;
             return box;
+        }
+
+        /// <summary>The upper side of a box, and nothing else of it.</summary>
+        static Mesh OnlyTheTop()
+        {
+            const string path = ArtFolder + "/Top.asset";
+            var top = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (top == null) AssetDatabase.CreateAsset(top = new Mesh(), path);
+            top.Clear();
+            top.vertices = new[] { new Vector3(-0.5f, 0.5f, -0.5f), new Vector3(-0.5f, 0.5f, 0.5f), new Vector3(0.5f, 0.5f, 0.5f), new Vector3(0.5f, 0.5f, -0.5f) };
+            top.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
+            top.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            top.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            top.RecalculateBounds();
+            EditorUtility.SetDirty(top);
+            return top;
         }
 
         /// <summary>A strip that follows the slope, with its top face raised above the ground line.</summary>

@@ -26,6 +26,16 @@ namespace Drawdown.Tests
             Assert.AreEqual(50f, pipe.shadowDistance, 0.01f, "the mist counts on it");
         }
 
+        [TestCase("Low")]
+        [TestCase("Medium")]
+        [TestCase("High")]
+        public void HasAPlainRendererForTheMirrorInTheLake(string name)
+        {
+            var pipe = Of(name);
+            Assert.AreEqual(2, pipe.rendererDataList.Length);
+            Assert.IsFalse(pipe.rendererDataList[1].rendererFeatures.Any(f => f != null && f.isActive), "mist or dark corners would be drawn twice");
+        }
+
         [Test]
         public void EachIsLessWorkThanTheNext()
         {

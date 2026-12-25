@@ -10,6 +10,7 @@ Music: 80s Mysterywave and Echoes of the Past, from OpenGameArt, public domain (
 Walls, ground, sky, trees and stones: photo scans from Poly Haven, public domain (CC0 1.0), https://polyhaven.com
 Suitcase, chairs, clock, basket and picture frame in Low Town: from Poly Haven, public domain (CC0 1.0), https://polyhaven.com
 The wolves and the loons: National Park Service and MSU Acoustic Atlas, recorded by Jennifer Jerrett, public domain, https://www.nps.gov/yell/learn/photosmultimedia/soundlibrary.htm
+The maple leaves: Leaf Set 028 from ambientCG, public domain (CC0 1.0), https://ambientcg.com
 The bones and gaits of the dogs: Husky by Quaternius, public domain (CC0 1.0), https://poly.pizza/m/wcWiuEqwzq
 Their skulls: scanned by the Smithsonian National Museum of Natural History, public domain (CC0 1.0), https://3d.si.edu
 The paper the Tenant wears: Cooper Hewitt, Smithsonian Design Museum, public domain (CC0 1.0), https://collection.cooperhewitt.org
@@ -213,6 +214,32 @@ NVJOB Water Shaders V2 (two pictures of waves)
 MIT License
 
 Copyright (c) 2021 #NVJOB. Nicholas Veselov. Николай Веселов
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------
+Planar Reflections for Unity (how the mirror in the lake is placed)
+------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2022 Rafael Bordoni
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

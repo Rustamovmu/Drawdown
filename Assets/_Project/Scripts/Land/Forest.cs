@@ -50,11 +50,28 @@ namespace Drawdown
             internal Matrix4x4 Place;
         }
 
+        /// <summary>One that somebody has put there, or that lies under such a tree.</summary>
+        [Serializable]
+        public struct Spot
+        {
+            public string kind;
+            public Vector3 at;
+            public float yaw, size;
+        }
+
+        /// <summary>Leaves on the ground, and which picture in the stack is leaves.</summary>
+        public const string Fallen = "LeavesFallen";
+        public const int LeafPicture = 12;
+        const float MaplesAmongFirs = 0.16f, TooDark = 0.8f, LeavesReach = 5.2f;
+        const int Patches = 15;
+
+        public static bool IsMaple(string kind) => kind.StartsWith("Maple");
+
         class Cell
         {
             public Bounds Around;
             public float Away;
-            public readonly List<Tree> Trees = new List<Tree>();
+            public readonly List<Tree> Trees = new List<Tree>(), Lying = new List<Tree>();
             public List<Tree> Under;
             public Vector2Int At;
         }
@@ -63,13 +80,15 @@ namespace Drawdown
         [SerializeField] Material material, picture;
         [SerializeField] Mesh card;
         [SerializeField] Crossing crossing;
+        [SerializeField] Spot[] planted = new Spot[0];
 
         readonly Dictionary<Vector2Int, Cell> cells = new Dictionary<Vector2Int, Cell>();
         readonly List<Cell> close = new List<Cell>();
         readonly Plane[] frustum = new Plane[6];
         readonly List<CapsuleCollider> trunks = new List<CapsuleCollider>();
         readonly List<Tree> reached = new List<Tree>();
-        readonly List<int> under = new List<int>(), trees = new List<int>();
+        readonly List<int> under = new List<int>(), trees = new List<int>(), maples = new List<int>();
+        int fallen;
         List<Matrix4x4>[] near, middle, far, shadow, farShadow;
         MaterialPropertyBlock nearFade, middleFade, farFade, underNearFade, underFade, shadowFade, farShadowFade;
         Transform trunkHolder;
@@ -92,6 +111,15 @@ namespace Drawdown
                 foreach (var cell in cells.Values)
                     foreach (var tree in cell.Trees) yield return tree;
             }
+        }
+
+        public IReadOnlyList<Spot> Planted => planted;
+
+        /// <summary>Puts these where they are, as well as all that grows by itself.</summary>
+        public void PlantAlso(Spot[] these)
+        {
+            planted = these;
+            Plant();
         }
 
         public Kind KindOf(Tree tree) => kinds[tree.Kind];
@@ -142,8 +170,15 @@ namespace Drawdown
             cells.Clear();
             under.Clear();
             trees.Clear();
+            maples.Clear();
+            fallen = -1;
             TreeCount = 0;
-            for (int i = 0; i < kinds.Length; i++) (kinds[i].grows == Grows.AsTree ? trees : under).Add(i);
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                if (kinds[i].share > 0f) (kinds[i].grows == Grows.AsTree ? trees : under).Add(i);
+                if (IsMaple(kinds[i].name)) maples.Add(i);
+                if (kinds[i].name == Fallen) fallen = i;
+            }
             near = Lists();
             middle = Lists();
             far = Lists();
@@ -164,6 +199,12 @@ namespace Drawdown
                     cells[at] = cell;
                     TreeCount += cell.Trees.Count;
                 }
+            foreach (Spot spot in planted)
+            {
+                int kind = Array.FindIndex(kinds, k => k.name == spot.kind);
+                if (kind < 0 || !cells.TryGetValue(new Vector2Int(Mathf.FloorToInt((spot.at.x - Land.West) / CellSize), Mathf.FloorToInt((spot.at.z - Land.South) / CellSize)), out Cell cell)) continue;
+                (kinds[kind].grows == Grows.AsTree ? cell.Trees : cell.Lying).Add(Set(kind, spot.at, spot.yaw, spot.size));
+            }
         }
 
         List<Matrix4x4>[] Lists()
@@ -199,15 +240,40 @@ namespace Drawdown
                         kind = c;
                         break;
                     }
-                    var of = kinds[kind];
-                    float scale = Mathf.Lerp(of.size.x, of.size.y, size);
-                    var foot = new Vector3(x, Land.Drawn(x, z) - of.sunk * scale, z);
-                    into.Add(new Tree { At = foot, Yaw = yaw, Size = scale, Kind = kind, Place = Matrix4x4.TRS(foot, Quaternion.Euler(0f, yaw, 0f), new Vector3(scale, scale, scale)) });
+                    // Where the firs let light in, a maple stands here and there.
+                    if (salt == 11 && maples.Count > 0 && thick < TooDark && kinds[kind].sunk < 0.25f && Of(x, z) < MaplesAmongFirs * (1f - thick * 0.6f)) kind = maples[Of(z, x) < 0.5f ? 0 : maples.Count - 1];
+                    into.Add(Set(kind, new Vector3(x, Land.Drawn(x, z), z), yaw, Mathf.Lerp(kinds[kind].size.x, kinds[kind].size.y, size)));
                 }
+        }
+
+        Tree Set(int kind, Vector3 ground, float yaw, float scale)
+        {
+            Vector3 foot = ground + Vector3.down * (kinds[kind].sunk * scale);
+            return new Tree { At = foot, Yaw = yaw, Size = scale, Kind = kind, Place = Matrix4x4.TRS(foot, Quaternion.Euler(0f, yaw, 0f), new Vector3(scale, scale, scale)) };
+        }
+
+        /// <summary>A number of its own for every place, from 0 to 1.</summary>
+        static float Of(float x, float z) => Mathf.Repeat(Mathf.Sin(x * 12.9898f + z * 78.233f) * 43758.5453f, 1f);
+
+        /// <summary>What has already come down lies round the trunk, thickest close to it.</summary>
+        public static IEnumerable<Vector3> Under(Vector3 trunk, float size)
+        {
+            for (int i = 0; i < Patches; i++)
+            {
+                float away = (0.5f + LeavesReach * Mathf.Pow((i + 0.5f) / Patches, 0.7f)) * size, round = i * 2.4f + trunk.x;
+                yield return trunk + new Vector3(Mathf.Cos(round) * away, 0f, Mathf.Sin(round) * away);
+            }
         }
 
         static float Likes(Kind kind, float thick) =>
             kind.share * (kind.shade >= 0f ? Mathf.Lerp(1f, thick * thick, kind.shade) : Mathf.Lerp(1f, (1f - thick) * (1f - thick), -kind.shade));
+
+        static bool Inside(float x, float z)
+        {
+            foreach (var plot in Land.PlotsNear(x, z))
+                if (plot.Outside(x, z) < 0.4f) return true;
+            return false;
+        }
 
         /// <summary>Roads, yards, the lakebed: nothing grows there.</summary>
         static bool Bare(float x, float z)
@@ -233,8 +299,9 @@ namespace Drawdown
                 foreach (var list in lists) list.Clear();
 
             Vector3 eye = camera.transform.position;
-            GeometryUtility.CalculateFrustumPlanes(camera, frustum);
-            float undergrowthReach = UndergrowthEnds + CellSize;
+            GeometryUtility.CalculateFrustumPlanes(camera.cullingMatrix, frustum);
+            bool mirrored = Mirror.Is(camera); // from down there nobody sees a fern, or what the trees shade
+            float undergrowthReach = mirrored ? -1f : UndergrowthEnds + CellSize;
             close.Clear();
             foreach (Cell cell in cells.Values)
             {
@@ -250,7 +317,7 @@ namespace Drawdown
             {
                 float away = cell.Away;
                 bool seen = GeometryUtility.TestPlanesAABB(frustum, cell.Around);
-                if (away < ShadowsEnd)
+                if (away < ShadowsEnd && !mirrored)
                     foreach (var tree in cell.Trees)
                     {
                         float d = (tree.At.x - eye.x) * (tree.At.x - eye.x) + (tree.At.z - eye.z) * (tree.At.z - eye.z);
@@ -264,6 +331,16 @@ namespace Drawdown
                 {
                     cell.Under = new List<Tree>();
                     Scatter(cell.Under, cell.At, new Vector3(Land.West + cell.At.x * CellSize, 0f, Land.South + cell.At.y * CellSize), UndergrowthSpacing, under, 29);
+                    if (fallen >= 0)
+                    {
+                        cell.Under.AddRange(cell.Lying);
+                        foreach (var tree in cell.Trees)
+                        {
+                            if (!IsMaple(kinds[tree.Kind].name) || Array.Exists(planted, p => (p.at - tree.At).sqrMagnitude < 1f)) continue; // round those somebody planted, the leaves lie where they were put
+                            foreach (Vector3 at in Under(tree.At, tree.Size))
+                                if (!Inside(at.x, at.z)) cell.Under.Add(Set(fallen, new Vector3(at.x, Land.Drawn(at.x, at.z), at.z), at.x * 97f, 1f));
+                        }
+                    }
                 }
                 foreach (var plant in cell.Under)
                 {

@@ -33,8 +33,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Maples: 6
     - _World: 1
     m_Colors:
-    - _Sheet: {r: 8, g: 6, b: 0, a: 0}
+    - _Sheet: {r: 8, g: 8, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -10,7 +10,7 @@ namespace Drawdown.EditorTools
     static class ForestArt
     {
         const string Folder = "Assets/_Project/Art/Forest";
-        const int Pictures = 12;                       // see STACK in forest.py
+        const int Pictures = 13;                       // see STACK in forest.py; the last one comes from make_maple_leaves.py
         const int Sides = 8, TileWide = 256, TileHigh = 512;
 
         class Plant
@@ -43,6 +43,10 @@ namespace Drawdown.EditorTools
             new Plant { Name = "GrassReed", Share = 0.34f, Small = 0.9f, Large = 1.6f, Sunk = 0.02f, Shade = -0.75f },
             new Plant { Name = "Herb", Share = 0.05f, Small = 0.8f, Large = 1.3f },
             new Plant { Name = "Weed", Share = 0.07f, Small = 0.8f, Large = 1.4f, Shade = -0.3f },
+            // These do not grow by the rules of the others: see Forest.
+            new Plant { Name = "MapleOld", Grows = Forest.Grows.AsTree, Small = 0.8f, Large = 1.2f, Trunk = 0.24f, Sunk = 0.08f, Far = true },
+            new Plant { Name = "MapleHalfBare", Grows = Forest.Grows.AsTree, Small = 0.75f, Large = 1.2f, Trunk = 0.20f, Sunk = 0.08f, Far = true },
+            new Plant { Name = Forest.Fallen },
         };
 
         public static Forest Add(Transform parent)
@@ -65,6 +69,55 @@ namespace Drawdown.EditorTools
             forest.Configure(kinds, material, pictures, Card(), null);
             Debug.Log($"[Drawdown] {forest.TreeCount} trees and stones planted");
             return forest;
+        }
+
+        // Water Street, the green and the church, houses, the school: what somebody planted there once. x, z.
+        static readonly Vector2[] Gardens =
+        {
+            new Vector2(-12.5f, 19.5f), new Vector2(13f, 26f), new Vector2(-13f, 39f), new Vector2(13f, 46f), new Vector2(-14f, 1f), new Vector2(14f, 6f), new Vector2(-15f, 60f),
+            new Vector2(-14f, -176f), new Vector2(-33f, -178f), new Vector2(-18f, -197f), new Vector2(-54f, -178f), new Vector2(-77f, -178f), new Vector2(-50f, -131f), new Vector2(62f, -131f),
+            new Vector2(34f, -190f), new Vector2(82f, -28f), new Vector2(112f, -26f), new Vector2(96f, -64f), new Vector2(-94f, -28f), new Vector2(204f, -48f)
+        };
+
+        /// <summary>Maples where people live, each on the nearest free piece of ground, once everything else stands.</summary>
+        public static void PlantMaples(Forest forest)
+        {
+            Physics.SyncTransforms();
+            var spots = new System.Collections.Generic.List<Forest.Spot>();
+            for (int i = 0; i < Gardens.Length; i++)
+            {
+                if (!Free(Gardens[i], out Vector3 at))
+                {
+                    Debug.Log("[Drawdown] No room for a maple near " + Gardens[i]);
+                    continue;
+                }
+                float size = 0.82f + 0.36f * Mathf.Repeat(i * 0.618f, 1f);
+                spots.Add(new Forest.Spot { kind = i % 3 == 2 ? "MapleHalfBare" : "MapleOld", at = at, yaw = i * 137.5f, size = size });
+                foreach (Vector3 under in Forest.Under(at, size))
+                    if (Physics.Raycast(under + Vector3.up * 1.6f, Vector3.down, out RaycastHit hit, 3f, ~0, QueryTriggerInteraction.Ignore) && Mathf.Abs(hit.point.y - at.y) < 0.5f && hit.normal.y > 0.96f)
+                        spots.Add(new Forest.Spot { kind = Forest.Fallen, at = hit.point, yaw = under.x * 97f, size = 1f });
+            }
+            forest.PlantAlso(spots.ToArray());
+            Debug.Log($"[Drawdown] {spots.Count(s => Forest.IsMaple(s.kind))} maples planted");
+        }
+
+        static bool Free(Vector2 wish, out Vector3 found)
+        {
+            for (int k = 0; k < 90; k++)
+            {
+                Vector2 q = wish + new Vector2(Mathf.Cos(k * 2.4f), Mathf.Sin(k * 2.4f)) * (0.62f * Mathf.Sqrt(k));
+                found = new Vector3(q.x, 0f, q.y);
+                float ground = Land.Drawn(q.x, q.y);
+                if (Land.RoadEdge(q.x, q.y) < 1.4f || Land.Inshore(q.x, q.y) > -4f || Mathf.Abs(q.x) < 7f && q.y > -240f) continue;
+                if (!Physics.Raycast(new Vector3(q.x, ground + 14f, q.y), Vector3.down, out RaycastHit hit, 16f, ~0, QueryTriggerInteraction.Ignore) || hit.point.y > ground + 1f || hit.normal.y < 0.97f) continue;
+                found = hit.point;
+                if (Physics.CheckCapsule(found + Vector3.up * 0.9f, found + Vector3.up * 3f, 0.8f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.CheckSphere(found + Vector3.up * 5f, 2.3f, ~0, QueryTriggerInteraction.Ignore)) continue; // room for its crown
+                if (Object.FindObjectsByType<Door>(FindObjectsInactive.Include, FindObjectsSortMode.None).Any(d => (d.transform.position - hit.point).sqrMagnitude < 9f)) continue;
+                return true;
+            }
+            found = default;
+            return false;
         }
 
         public static void Connect(Forest forest) => RecorderSetup.Wire(forest, ("crossing", Object.FindFirstObjectByType<Crossing>()));
@@ -118,6 +171,7 @@ namespace Drawdown.EditorTools
             far.SetTexture("_PictureBumps", Sheet(trees, material, 2, "PictureBumps", false));
             far.SetVector("_Sheet", new Vector4(Sides, trees.Length));
             far.SetFloat("_World", (float)Town.PellLake);
+            far.SetFloat("_Maples", trees.First(t => Forest.IsMaple(t.name)).row);
             far.enableInstancing = true;
             EditorUtility.SetDirty(far);
             return far;
