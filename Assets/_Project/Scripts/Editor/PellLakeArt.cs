@@ -222,6 +222,16 @@ namespace Drawdown.EditorTools
             return material;
         }
 
+        /// <summary>Every power line that hangs in the town, for whoever wants to sit on it.</summary>
+        internal static readonly List<(string name, IReadOnlyList<Vector3[]> anchors)> Strung = new List<(string, IReadOnlyList<Vector3[]>)>();
+
+        /// <summary>A place on a wire: which pole it begins at, which of the wires, and how far along it.</summary>
+        internal static Vector3 OnTheWire(IReadOnlyList<Vector3[]> anchors, int pole, int wire, float t)
+        {
+            float sag = 0.45f + 0.12f * ((pole * 3 + wire * 5) % 4);
+            return Vector3.Lerp(anchors[pole][wire], anchors[pole + 1][wire], t) + Vector3.down * (sag * 4f * t * (1f - t));
+        }
+
         /// <summary>One mesh for every power line, sagging between the poles.</summary>
         public static void StringWires(Transform parent, IReadOnlyList<Vector3[]> anchors, string name = "PowerLines")
         {
@@ -229,17 +239,16 @@ namespace Drawdown.EditorTools
             const float radius = 0.013f;
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
+            Strung.Add((name, anchors));
             for (int pole = 0; pole + 1 < anchors.Count; pole++)
             for (int wire = 0; wire < anchors[pole].Length; wire++)
             {
                 Vector3 a = anchors[pole][wire], b = anchors[pole + 1][wire];
-                float sag = 0.45f + 0.12f * ((pole * 3 + wire * 5) % 4);
                 Vector3 side = Vector3.Cross(Vector3.up, b - a).normalized;
                 int start = vertices.Count;
                 for (int i = 0; i <= segments; i++)
                 {
-                    float t = i / (float)segments;
-                    Vector3 centre = Vector3.Lerp(a, b, t) + Vector3.down * (sag * 4f * t * (1f - t));
+                    Vector3 centre = OnTheWire(anchors, pole, wire, i / (float)segments);
                     for (int s = 0; s < sides; s++)
                     {
                         float angle = s * Mathf.PI * 2f / sides;

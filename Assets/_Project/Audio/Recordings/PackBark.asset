@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: PackBark
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: DOGS, BARKING
+  clips:
+  - {fileID: 8300000, guid: 8da1c6596338c4a73b2e4613cab5e85e, type: 3}
+  - {fileID: 8300000, guid: 553a734a026b847b3be80db084841285, type: 3}
+  - {fileID: 8300000, guid: ae81db3f2e1d24c01a9c8a83ece10fed, type: 3}
+  - {fileID: 8300000, guid: 2b6e55916a83a484a944bafe42e01743, type: 3}
+  carry: 42
+  town: 0

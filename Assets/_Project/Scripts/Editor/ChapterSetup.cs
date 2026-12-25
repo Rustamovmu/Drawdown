@@ -222,7 +222,7 @@ namespace Drawdown.EditorTools
                 ("station", station), ("cottage", cottage), ("chapel", toll), ("bell", bell), ("tune", tune), ("paper", paper), ("sounds", sounds), ("mud", mud), ("returns", returns),
                 ("overTheAir", overTheAir), ("facing", facing), ("air", air), ("face", face), ("shoulders", shoulders),
                 ("game", GameScreen()), ("title", title), ("page", page), ("black", black), ("card", card), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
-                ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("microphone", microphone), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
+                ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
             Object.FindFirstObjectByType<CinemachineBrain>().DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 1.1f);
         }
@@ -412,7 +412,7 @@ namespace Drawdown.EditorTools
             panel.gameObject.AddComponent<KeyList>();
             for (int i = 0; i < KeyList.Lines.Length; i++)
             {
-                float y = 228f - i * 35f;
+                float y = 236f - i * 33f;
                 RecorderSetup.Lettering("Key " + (i + 1), panel, new Vector2(-180f, y), new Vector2(210f, 16f), RecorderSetup.Mustard, 1f, 1.1f).Words = KeyList.Lines[i].Key;
                 RecorderSetup.Lettering("Does " + (i + 1), panel, new Vector2(110f, y), new Vector2(320f, 16f), RecorderSetup.Bone, 0f, 1f).Words = KeyList.Lines[i].Does;
             }
@@ -467,7 +467,7 @@ namespace Drawdown.EditorTools
             var panel = Whole(screen, "List");
             var rows = Enumerable.Range(0, 6).Select(i =>
             {
-                var row = RecorderSetup.Lettering("Choice " + (i + 1), panel, new Vector2(290f, -222f - i * 46f), new Vector2(440f, 25f), RecorderSetup.Bone, 0f, 1.05f);
+                var row = RecorderSetup.Lettering("Choice " + (i + 1), panel, new Vector2(290f, -190f - i * 45f), new Vector2(440f, 25f), RecorderSetup.Bone, 0f, 1.05f);
                 row.rectTransform.anchorMin = row.rectTransform.anchorMax = new Vector2(0f, 0.5f);
                 return row;
             }).ToArray();

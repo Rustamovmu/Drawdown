@@ -128,6 +128,8 @@ namespace Drawdown.Tests
             foreach (Found one in Found.All.ToArray())
             {
                 string name = one.name + " at " + one.transform.position;
+                foreach (var pieces in Object.FindObjectsByType<Pieces>(FindObjectsSortMode.None)) pieces.Look(one.transform.position, true); // as if she were there: from the other end of the valley the house around it is asleep
+                Physics.SyncTransforms();
                 Assert.AreEqual(Town.PellLake, one.GetComponentInParent<BelongsTo>().town, name);
                 Bounds bounds = one.GetComponentInChildren<Renderer>().bounds;
                 bool rests = Physics.CheckBox(bounds.center - Vector3.up * 0.015f, bounds.extents + Vector3.up * 0.015f, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);

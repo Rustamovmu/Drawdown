@@ -39,14 +39,14 @@ namespace Drawdown.EditorTools
                 On(model, plot, Vector2.zero, 0f, plot == "Arcade" || plot == "Launderette" || plot == "Drugstore" ? Surface.Road : Surface.Wood, Sill);
             On("Bandstand", "Green", Vector2.zero, 0f, Surface.Wood);
             On("Church", "Church");
-            foreach (string house in new[] { "A", "B", "C", "D" }) On("House" + house, "House " + house);
+            foreach (string house in new[] { "A", "B", "C", "D" }) Home(On("House" + house, "House " + house));
             On("Hospital", "Hospital", floor: Surface.Road);
             StreetSetup.Add(parent);
 
             // ---- out along the roads ----
             On("Motel", "Motel", floor: Surface.Road);
             Fair();
-            On("FarmHouse", "Farmhouse");
+            Home(On("FarmHouse", "Farmhouse"));
             On("FarmBarn", "Barn");
             Corn();
             On("Silo", "Barn", new Vector2(11.5f, -9.5f), 0f, Surface.Road);
@@ -76,6 +76,10 @@ namespace Drawdown.EditorTools
             all.gameObject.AddComponent<Pieces>().Configure(pieces.ToArray());
             Debug.Log($"[Drawdown] {pieces.Count} pieces, {all.GetComponentsInChildren<Door>().Length} doors, {all.GetComponentsInChildren<Pane>().Length} panes, {all.GetComponentsInChildren<Light>().Length} lamps, {found.Count} things to find");
         }
+
+        /// <summary>Four rooms under one roof, without the porch, as family_house in places.py builds them. Somebody lives there who does not like the light.</summary>
+        static void Home(Transform place) => place.gameObject.AddComponent<Home>().Configure(new Vector3(0f, 0.46f + 1.35f, -1.6f), new Vector3(9.8f, 2.7f, 8.2f),
+            place.GetComponentsInChildren<Door>(true), place.GetComponentsInChildren<Light>(true));
 
         // ---- a building and what belongs to it ----
 

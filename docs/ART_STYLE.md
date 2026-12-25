@@ -218,6 +218,34 @@ A title, five steps and an end, about ten minutes: Odell calls, the bell goes on
 - As long as the microphone is on, YOU and the strokes of a pencil are in the corner of the picture. That sign is never hidden.
 - Everything in the story can be done without it.
 
+### The Tenant
+
+- Somebody who has been in the house so long that they are papered over. No eyes: the roses go on where a face would be, and there is one hole to breathe through.
+- **The paper is pale, with small flowers on it.** A big dark pattern breaks up into blotches on a body, and blotches are camouflage. The dark paper is only in the tears.
+- First only something that could be anything: a door she had shut stands open, a board gives. Then it is in the room.
+- **It moves like something that is moved by hand,** eight pictures a second, and only where no light falls on it. In the light nothing on it moves at all, not even a breath.
+- Its rule is in its looks: paper. In the light a blade tears it, and the pieces drift down. In the dark a blow goes through.
+
+### The Pack
+
+- Six dogs that drowned with the valley, four of them at a time: starved, wet, and with bare bone for a head. It is a real skull, scanned in a museum.
+- **She hears them long before she sees them:** a howl far away, then nothing, then paws.
+- Faster than she can run, so running is the wrong answer. On a car, on a wall or behind a door they can only go round and round.
+- One at a time leaps, and it lowers itself first. Whoever steps aside at the last moment sees it land on its side: that is its weak moment.
+- No blood and no whimpering. A dead one lies still, its eyes go out, and it is gone when she comes back.
+
+### The Wire Birds
+
+- Hundreds on the power lines, and as long as they murmur all is well.
+- **They warn once.** All heads turn to her and it goes quiet. Whoever stops then is let pass.
+- When they scream, the whole valley knows where she is. They never touch her.
+- They have known cars, dogs and neighbours for years, and none of that wakes them. A horn makes them look, and a second one wakes them.
+
+### Her flashlight
+
+- Warm, a little uneven, never bright enough to make a room safe. It is on her shoulder and shines where she looks.
+- It fails for a moment when the Tenant is near. It never runs out: hunting for batteries is not what this game is about.
+
 
 ## Main Street and the ring road
 

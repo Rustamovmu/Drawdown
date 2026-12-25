@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: Boards
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: A BOARD, CREAKING
+  clips:
+  - {fileID: 8300000, guid: 592ff332de14c48b0a4ef5f71aba45d9, type: 3}
+  - {fileID: 8300000, guid: d04535c15facc4b67a808c6a6c8678e7, type: 3}
+  - {fileID: 8300000, guid: 35bcd4a91c7034f6b99d9632696b5d89, type: 3}
+  - {fileID: 8300000, guid: 86c0039f8e94f4c8782b04ae287d38d0, type: 3}
+  carry: 6
+  town: 0

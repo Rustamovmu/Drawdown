@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: BirdScream
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: BIRDS, SCREAMING
+  clips:
+  - {fileID: 8300000, guid: f73d2e7cc477f4e69b9816029b6ee1d4, type: 3}
+  - {fileID: 8300000, guid: fb627c35166d24fc3bae07e81397085a, type: 3}
+  - {fileID: 8300000, guid: b2fb8acf00324414ab3c05c567f645b3, type: 3}
+  carry: 90
+  town: 0

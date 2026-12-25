@@ -34,6 +34,8 @@ namespace Drawdown
         public bool Shut => !Broken && !wantsOpen && share <= 0f;
         public bool Locked => locked;
         public bool Broken { get; private set; }
+        /// <summary>She has shut it herself, and nobody has opened it since.</summary>
+        public bool SheShut { get; private set; }
 
         float Wide => wood.size.x;
         Vector3 Middle => transform.position + transform.right * (Wide * 0.5f);
@@ -73,7 +75,11 @@ namespace Drawdown
         void OnDisable() => all.Remove(this);
         void Update() => Tick(Time.deltaTime);
 
-        void Used() => Use(handle.Quietly);
+        void Used()
+        {
+            Use(handle.Quietly);
+            SheShut = !Broken && !wantsOpen && !locked;
+        }
 
         /// <summary>Opens it or shuts it. Quietly it takes longer, and only whoever stands beside it hears it.</summary>
         public void Use(bool quietly = false)
@@ -86,6 +92,7 @@ namespace Drawdown
                 return;
             }
             wantsOpen = !wantsOpen;
+            SheShut = false;
             seconds = quietly ? Creeps : Swings;
             Racket.Make(wantsOpen ? Racket.Kind.Creak : Racket.Kind.Shut, Middle + Vector3.up, quietly ? QuietCarry : CreakCarry, quietly ? 0.25f : 0.8f);
             Say();
@@ -180,6 +187,14 @@ namespace Drawdown
                 return from;
             }
             return to;
+        }
+
+        /// <summary>The shut door that whoever goes from here to there would run into, if there is one.</summary>
+        public static Door Ahead(Vector3 from, Vector3 to)
+        {
+            foreach (Door door in all)
+                if (door.Shut && door.InTheWay(from, to)) return door;
+            return null;
         }
 
         /// <summary>Is there a shut door between the two? Nobody reaches through it.</summary>

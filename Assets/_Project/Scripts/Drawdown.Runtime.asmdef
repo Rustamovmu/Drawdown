@@ -3,6 +3,7 @@
     "rootNamespace": "Drawdown",
     "references": [
         "Unity.InputSystem",
+        "Unity.AI.Navigation",
         "Unity.Cinemachine",
         "UnityHFSM",
         "OpenIK.Runtime",

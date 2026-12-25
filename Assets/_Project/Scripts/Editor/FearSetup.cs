@@ -59,10 +59,41 @@ namespace Drawdown.EditorTools
         public static void Streets(Transform parent, GameObject wren)
         {
             wren.SetActive(false); // she is not a wall
-            var map = LamplighterSetup.DrawMap(parent, new Bounds(new Vector3(4f, 0f, -110f), new Vector3(196f, 44f, 470f)), "Assets/_Project/Scenes/Streets_NavMesh.asset", Footpath.Streets, 1 << Townsperson.Layer, true);
-            map.name = "Where one can walk in town";
+            var maps = new List<Behaviour>();
+            var taken = new HashSet<string>();
+            foreach (Bounds ground in Grounds())
+            {
+                bool town = ground.Contains(Middle.center);
+                string name = town ? "Streets" : Land.Plots.OrderBy(p => (p.Centre - new Vector2(ground.center.x, ground.center.z)).sqrMagnitude).First().Name;
+                string file = name.Replace(" ", "");
+                while (!taken.Add(file)) file += "_2";
+                var map = LamplighterSetup.DrawMap(parent, ground, "Assets/_Project/Scenes/" + file + "_NavMesh.asset", Footpath.Streets, 1 << Townsperson.Layer, true);
+                map.name = "Where one can walk " + (town ? "in town" : "by the " + name);
+                maps.Add(map);
+            }
             wren.SetActive(true);
-            parent.GetComponent<BelongsTo>().minds = new Behaviour[] { map };
+            parent.GetComponent<BelongsTo>().minds = maps.ToArray();
+        }
+
+        static readonly Bounds Middle = new Bounds(new Vector3(4f, 0f, -110f), new Vector3(196f, 44f, 470f));
+        const float Yard = 12f;
+
+        /// <summary>The town, and out in the country a yard round every building with a door in it. Two that touch are one.</summary>
+        static List<Bounds> Grounds()
+        {
+            var all = new List<Bounds> { Middle };
+            foreach (Door door in Object.FindObjectsByType<Door>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(d => d.transform.position.x).ThenBy(d => d.transform.position.z))
+            {
+                var yard = new Bounds(door.transform.position, new Vector3(Yard, 5f, Yard) * 2f);
+                int other;
+                while ((other = all.FindIndex(yard.Intersects)) >= 0)
+                {
+                    yard.Encapsulate(all[other]);
+                    all.RemoveAt(other);
+                }
+                all.Add(yard);
+            }
+            return all;
         }
 
         /// <summary>Apart from the bodies, because the mud takes those. Low Town has its houses on the same spots, so they are only here.</summary>

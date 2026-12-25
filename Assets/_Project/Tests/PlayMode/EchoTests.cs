@@ -450,7 +450,10 @@ namespace Drawdown.Tests
             director.Watching = director.Bold = true;
             echo.Configure(wren, eyes, Guises(), breaks, new[] { bark }, director, null, 5);
             UntilItCalls();
-            director.Watching = false;
+            director.Watching = false; // a word over the radio is not somebody who stands beside her
+            Go(3f);
+            Assert.AreNotEqual(Mood.Away, echo.Now, "the radio has sent it away");
+            director.Busy = true;
             Go(3f);
             Assert.AreEqual(Mood.Away, echo.Now);
         }

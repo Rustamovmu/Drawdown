@@ -48,7 +48,7 @@ namespace Drawdown
         public bool Good(ref Vector3 there, bool inSight, Predicate<Vector3> fits)
         {
             Vector3 at = there;
-            if (NavMesh.SamplePosition(wren.position, out NavMeshHit hers, 3f, NavMesh.AllAreas))
+            if (!Footpath.Beyond(at) && NavMesh.SamplePosition(wren.position, out NavMeshHit hers, 3f, NavMesh.AllAreas))
             {
                 if (!NavMesh.SamplePosition(at, out NavMeshHit its, 3f, NavMesh.AllAreas)) return false;
                 at = its.position;
@@ -66,7 +66,7 @@ namespace Drawdown
             return Sees(at) == inSight;
         }
 
-        /// <summary>Out of town nobody has drawn a map. Then no tree may stand between them.</summary>
+        /// <summary>In open country nobody has drawn a map. Then no tree may stand between them.</summary>
         bool WayIsClear(Vector3 from)
         {
             Vector3 begins = from + Vector3.up * 1.1f, way = wren.position + Vector3.up * 1.1f - begins;
@@ -79,6 +79,9 @@ namespace Drawdown
             Vector3 way = there + Vector3.up * 1.3f - Head;
             return way.magnitude <= SeesFor && Vector3.Angle(Footpath.Flat(eyes.forward), Footpath.Flat(way)) <= SeesWithin && InTheOpen(there, who);
         }
+
+        /// <summary>Whether she looks that way, however far it is.</summary>
+        public bool Ahead(Vector3 there) => Vector3.Angle(Footpath.Flat(eyes.forward), Footpath.Flat(there - Head)) <= SeesWithin;
 
         /// <summary>Nothing stands between her and that, whichever way she looks.</summary>
         public bool InTheOpen(Vector3 there, Transform who = null)

@@ -53,6 +53,7 @@ namespace Drawdown.EditorTools
             plots = Group("Plots");
             BuildGround(Group("Ground"));
             BuildBuildings(Today("Buildings"));
+            PellLakeArt.Strung.Clear();
             BuildStreetlamps(Today("Streetlamps"));
             var country = Today("Out of town");
             CountrySetup.Add(country);
@@ -85,12 +86,15 @@ namespace Drawdown.EditorTools
             FearSetup.Streets(Today("The streets"), wren);
             FearSetup.Voices(Today("What they say"), wren);
             EchoSetup.Add(Today("What calls her"), wren);
+            NeighbourSetup.AddTorch(wren);
+            NeighbourSetup.Add(Today("Who lives in the houses"), Today("The dogs of Old Pell"), Today("On the wires"), wren);
             LowTownSetup.Add(wren);
             VehicleSetup.Cross(wren);
             WeaponSetup.Cross(wren);
             SoundtrackSetup.Add(Group("Soundtrack"), wren);
             FearSetup.Add(wren);
             EchoSetup.Connect();
+            NeighbourSetup.Connect();
             ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
             PlacesSetup.Finish();

@@ -58,6 +58,8 @@ namespace Drawdown
         public Drowned With { get; private set; }
         /// <summary>The story leaves her time to be afraid. While somebody talks to her it does not.</summary>
         public bool Watching { get; set; }
+        /// <summary>She reads, or somebody stands before her, or she comes round by the water. A word over the radio does not count: whoever is there already stays.</summary>
+        public bool Busy { get; set; }
         /// <summary>Somebody has warned her. Until then there are only signs.</summary>
         public bool Bold { get; set; }
         /// <summary>Where something has come up already. Never there again.</summary>

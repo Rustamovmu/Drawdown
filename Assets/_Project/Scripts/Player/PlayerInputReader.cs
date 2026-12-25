@@ -25,10 +25,11 @@ namespace Drawdown
         Transform view;
         InputActionMap map;
         InputAction move, look, run, crouch, interact, jump;
-        InputAction record, play, putDown, throwIt, nextTape, previousTape, attack, aim, draw, dodge, kick, bind;
+        InputAction record, play, putDown, throwIt, nextTape, previousTape, attack, aim, draw, dodge, kick, bind, flashlight;
         Fists fists;
         Wounds wounds;
         Struggle struggle;
+        Torch torch;
         bool crouching;
 
         /// <summary>Puts the camera behind her when she is set down somewhere.</summary>
@@ -55,6 +56,7 @@ namespace Drawdown
             fists = GetComponent<Fists>();
             wounds = GetComponent<Wounds>();
             struggle = GetComponent<Struggle>();
+            torch = GetComponent<Torch>();
             map = actions.FindActionMap("Player", throwIfNotFound: true);
             move = map.FindAction("Move", throwIfNotFound: true);
             look = map.FindAction("Look", throwIfNotFound: true);
@@ -74,6 +76,7 @@ namespace Drawdown
             dodge = map.FindAction("Dodge", throwIfNotFound: true);
             kick = map.FindAction("Kick", throwIfNotFound: true);
             bind = map.FindAction("Bind", throwIfNotFound: true);
+            flashlight = map.FindAction("Torch", throwIfNotFound: true);
         }
 
         void OnEnable()
@@ -96,6 +99,7 @@ namespace Drawdown
                 Fight();
                 return;
             }
+            if (flashlight.WasPressedThisFrame() && torch != null) torch.Toggle();
             // The story comes first, and what lies at her feet before the car next to it. If there is nothing at all, she sees to herself.
             if (interact.WasPressedThisFrame() && !(handy != null && handy.Use()) && !(armed != null && armed.Take()) && !(rider != null && rider.GetInOrOut())) Bind();
             Vehicle vehicle = rider != null ? rider.Riding : null;

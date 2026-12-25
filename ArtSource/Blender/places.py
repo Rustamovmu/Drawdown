@@ -49,7 +49,7 @@ def family_house(name, seed, colour, trim, roofing, blanket, mirror=False, front
             # Living room.
             with at(m, px(-2.6), cy - 2.2, 0):
                 rug(m, 2.9, 2.1, m.rng.choice((OXIDE, NAVY, OLIVE)), MUSTARD)
-            with at(m, px(-2.6), cy + 0.3, 0, 0):
+            with at(m, px(-2.6), cy - 0.8, 0, 0):  # out in the room: behind it one walks through to the kitchen
                 sofa(m, m.rng.choice((OLIVE, rgb("6E5038"), TEAL)))
             thing(m, "Television", px(-2.5), y0 + 0.45, 0.52, 180)
             m.box((px(-2.5), y0 + 0.42, 0.26), (1.1, 0.42, 0.52), m.jit(WALNUT))
@@ -107,6 +107,7 @@ def church():
         if y != 9.0:
             lancet_open(h, "right", y - h.y0, 1.3, 1.0, 2.3, BONE)
     way_in(h, "right", 16.4, "DoorWhite", BONE, locked=False)
+    crossing_steps(m, h.out["right"], 16.4, 1.4, B, 2, CEMENT)
     h.walls("clapboard", BONE, PLASTER, trim=BONE, rise=rise, ridge="y", lined=STUCCO)
     h.room(wood=WALNUT, ceiling=CREAM)
     with at(m, 0, cy, 0, math.pi / 2):
@@ -149,7 +150,7 @@ def church():
                         m.box((e, y - 0.04, 0.44), (0.06, 0.48, 0.88), m.jit(WALNUT))
         with at(m, 0, -0.6, 0):
             rug(m, 1.3, 12.5, rgb("6A2E30"), MUSTARD)
-        m.box((0, 9.6, 0.14), (W - 2 * T, 4.2, 0.28), m.jit(WALNUT))
+        m.box((-0.7, 9.6, 0.14), (W - 2 * T - 1.4, 4.2, 0.28), m.jit(WALNUT))  # not as far as the side door
         with m.made_of(WOOD):
             m.box((0, 10.1, 0.76), (2.3, 0.8, 0.96), m.jit(BONE))
         with m.made_of(CLOTH):
@@ -988,6 +989,7 @@ def camp_lodge():
         loot(m, "Shells", 1.0, cy - 1.9, 0.8, 0)
         loot(m, "Bandage", x0 + 1.0, y0 + 0.5, 0.96, 0)
         loot(m, "Bat", 5.4, cy + 3.6, 0.05, 20)
+    crossing_steps(m, h.out["back"], 3.0, 1.4, B, 2, DRY)
     return m.finish(sag=0.0), 26.0, 2.8
 
 

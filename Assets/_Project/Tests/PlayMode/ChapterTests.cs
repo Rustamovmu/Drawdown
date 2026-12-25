@@ -407,6 +407,26 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheWholeListIsOnTheScreen()
+        {
+            yield return Begin();
+            yield return Press(Key.Escape);
+            yield return new WaitForSecondsRealtime(0.4f);
+            var corners = new Vector3[4];
+            var words = chapter.Menu.GetComponentsInChildren<HandLettering>().Concat(Object.FindFirstObjectByType<KeyList>().GetComponentsInChildren<HandLettering>()).Where(l => l.Words != "").ToArray();
+            Assert.Greater(words.Length, 20);
+            foreach (HandLettering one in words)
+            {
+                // Measured on a wide screen, whatever this window is like: 1600 to 900.
+                RectTransform screen = (RectTransform)one.canvas.rootCanvas.transform;
+                one.rectTransform.GetWorldCorners(corners);
+                float low = corners.Min(c => screen.InverseTransformPoint(c).y), high = corners.Max(c => screen.InverseTransformPoint(c).y);
+                Assert.Greater(low, -442f, one.Words + " is cut off below");
+                Assert.Less(high, 442f, one.Words + " is cut off above");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WhileTheEveningIsStoppedOneCanReadWhichKeyDoesWhat()
         {
             yield return Begin();
@@ -416,7 +436,7 @@ namespace Drawdown.Tests
             Assert.IsNotNull(list, "there is no list of keys");
             Assert.Greater(list.GetComponentInParent<CanvasGroup>().alpha, 0.99f);
             string[] onThePage = list.GetComponentsInChildren<HandLettering>().Select(l => l.Words).ToArray();
-            foreach (string action in new[] { "Sprint", "Crouch", "Jump", "Dodge", "Attack", "Kick", "Aim", "Draw", "Interact", "Bind", "Record", "Play" })
+            foreach (string action in new[] { "Sprint", "Crouch", "Jump", "Dodge", "Attack", "Kick", "Aim", "Draw", "Interact", "Bind", "Torch", "Record", "Play" })
             {
                 var line = KeyList.Lines.FirstOrDefault(l => l.Action == action);
                 Assert.IsNotNull(line, "nobody says how to " + action);

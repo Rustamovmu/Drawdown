@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: Howl
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: DOGS, HOWLING
+  clips:
+  - {fileID: 8300000, guid: 49a79d77a3ff8462892afc655c1849dd, type: 3}
+  - {fileID: 8300000, guid: 35fe3e9582e2d4a4ab5f700082ad39ba, type: 3}
+  - {fileID: 8300000, guid: 9c379926114d74a469f4dc91ad5bef87, type: 3}
+  - {fileID: 8300000, guid: 57d9f8f832e714de797f819c0e8512c6, type: 3}
+  carry: 120
+  town: 0

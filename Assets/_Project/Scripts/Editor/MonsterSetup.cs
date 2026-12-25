@@ -16,7 +16,7 @@ namespace Drawdown.EditorTools
         const string Folder = "Assets/_Project/Art/Monsters";
         /// <summary>What those look like who come after her: a man, a woman, a man, and three women.</summary>
         static readonly int[] Followers = { 0, 1, 2, 3, 3, 1 };
-        static readonly Color EyeShine = new Color(0.62f, 0.86f, 0.66f);
+        internal static readonly Color EyeShine = new Color(0.62f, 0.86f, 0.66f);
 
         public static void Add(Transform parent, GameObject wren)
         {
@@ -140,12 +140,7 @@ namespace Drawdown.EditorTools
             var mind = it.AddComponent<Stag>();
             mind.Configure(wren.transform, Haunts.Bends.Select((b, i) => new Pose(new Vector3(b.x, Land.Drawn(b.x, b.y), b.y), Quaternion.Euler(0f, Haunts.BendYaws[i], 0f))).ToArray());
 
-            var eyes = PellLakeArt.MaterialAt(Folder + "/Stag_Eyes.mat", Shader.Find("Drawdown/Lifelike"));
-            eyes.SetColor("_Tint", new Color(0.05f, 0.06f, 0.05f));
-            eyes.SetFloat("_Smoothness", 0.85f);
-            eyes.SetColor("_Emission", EyeShine);
-            eyes.SetFloat("_Glow", 1f);
-            Finish(eyes, false);
+            var eyes = Eyes("Stag_Eyes", 1f);
             string path = Folder + "/Stag.fbx";
             var hide = new Color(1.9f, 1.75f, 1.55f);
             var model = Animal(path, it.transform, new Dictionary<string, Material>
@@ -325,7 +320,7 @@ namespace Drawdown.EditorTools
         // ---- bodies ----
 
         /// <summary>How thick each part of an animal is, measured on its own skin.</summary>
-        class Shape
+        internal class Shape
         {
             readonly SkinnedMeshRenderer skin;
             readonly Vector3[] points;
@@ -356,7 +351,7 @@ namespace Drawdown.EditorTools
             }
         }
 
-        static GameObject Animal(string path, Transform parent, Dictionary<string, Material> wears, params string[] looping)
+        internal static GameObject Animal(string path, Transform parent, Dictionary<string, Material> wears, params string[] looping)
         {
             var importer = (ModelImporter)AssetImporter.GetAtPath(path) ?? throw new FileNotFoundException("Run ArtSource/Blender/monsters.py first", path);
             importer.animationType = ModelImporterAnimationType.Generic;
@@ -387,10 +382,22 @@ namespace Drawdown.EditorTools
             importer.SaveAndReimport();
         }
 
-        static AnimationClip Clip(string path, string name) => AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => c.name == name)
+        internal static AnimationClip Clip(string path, string name) => AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => c.name == name)
             ?? throw new InvalidOperationException(path + " has no " + name);
 
         // ---- what they wear ----
+
+        /// <summary>They give the light back that falls into them.</summary>
+        internal static Material Eyes(string name, float glow)
+        {
+            var eyes = PellLakeArt.MaterialAt(Folder + "/" + name + ".mat", Shader.Find("Drawdown/Lifelike"));
+            eyes.SetColor("_Tint", new Color(0.05f, 0.06f, 0.05f));
+            eyes.SetFloat("_Smoothness", 0.85f);
+            eyes.SetColor("_Emission", EyeShine);
+            eyes.SetFloat("_Glow", glow);
+            Finish(eyes, false);
+            return eyes;
+        }
 
         internal static Material Painted(string name, float smoothness, Color? tint = null)
         {
@@ -415,7 +422,7 @@ namespace Drawdown.EditorTools
             return Painted("Giant", 0.2f, new Color(1.35f, 1.45f, 1.1f));
         }
 
-        static Material Weed()
+        internal static Material Weed()
         {
             string file = Folder + "/Weed";
             var how = (TextureImporter)AssetImporter.GetAtPath(file + ".png");
@@ -459,7 +466,7 @@ namespace Drawdown.EditorTools
             state.timeParameter = value;
         }
 
-        static void Mooded(AnimatorController controller, string path, string clip, float seconds, string timedBy, params Enum[] moods)
+        internal static void Mooded(AnimatorController controller, string path, string clip, float seconds, string timedBy, params Enum[] moods)
         {
             var state = controller.layers[0].stateMachine.AddState(clip);
             state.motion = Clip(path, clip);

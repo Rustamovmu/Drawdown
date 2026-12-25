@@ -6,7 +6,7 @@ namespace Drawdown
     public static class Story
     {
         [Flags]
-        public enum Fact { MetOdell = 1, HasTheBell = 2, WasInLowTown = 4, HasTheNotice = 8, CameHome = 16, ToldAda = 32, HeardTheEcho = 64 }
+        public enum Fact { MetOdell = 1, HasTheBell = 2, WasInLowTown = 4, HasTheNotice = 8, CameHome = 16, ToldAda = 32, HeardTheEcho = 64, HeardTheBirds = 128, MetTheTenant = 256, HeardThePack = 512 }
 
         public enum Aim { None, MeetOdell, RecordTheBell, PlayTheBell, FollowTheVoice, PlaySomethingFromHome, RecordSomethingFromHome, ShowAda }
 

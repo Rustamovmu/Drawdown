@@ -7,17 +7,21 @@ namespace Drawdown
     /// <summary>What a hollow cast falls into. The pieces lie about for a while, and then the ground takes them.</summary>
     public class Shards : MonoBehaviour
     {
-        const int Pieces = 28, Tries = 6, Layer = 2;             // nobody looks for the ground on layer 2
+        const int Plaster = 28, Tries = 6, Layer = 2;            // nobody looks for the ground on layer 2
         const float Lies = 40f, SinksFor = 5f, SinksBy = 0.25f;
         const float Hard = 2.2f, Outwards = 1.3f, Uneven = 0.35f;
 
         readonly List<Mesh> made = new List<Mesh>();
-        float since;
+        float since, air;
+        int pieces;
 
         /// <param name="her">She walks over them.</param>
-        public static Shards Of(SkinnedMeshRenderer skin, Vector3 push, Collider her)
+        /// <param name="air">How much the air holds them up: nothing for plaster, a lot for paper.</param>
+        public static Shards Of(SkinnedMeshRenderer skin, Vector3 push, Collider her, int pieces = Plaster, float air = 0f)
         {
             var root = new GameObject("What is left of it").AddComponent<Shards>();
+            root.pieces = pieces;
+            root.air = air;
             root.Make(skin, push, her);
             return root;
         }
@@ -35,10 +39,10 @@ namespace Drawdown
             Vector3 Middle(int[] of, int i) => (points[of[i]] + points[of[i + 1]] + points[of[i + 2]]) / 3f;
             var middles = corners.SelectMany(of => Enumerable.Range(0, of.Length / 3).Select(i => Middle(of, i * 3))).ToArray();
             var seeds = new List<Vector3>();
-            while (seeds.Count < Pieces) // of a few places always the one furthest from the others, so that no piece is much bigger than the rest
+            while (seeds.Count < pieces) // of a few places always the one furthest from the others, so that no piece is much bigger than the rest
                 seeds.Add(Enumerable.Range(0, Tries).Select(_ => middles[Random.Range(0, middles.Length)]).OrderByDescending(p => seeds.Count == 0 ? 0f : seeds.Min(s => (s - p).sqrMagnitude)).First());
 
-            var parts = new List<int>[Pieces, corners.Length];
+            var parts = new List<int>[pieces, corners.Length];
             for (int m = 0; m < corners.Length; m++)
                 for (int i = 0; i < corners[m].Length; i += 3)
                 {
@@ -46,7 +50,7 @@ namespace Drawdown
                     (parts[piece, m] ??= new List<int>()).AddRange(new[] { corners[m][i], corners[m][i + 1], corners[m][i + 2] });
                 }
             Vector3 centre = skin.bounds.center;
-            for (int p = 0; p < Pieces; p++)
+            for (int p = 0; p < pieces; p++)
             {
                 var mine = Enumerable.Range(0, corners.Length).Where(m => parts[p, m] != null).ToArray();
                 if (mine.Length == 0) continue;
@@ -116,9 +120,10 @@ namespace Drawdown
             solid.size = Vector3.Max(mesh.bounds.size * 0.75f, Vector3.one * 0.03f);
             if (her != null) Physics.IgnoreCollision(solid, her);
             var body = piece.AddComponent<Rigidbody>();
-            body.mass = 0.6f;
+            body.mass = air > 0f ? 0.05f : 0.6f;
+            body.linearDamping = air * Random.Range(0.75f, 1.25f);
             body.linearVelocity = speed + Random.insideUnitSphere * 0.7f + Vector3.up * 0.6f;
-            body.angularVelocity = Random.insideUnitSphere * 7f;
+            body.angularVelocity = Random.insideUnitSphere * (air > 0f ? 11f : 7f);
         }
 
         void Update()

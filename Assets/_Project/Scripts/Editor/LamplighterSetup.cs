@@ -113,7 +113,7 @@ namespace Drawdown.EditorTools
             body.agentRadius = 0.3f;
             body.agentClimb = 0.4f;
             body.overrideVoxelSize = true;
-            body.voxelSize = 0.12f;
+            body.voxelSize = 0.06f; // any coarser, and one doorway in five is narrower than it is
             return NavMeshBuilder.BuildNavMeshData(body, walls, within, Vector3.zero, Quaternion.identity);
         }
 

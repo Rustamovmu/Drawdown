@@ -182,7 +182,7 @@ namespace Drawdown
         }
 
         /// <summary>She has got away, or is among people, or somebody talks to her. It is not there any more when she looks again.</summary>
-        bool NotNow() => unseen > NobodyLooks && (spots.Safe() || director != null && !director.Watching || Vector3.Distance(transform.position, prey.position) > TooFar);
+        bool NotNow() => unseen > NobodyLooks && (spots.Safe() || director != null && director.Busy || Vector3.Distance(transform.position, prey.position) > TooFar);
 
         // ---- it calls ----
 

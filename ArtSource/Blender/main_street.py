@@ -408,8 +408,8 @@ def authority():
         glazed(h, "front", a, 0.9, 1.3, 2.0, CEMENT, (1, 1))
     for a in (3.0, 9.9, 16.4):
         sash(h, "back", a, 0.9, 1.15, 1.7, CEMENT, up=a == 16.4)
-    way_in(h, "right", 12.6, "DoorSteel", CEMENT, locked=True)
-    crossing_steps(m, h.out["right"], 12.6, 1.4, 0.55, 3, CEMENT)
+    way_in(h, "back", 5.6, "DoorSteel", CEMENT, locked=True)
+    crossing_steps(m, h.out["back"], 5.6, 1.4, 0.55, 3, CEMENT)
     h.walls("panels", stone, PLASTER, corners=False, stone=False, lined=STUCCO, trim=CEMENT)
     for side, L in h.long.items():  # big blocks of cast stone
         for z in (0.0, 0.62, 1.24, 1.86, 2.48, 3.1):

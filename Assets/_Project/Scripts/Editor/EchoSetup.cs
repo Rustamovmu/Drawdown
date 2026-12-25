@@ -50,7 +50,7 @@ namespace Drawdown.EditorTools
                 Voice("ADA?", RecorderSetup.Cue("AdaCalls", "ADA, CALLING", 48f, "Echo/Woman1", "Echo/Woman2"), RecorderSetup.Cue("AdaGoes", "ADA, GOING", 40f, "Echo/WomanGoes"))
             };
             var deaf = new[] { "DogBark", "DrownedStep", "GiantStep", "LamplighterStep" }.Select(n => AssetDatabase.LoadAssetAtPath<SoundCue>(Recordings + n + ".asset")).ToArray();
-            mind.Configure(wren.transform, Camera.main.transform, guises, RecorderSetup.Cue("EchoBreaks", "PLASTER, BREAKING", 45f, "Echo/Breaks1", "Echo/Breaks2"), deaf, null, Object.FindFirstObjectByType<Crossing>());
+            mind.Configure(wren.transform, Camera.main.transform, guises, RecorderSetup.Cue("EchoBreaks", "PLASTER, BREAKING", 45f, "Echo/Breaks1", "Echo/Breaks2"), deaf, null, null);
             RecorderSetup.Wire(mind, ("voice", wren.AddComponent<Voice>()));
             EditorUtility.SetDirty(mind);
             parent.GetComponent<BelongsTo>().minds = new Behaviour[] { mind };
@@ -62,8 +62,8 @@ namespace Drawdown.EditorTools
             wake.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>Once there is somebody who decides when it may come.</summary>
-        public static void Connect() => RecorderSetup.Wire(Object.FindFirstObjectByType<Echo>(), ("director", Object.FindFirstObjectByType<Director>()));
+        /// <summary>Once there is another town, and somebody who decides when it may come.</summary>
+        public static void Connect() => RecorderSetup.Wire(Object.FindFirstObjectByType<Echo>(), ("director", Object.FindFirstObjectByType<Director>()), ("crossing", Object.FindFirstObjectByType<Crossing>()));
 
         static Echo.Guise Voice(string who, SoundCue call, SoundCue goes) => new Echo.Guise { who = who, call = call, goes = goes };
 

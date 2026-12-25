@@ -67,6 +67,8 @@ namespace Drawdown
         [SerializeField] Director director;
         [SerializeField] Static radio;
         [SerializeField] Echo echo;
+        [SerializeField] Tenant tenant;
+        [SerializeField] Pack pack;
         [SerializeField] VoicePage microphone;
 
         static readonly string[] Thoughts = { "Tore", "Murmur", "BrokeOff" }; // nobody hears those
@@ -132,6 +134,9 @@ namespace Drawdown
             roll.BrokeOff += () => Call("BrokeOff");
             face.Speaks += Speaking;
             echo.Left += Wonder;
+            WireBirds.Told += Birds;
+            tenant.Creaks += Boards;
+            pack.Says += Dogs;
         }
 
         void OnDestroy()
@@ -139,6 +144,9 @@ namespace Drawdown
             Bandage.Took -= Keep;
             Mortals.Died -= Remember;
             echo.Left -= Wonder;
+            WireBirds.Told -= Birds;
+            tenant.Creaks -= Boards;
+            pack.Says -= Dogs;
             if (keys == null) return; // it never began
             keys.Dispose();
             // The commands belong to the whole game, not to this street: the next evening brings its own.
@@ -151,17 +159,24 @@ namespace Drawdown
         void Remember(IMortal one)
         {
             fallen.Add(one.name);
-            if (saidMurmur || roll.Known.Count > 0) return;
+            if (saidMurmur || roll.Known.Count > 0 || Lost.Of(one.name) == null) return; // the others leave no voice behind
             saidMurmur = true;
             Call("Murmur");
         }
 
         /// <summary>That was Odell, and it was not.</summary>
-        void Wonder()
+        void Wonder() => First(Fact.HeardTheEcho, "ItWasNotMe");
+
+        void Birds(Vector3 about) => First(Fact.HeardTheBirds, "TheBirds");
+        void Boards(Vector3 at, int take) => First(Fact.MetTheTenant, "TheHouse");
+        void Dogs(SoundCue what, int take, Vector3 at) => First(Fact.HeardThePack, "TheDogs");
+
+        /// <summary>The first time she comes across something, somebody has a word to say about it.</summary>
+        void First(Fact what, string node)
         {
-            if (Now != Part.Playing || happened.HasFlag(Fact.HeardTheEcho)) return;
-            Happen(Fact.HeardTheEcho);
-            Call("ItWasNotMe");
+            if (Now != Part.Playing || happened.HasFlag(what)) return;
+            Happen(what);
+            Call(node);
         }
 
         void Recognise(Lost one)
@@ -358,6 +373,7 @@ namespace Drawdown
             radio.Quiet = !alone || air.Speaker != "";
             director.Bold = happened.HasFlag(Fact.MetOdell);
             echo.Knows = happened.HasFlag(Fact.HasTheBell) ? 2 : 1; // whoever has been about for so long has talked to Ada over the fence
+            director.Busy = !alone;
             director.Watching = Director.Wanted && alone && calls.Count == 0 && !overTheAir.IsDialogueRunning;
         }
 

@@ -33,6 +33,7 @@ namespace Drawdown
             new Line("Draw", "X", "DRAW, PUT AWAY"),
             new Line("Interact", "E", "TAKE, TALK, GET IN"),
             new Line("Bind", "H", "BIND A WOUND"),
+            new Line("Torch", "T", "FLASHLIGHT"),
             new Line("Record", "R", "HOLD TO RECORD"),
             new Line("Play", "F", "PLAY THE TAPE"),
         };

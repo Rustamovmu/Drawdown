@@ -167,6 +167,15 @@ namespace Drawdown.EditorTools
                 camera.transform.position = from;
                 camera.transform.LookAt(to);
                 foreach (var pieces in UnityEngine.Object.FindObjectsByType<Pieces>(FindObjectsSortMode.None)) pieces.Look(from, true); // as in the game
+                Light beam = UnityEngine.Object.FindFirstObjectByType<Torch>().GetComponentInChildren<Light>(true);
+                beam.enabled = name.Contains("torch");
+                beam.transform.SetPositionAndRotation(camera.transform.position + camera.transform.right * 0.3f, camera.transform.rotation);
+                int dog = 0;
+                foreach (var hound in UnityEngine.Object.FindObjectsByType<Hound>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    hound.gameObject.SetActive(name.Contains("Pack") && dog < 4);
+                    hound.transform.position = from + camera.transform.forward * 5f + new Vector3(-3f + dog++ * 2f, -1.6f, 0f);
+                }
                 var target = new RenderTexture(1920, 1080, 24) { antiAliasing = 4 };
                 camera.targetTexture = target;
                 var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
@@ -199,6 +208,8 @@ namespace Drawdown.EditorTools
             ("at the corn", new Vector3(-434f, Land.Drawn(-434f, -148f) + 1.75f, -148f), new Vector3(-470f, Land.Drawn(-470f, -154f) + 2f, -154f)),
             ("in the corn", new Vector3(-448f, Land.Drawn(-448f, -140f) + 1.75f, -140f), new Vector3(-490f, Land.Drawn(-490f, -165f) + 2f, -165f)),
             ("at the hospital", new Vector3(0f, Land.Drawn(0f, -262f) + 1.75f, -262f), new Vector3(6f, Land.Drawn(6f, -316f) + 3f, -316f)),
+            ("under the birds with the Pack", new Vector3(0.5f, -1.2f, 38f), new Vector3(0.5f, -1.4f, 62f)),
+            ("in the farmhouse with her torch", new Vector3(-527f, 22.0f, -121f), new Vector3(-524f, 21.4f, -116f)),
         };
 
         static void LowTown(string folder)
