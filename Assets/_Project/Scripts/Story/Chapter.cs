@@ -60,6 +60,7 @@ namespace Drawdown
         [SerializeField] Transform[] returns = new Transform[6];
         [SerializeField] SecondEvening thursday;
         [SerializeField] ThirdEvening friday;
+        [SerializeField] GunClub club;
 
         [Header("Talking")]
         [SerializeField] DialogueRunner overTheAir;
@@ -114,6 +115,8 @@ namespace Drawdown
         public Aim Next { get; private set; }
         public Fact Happened => happened;
         public bool Paused => paused;
+        /// <summary>She is at the gun club to try things out, and nothing of it is part of any evening.</summary>
+        public bool Practising { get; private set; }
         public bool Reading => reading;
         /// <summary>She looks at something from close by, until she has seen enough.</summary>
         public bool Looking => looksThrough != null;
@@ -192,6 +195,7 @@ namespace Drawdown
         void Keep(Bandage one) => taken.Add(Bandage.KeyOf(one));
         void Remember(IMortal one)
         {
+            if (Practising) return;
             fallen.Add(one.name);
             if (saidMurmur || roll.Known.Count > 0 || Lost.Of(one.name) == null) return; // the others leave no voice behind
             saidMurmur = true;
@@ -208,7 +212,7 @@ namespace Drawdown
         /// <summary>The first time she comes across something, somebody has a word to say about it.</summary>
         void First(Fact what, string node)
         {
-            if (Now != Part.Playing || happened.HasFlag(what)) return;
+            if (Now != Part.Playing || Practising || happened.HasFlag(what)) return;
             Happen(what);
             Call(node);
         }
@@ -244,6 +248,7 @@ namespace Drawdown
             var rows = new List<Menu.Row>();
             if (saved != null) rows.Add(new Menu.Row("GO ON", () => Continue(saved)));
             rows.Add(new Menu.Row(saved != null ? "START AGAIN" : "START", Begin));
+            rows.Add(new Menu.Row("SHOOTING RANGE", Practise));
             rows.Add(new Menu.Row(() => microphone.Row, () => microphone.Open(ShowTheList)));
             rows.Add(new Menu.Row("QUIT", Quit));
             menu.Open(rows.ToArray());
@@ -259,6 +264,18 @@ namespace Drawdown
             untilCall = FirstCall;
             Play();
             Call("Called");
+        }
+
+        /// <summary>The gun club, where everything can be called and tried out. The evening that is kept stays as it is.</summary>
+        public void Practise()
+        {
+            Practising = true;
+            happened = 0;
+            thursday.Set(happened);
+            friday.Set(happened);
+            StandAt(club.Stand);
+            Play();
+            club.Begin();
         }
 
         public void Continue(SavedGame saved)
@@ -312,6 +329,7 @@ namespace Drawdown
         {
             Put(wren.transform, where.position, where.rotation);
             input.LookAlong(where.eulerAngles.y);
+            foreach (Pieces around in FindObjectsByType<Pieces>(FindObjectsSortMode.None)) around.Look(where.position, true); // it is dark, so all of it may wake at once
         }
 
         /// <summary>A dark screen, and which evening it is. Then she stands outside her house, and Odell calls.</summary>
@@ -360,14 +378,14 @@ namespace Drawdown
             black.alpha = Mathf.MoveTowards(black.alpha, blackGoal, Drawdown.Menu.Passing / FadesIn);
             menu.Tick(keys);
             Hold(dt);
-            bool screen = Now == Part.Playing && !Talking && !paused && !reading && !Looking && !map.IsOpen;
+            bool screen = Now == Part.Playing && !Talking && !paused && !reading && !Looking && !map.IsOpen && !club.Choosing;
             map.Allowed = screen && !wake.Happening && !struggle.Held && !thursday.Busy && !friday.Busy;
-            veil.alpha = Mathf.MoveTowards(veil.alpha, paused ? 1f : 0f, Drawdown.Menu.Passing * 5f);
+            veil.alpha = Mathf.MoveTowards(veil.alpha, paused || club.Choosing ? 1f : 0f, Drawdown.Menu.Passing * 5f);
             game.alpha = Mathf.MoveTowards(game.alpha, screen || wake.Happening ? 1f : 0f, Drawdown.Menu.Passing * 4f);
-            goal.Asked = keys.Goal && screen;
-            goal.Quiet = map.IsOpen || Talking || reading || paused || Looking;
+            goal.Asked = keys.Goal && screen && !Practising;
+            goal.Quiet = map.IsOpen || Talking || reading || paused || Looking || club.Choosing;
             heard.Quiet = Talking || air.Speaker != "";
-            Cursor.visible = menu.IsOpen;
+            Cursor.visible = menu.IsOpen || club.Choosing;
             Listen();
             Frighten();
             microphone.Voice.Quiet = !screen || wake.Happening;
@@ -383,8 +401,13 @@ namespace Drawdown
                 if (Time.frameCount > began && (keys.Choose || keys.Click || keys.Back)) LookAt(null);
                 return;
             }
-            if (keys.Back && !reading) Pause(!paused);
+            if (keys.Back && !reading && !club.Choosing) Pause(!paused);
             if (paused) return;
+            if (Practising)
+            {
+                club.Tick(keys, screen && !wake.Happening);
+                return;
+            }
             if (reading)
             {
                 if (Time.frameCount > began && (keys.Choose || keys.Click || keys.Back)) TakeIt();
@@ -398,7 +421,7 @@ namespace Drawdown
         /// <summary>While something else has her attention she stands where she is, with her feet on the ground.</summary>
         void Hold(float dt)
         {
-            bool free = Now == Part.Playing && !paused && !reading && !Talking && !Looking && !wake.Happening && !map.IsOpen;
+            bool free = Now == Part.Playing && !paused && !club.Choosing && !reading && !Talking && !Looking && !wake.Happening && !map.IsOpen;
             if (input.enabled != free) input.enabled = free;
             if (free || wake.Happening) return;
             if (Talking) wren.Facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(Partner.position - wren.transform.position, Vector3.up)).eulerAngles.y;
@@ -498,7 +521,7 @@ namespace Drawdown
 
         internal void Happen(Fact fact)
         {
-            if (happened.HasFlag(fact)) return;
+            if (happened.HasFlag(fact) || Practising) return;
             happened |= fact;
             if (crossing.Here == Town.PellLake) Save();
         }

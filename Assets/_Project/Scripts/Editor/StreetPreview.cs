@@ -177,6 +177,13 @@ namespace Drawdown.EditorTools
                     hound.gameObject.SetActive(name.Contains("Pack") && dog < 4);
                     hound.transform.position = from + camera.transform.forward * 5f + new Vector3(-3f + dog++ * 2f, -1.6f, 0f);
                 }
+                int deer = 0;
+                foreach (var animal in UnityEngine.Object.FindObjectsByType<Animal>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    animal.gameObject.SetActive(name.Contains("deer"));
+                    Vector3 at = from + camera.transform.forward * (9f + 4f * deer) + camera.transform.right * (deer++ * 2.5f - 4f);
+                    animal.transform.position = new Vector3(at.x, Land.Drawn(at.x, at.z), at.z);
+                }
                 var target = new RenderTexture(1920, 1080, 24) { antiAliasing = 4 };
                 camera.targetTexture = target;
                 var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
@@ -203,6 +210,8 @@ namespace Drawdown.EditorTools
             ("top of the street", new Vector3(0.6f, 1.9f, -0.6f), new Vector3(0f, 0.6f, 12f)),
             ("the shore", new Vector3(5.5f, -3.4f, 84f), new Vector3(2f, -7f, 150f)),
             ("deep in the forest", new Vector3(-190f, Land.Drawn(-190f, -150f) + 1.75f, -150f), new Vector3(-204f, Land.Drawn(-204f, -174f) + 2f, -174f)),
+            ("deep in the forest, among deer", new Vector3(-190f, Land.Drawn(-190f, -150f) + 1.75f, -150f), new Vector3(-204f, Land.Drawn(-204f, -174f) + 2f, -174f)),
+            ("the gun club, with deer", new Vector3(292f, Land.Plot.Named("Gun club").Height + 1.95f, 0.4f), new Vector3(289f, Land.Plot.Named("Gun club").Height + 1.2f, 30f)),
             ("along the county road", new Vector3(-58f, Land.Drawn(-58f, -36f) + 1.75f, -36f), new Vector3(-120f, Land.Drawn(-120f, -48f) + 3f, -48f)),
             ("down Main Street", new Vector3(1f, Land.Drawn(1f, -58f) + 1.75f, -58f), new Vector3(0f, Land.Drawn(0f, -150f) + 3f, -150f)),
             ("up Main Street", new Vector3(-1f, Land.Drawn(-1f, -168f) + 1.75f, -168f), new Vector3(0f, Land.Drawn(0f, -80f) + 3f, -80f)),

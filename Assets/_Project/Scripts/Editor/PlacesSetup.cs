@@ -61,6 +61,7 @@ namespace Drawdown.EditorTools
             // The galleries inside the dam. Their floor is level with the mud in front of the wall.
             Stand("DamTunnels", "Under the dam", new Vector3(Land.DamX, Land.DamCrest - 12.2f, (Land.DamSouth + Land.DamNorth) * 0.5f), 90f, Surface.Road);
             Closed();
+            RangeSetup.Stand();
             EveningSetup.Stand();
         }
 
@@ -79,12 +80,12 @@ namespace Drawdown.EditorTools
         }
 
         /// <summary>Four rooms under one roof, without the porch, as family_house in places.py builds them. Somebody lives there who does not like the light.</summary>
-        static void Home(Transform place) => place.gameObject.AddComponent<Home>().Configure(new Vector3(0f, 0.46f + 1.35f, -1.6f), new Vector3(9.8f, 2.7f, 8.2f),
+        internal static void Home(Transform place) => place.gameObject.AddComponent<Home>().Configure(new Vector3(0f, 0.46f + 1.35f, -1.6f), new Vector3(9.8f, 2.7f, 8.2f),
             place.GetComponentsInChildren<Door>(true), place.GetComponentsInChildren<Light>(true));
 
         // ---- a building and what belongs to it ----
 
-        static Transform On(string model, string plotName, Vector2 aside = default, float turn = 0f, Surface floor = Surface.Wood, float raise = 0f)
+        internal static Transform On(string model, string plotName, Vector2 aside = default, float turn = 0f, Surface floor = Surface.Wood, float raise = 0f)
         {
             var plot = Land.Plot.Named(plotName);
             Vector2 at = plot.Centre + plot.Turned(aside);

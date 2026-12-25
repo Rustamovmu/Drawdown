@@ -42,6 +42,22 @@ namespace Drawdown
             return best;
         }
 
+        /// <summary>Whether one of them is this near, and where the nearest is.</summary>
+        public static bool Near(Vector3 to, float within, out Vector3 where)
+        {
+            where = to;
+            float best = within * within;
+            foreach (IHunter one in awake)
+            {
+                if (!(one is Component it) || it == null || !it.gameObject.activeInHierarchy) continue;
+                float away = (it.transform.position - to).sqrMagnitude;
+                if (away >= best) continue;
+                best = away;
+                where = it.transform.position;
+            }
+            return best < within * within;
+        }
+
         public static void Wakes(IHunter one)
         {
             if (!awake.Contains(one)) awake.Add(one);

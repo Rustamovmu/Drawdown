@@ -88,6 +88,7 @@ namespace Drawdown.EditorTools
             EchoSetup.Add(Today("What calls her"), wren);
             NeighbourSetup.AddTorch(wren);
             NeighbourSetup.Add(Today("Who lives in the houses"), Today("The dogs of Old Pell"), Today("On the wires"), wren);
+            AnimalSetup.Add(Today("The animals"), wren);
             LowTownSetup.Add(wren);
             VehicleSetup.Cross(wren);
             WeaponSetup.Cross(wren);
@@ -95,6 +96,8 @@ namespace Drawdown.EditorTools
             FearSetup.Add(wren);
             EchoSetup.Connect();
             NeighbourSetup.Connect();
+            AnimalSetup.Connect();
+            RangeSetup.Connect(wren);
             ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
             PlacesSetup.Finish();

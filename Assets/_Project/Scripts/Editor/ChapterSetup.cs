@@ -233,6 +233,7 @@ namespace Drawdown.EditorTools
                 ("game", GameScreen()), ("map", map), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("friday", friday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
                 ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
+            RecorderSetup.Wire(chapter, ("club", RangeSetup.Screen(screen, root.transform, goal)));
             Paper(chapter, "noticeSheet", Picture(), new Vector2(608f, 860f), "TAKE IT");
             Object.FindFirstObjectByType<CinemachineBrain>().DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 1.1f);
         }
@@ -356,9 +357,14 @@ namespace Drawdown.EditorTools
         static GoalHud Goals(Transform screen, GameObject wren)
         {
             var panel = Corner(screen, "What she wants to do", new Vector2(0f, 1f), new Vector2(480f, -74f), new Vector2(840f, 60f));
+            var shade = RecorderSetup.Panel("Dark behind it", panel, new Vector2(-476f, -4f), new Vector2(952f, 150f)).gameObject.AddComponent<WordShade>();
+            shade.rectTransform.pivot = new Vector2(0f, 0.5f);
+            shade.rectTransform.anchoredPosition = new Vector2(-476f, -4f);
             var words = RecorderSetup.Lettering("Goal", panel, new Vector2(0f, 10f), new Vector2(840f, 21f), RecorderSetup.Bone, 0f, 1.0f);
+            shade.Behind(words);
             RecorderSetup.Lettering("Key", panel, new Vector2(-392f, -22f), new Vector2(56f, 13f), RecorderSetup.Mustard, 0f, 1.1f).Words = "TAB";
-            RecorderSetup.Lettering("Hint", panel, new Vector2(-255f, -22f), new Vector2(200f, 12f), RecorderSetup.Bone, 0f, 0.95f).Words = "LOOK IT UP AGAIN";
+            var hint = RecorderSetup.Lettering("Hint", panel, new Vector2(-255f, -22f), new Vector2(200f, 12f), RecorderSetup.Bone, 0f, 0.95f);
+            hint.Words = "LOOK IT UP AGAIN";
             var over = RecorderSetup.Panel("Where that is", screen, Vector2.zero, Vector2.zero);
             over.anchorMin = Vector2.zero;
             over.anchorMax = Vector2.one;
@@ -370,7 +376,7 @@ namespace Drawdown.EditorTools
             var pencil = RecorderSetup.Source("Her pencil", screen.parent, 1f, 10f, 0.32f);
             pencil.spatialBlend = 0f;
             var goal = panel.gameObject.AddComponent<GoalHud>();
-            RecorderSetup.Wire(goal, ("all", Faded(panel)), ("mark", Faded(over)), ("words", words), ("far", far), ("ring", ring), ("pencil", pencil), ("wren", wren.transform),
+            RecorderSetup.Wire(goal, ("all", Faded(panel)), ("mark", Faded(over)), ("words", words), ("far", far), ("hint", hint), ("ring", ring), ("pencil", pencil), ("wren", wren.transform),
                 ("writing", Enumerable.Range(1, 3).Select(i => RecorderSetup.Sound("Story/Pencil" + i)).ToArray()));
             return goal;
         }
@@ -499,16 +505,16 @@ namespace Drawdown.EditorTools
             return (Faded(panel), written.Take(3).ToArray());
         }
 
-        static Menu List(Transform screen, Transform sounds)
+        internal static Menu List(Transform screen, Transform sounds, string name = "List", int many = 6, float top = -190f, float apart = 45f)
         {
-            var panel = Whole(screen, "List");
-            var rows = Enumerable.Range(0, 6).Select(i =>
+            var panel = Whole(screen, name);
+            var rows = Enumerable.Range(0, many).Select(i =>
             {
-                var row = RecorderSetup.Lettering("Choice " + (i + 1), panel, new Vector2(290f, -190f - i * 45f), new Vector2(440f, 25f), RecorderSetup.Bone, 0f, 1.05f);
+                var row = RecorderSetup.Lettering("Choice " + (i + 1), panel, new Vector2(290f, top - i * apart), new Vector2(440f, 25f), RecorderSetup.Bone, 0f, 1.05f);
                 row.rectTransform.anchorMin = row.rectTransform.anchorMax = new Vector2(0f, 0.5f);
                 return row;
             }).ToArray();
-            var pencil = RecorderSetup.Source("The pencil for the lists", sounds, 1f, 10f, 0.4f);
+            var pencil = RecorderSetup.Source("The pencil for " + name, sounds, 1f, 10f, 0.4f);
             pencil.spatialBlend = 0f;
             pencil.ignoreListenerPause = true;
             var menu = panel.gameObject.AddComponent<Menu>();

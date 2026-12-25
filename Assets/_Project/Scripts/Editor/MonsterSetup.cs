@@ -388,9 +388,9 @@ namespace Drawdown.EditorTools
         // ---- what they wear ----
 
         /// <summary>They give the light back that falls into them.</summary>
-        internal static Material Eyes(string name, float glow)
+        internal static Material Eyes(string name, float glow, string folder = Folder)
         {
-            var eyes = PellLakeArt.MaterialAt(Folder + "/" + name + ".mat", Shader.Find("Drawdown/Lifelike"));
+            var eyes = PellLakeArt.MaterialAt(folder + "/" + name + ".mat", Shader.Find("Drawdown/Lifelike"));
             eyes.SetColor("_Tint", new Color(0.05f, 0.06f, 0.05f));
             eyes.SetFloat("_Smoothness", 0.85f);
             eyes.SetColor("_Emission", EyeShine);
@@ -399,9 +399,9 @@ namespace Drawdown.EditorTools
             return eyes;
         }
 
-        internal static Material Painted(string name, float smoothness, Color? tint = null)
+        internal static Material Painted(string name, float smoothness, Color? tint = null, string folder = Folder)
         {
-            string file = Folder + "/" + name;
+            string file = folder + "/" + name;
             if (AssetImporter.GetAtPath(file + "_Normal.jpg") is TextureImporter bumps && bumps.textureType != TextureImporterType.NormalMap)
             {
                 bumps.textureType = TextureImporterType.NormalMap;
@@ -451,9 +451,10 @@ namespace Drawdown.EditorTools
 
         // ---- moods ----
 
-        internal static AnimatorController Controller(string name, params (string, AnimatorControllerParameterType)[] values)
+        internal static AnimatorController Controller(string name, params (string, AnimatorControllerParameterType)[] values) => ControllerAt(Folder + "/" + name + ".controller", values);
+
+        internal static AnimatorController ControllerAt(string path, params (string, AnimatorControllerParameterType)[] values)
         {
-            string path = Folder + "/" + name + ".controller";
             AssetDatabase.DeleteAsset(path);
             var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             foreach (var (value, type) in values) controller.AddParameter(value, type);

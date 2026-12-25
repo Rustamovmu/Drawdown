@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: CrowCall
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: CROWS
+  clips:
+  - {fileID: 8300000, guid: 0e512b77204a449c4be25e0833531a23, type: 3}
+  - {fileID: 8300000, guid: aa34c4e1669754922b397cb7e79e648b, type: 3}
+  - {fileID: 8300000, guid: 101f62f25ec2c401d9ad9337e811c5d1, type: 3}
+  - {fileID: 8300000, guid: 9f77b6d30abd14708b909a4515105c01, type: 3}
+  - {fileID: 8300000, guid: c5acb1b14f1be4d16b3548db27096641, type: 3}
+  - {fileID: 8300000, guid: 53f64dc97b79b49ad8e684ed8385e7e8, type: 3}
+  carry: 45
+  town: 0

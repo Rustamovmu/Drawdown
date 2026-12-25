@@ -165,6 +165,9 @@ namespace Drawdown.EditorTools
         static Pack ThePack(Transform parent, GameObject wren, SoundCue bark)
         {
             var it = new GameObject("The Pack"); // it is always where the nearest of them is, so nothing hangs on it
+            var together = new GameObject("The pack and its dogs").transform; // the gun club wants another one of all of them
+            together.SetParent(parent, false);
+            parent = together;
             it.transform.SetParent(parent, false);
             var mind = it.AddComponent<Pack>();
             var moves = Running();
@@ -243,9 +246,6 @@ namespace Drawdown.EditorTools
 
         static WireBirds TheBirds(Transform parent, GameObject wren, SoundCue scream)
         {
-            var it = new GameObject("The birds");
-            it.transform.SetParent(parent, false);
-            var mind = it.AddComponent<WireBirds>();
             var dice = new Random(1987);
             var spans = new List<(IReadOnlyList<Vector3[]> anchors, int pole)>();
             IReadOnlyList<Vector3[]> Line(string name) => PellLakeArt.Strung.First(l => l.name == name).anchors;
@@ -262,7 +262,23 @@ namespace Drawdown.EditorTools
                     pole += every - 1;
                 }
             }
-            var flocks = spans.Select(s => new WireBirds.Flock { perches = Perches(s.anchors, s.pole, dice) }).ToArray();
+            return Birds(parent, "The birds", spans.Select(s => new WireBirds.Flock { perches = Perches(s.anchors, s.pole, dice) }).ToArray(), wren, scream);
+        }
+
+        /// <summary>One flock on a line of its own. It only sits there when it is called.</summary>
+        internal static WireBirds AtTheClub(Transform parent, GameObject wren, string line, Crossing crossing)
+        {
+            var birds = Birds(parent, "The birds at the gun club", new[] { new WireBirds.Flock { perches = Perches(PellLakeArt.Strung.First(l => l.name == line).anchors, 0, new Random(22)) } }, wren, Known("BirdScream"));
+            RecorderSetup.Wire(birds, ("crossing", crossing));
+            birds.gameObject.SetActive(false);
+            return birds;
+        }
+
+        static WireBirds Birds(Transform parent, string name, WireBirds.Flock[] flocks, GameObject wren, SoundCue scream)
+        {
+            var it = new GameObject(name);
+            it.transform.SetParent(parent, false);
+            var mind = it.AddComponent<WireBirds>();
 
             var meshes = AssetDatabase.LoadAllAssetsAtPath(Folder + "/Birds.fbx").OfType<Mesh>().ToDictionary(m => m.name);
             var feathers = PellLakeArt.MaterialAt(Folder + "/Feathers.mat", Shader.Find("Drawdown/WireBirds"));

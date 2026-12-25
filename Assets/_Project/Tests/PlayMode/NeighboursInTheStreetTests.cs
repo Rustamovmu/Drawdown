@@ -98,8 +98,8 @@ namespace Drawdown.Tests
         {
             yield return Alone();
             var homes = Object.FindObjectsByType<Home>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            Assert.AreEqual(5, homes.Length);
-            Assert.AreEqual(5, homes.Select(h => h.name).Distinct().Count(), "two of them would be emptied at once");
+            Assert.AreEqual(6, homes.Length, "four in the street, the farm and the gun club");
+            Assert.AreEqual(6, homes.Select(h => h.name).Distinct().Count(), "two of them would be emptied at once");
             foreach (Home home in homes)
             {
                 Assert.AreEqual(4, home.Doors.Length, home.name);

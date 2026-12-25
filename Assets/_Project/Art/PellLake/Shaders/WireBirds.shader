@@ -5,6 +5,8 @@ Shader "Drawdown/WireBirds"
     {
         _Tint ("Feathers", Color) = (0.030, 0.034, 0.042, 1)
         _Colour ("Shimmer", Color) = (0.10, 0.16, 0.20, 1)
+        _Brush ("Metres from the middle to a wing tip", Range(0, 1)) = 0.19
+        _BrushScale ("How fast the wings beat", Float) = 1
         _World ("Town", Float) = 1
     }
 
@@ -40,9 +42,9 @@ Shader "Drawdown/WireBirds"
             float4x4 m = UNITY_MATRIX_M;
             float size = length(float3(m._m00, m._m10, m._m20)); // no two are the same size, so none beats in time with another
             float3 at = input.positionOS.xyz;
-            float beat = _Time.y * lerp(52.0, 70.0, frac(size * 91.7)) + size * 400.0;
+            float beat = _Time.y * _BrushScale * lerp(52.0, 70.0, frac(size * 91.7)) + size * 400.0;
             float up = sin(beat) * 0.95 + 0.15;
-            float out_ = input.uv.y * 0.19;
+            float out_ = input.uv.y * _Brush;
             at.y += out_ * sin(up);
             at.x -= sign(at.x) * out_ * (1.0 - cos(up));
             output.positionWS = TransformObjectToWorld(at);

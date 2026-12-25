@@ -59,6 +59,7 @@ namespace Drawdown
             new Place("LAKE CABIN", -103.8f, 79.6f, Side.Left, 5f),
             new Place("WATER TOWER", -64f, -108f, Side.Left, 5f),
             new Place("MOTEL", 314f, -66.1f, Side.Below, 13f),
+            new Place("GUN CLUB", 292f, 2f, Side.Above, 9f),
             new Place("FAIRGROUND", 446f, 40f, Side.Above, 8f),
             new Place("FERRIS WHEEL", 467f, 23.4f, Side.Right, 5f, true),
             new Place("GHOST TRAIN", 423f, 29.8f, Side.Left, 8f, true),

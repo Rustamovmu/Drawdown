@@ -15,6 +15,7 @@ from clean import forget_where  # noqa: E402
 from kit import *  # noqa: E402,F403
 import country  # noqa: E402
 import dog  # noqa: E402
+import gun_club  # noqa: E402
 import houses  # noqa: E402
 import landmarks  # noqa: E402
 import refill  # noqa: E402
@@ -287,7 +288,7 @@ def streetlamp():
 
 
 MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS, **low_town.MODELS,
-          **dog.MODELS, **recorder.MODELS, **country.MODELS, **main_street.MODELS, **places.MODELS, **den.MODELS, **refill.MODELS}
+          **dog.MODELS, **recorder.MODELS, **country.MODELS, **main_street.MODELS, **places.MODELS, **den.MODELS, **refill.MODELS, **gun_club.MODELS}
 
 
 def preview(path, distance, height):

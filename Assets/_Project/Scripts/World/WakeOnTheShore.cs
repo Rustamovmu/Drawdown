@@ -36,13 +36,22 @@ namespace Drawdown
         {
             dark.alpha = 0f;
             words.alpha = 0f;
-            foreach (var one in others.Append(lamplighter).OfType<IHunter>())
-            {
-                IHunter it = one;
-                System.Action caught = () => Begin(it);
-                it.Caught += caught;
-                hunters.Add((it, caught));
-            }
+            foreach (var one in others.Append(lamplighter).OfType<IHunter>()) Include(one);
+        }
+
+        /// <summary>This one can get hold of her too.</summary>
+        public void Include(IHunter it)
+        {
+            System.Action caught = () => Begin(it);
+            it.Caught += caught;
+            hunters.Add((it, caught));
+        }
+
+        /// <summary>It is not there any more.</summary>
+        public void Forget(IHunter it)
+        {
+            foreach (var (_, caught) in hunters.Where(h => h.Item1 == it)) it.Caught -= caught;
+            hunters.RemoveAll(h => h.Item1 == it);
         }
 
         void OnDestroy()

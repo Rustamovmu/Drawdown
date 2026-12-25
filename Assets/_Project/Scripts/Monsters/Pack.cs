@@ -50,6 +50,8 @@ namespace Drawdown
         public Transform Prey => prey;
         /// <summary>Those that are here now, the dead of this evening among them.</summary>
         public IReadOnlyList<Hound> Out => come;
+        /// <summary>Half of them are dead, and the others run.</summary>
+        public bool Beaten { get; private set; }
         /// <summary>She is up on something, or shut in.</summary>
         public bool CannotReachHer { get; private set; }
         /// <summary>How far away they run round her.</summary>
@@ -157,9 +159,15 @@ namespace Drawdown
 
         void Come()
         {
+            if (dogs.All(d => d.Dead) || Thick(prey.position)) return;
+            if (spots.Find(0f, 360f, Nearest, Furthest, false, at => !Thick(at) && Home.Of(at) == null, out Vector3 there)) ComeFrom(there);
+        }
+
+        /// <summary>As many as run together, from this place.</summary>
+        public void ComeFrom(Vector3 there)
+        {
             Hound[] left = dogs.Where(d => !d.Dead).ToArray();
-            if (left.Length == 0 || Thick(prey.position)) return;
-            if (!spots.Find(0f, 360f, Nearest, Furthest, false, at => !Thick(at) && Home.Of(at) == null, out Vector3 there)) return;
+            Beaten = false;
             come.Clear();
             come.AddRange(left.OrderBy(_ => dice.Next()).Take(AtOnce));
             began = come.Count;
@@ -243,7 +251,9 @@ namespace Drawdown
         {
             fell = come.Last(d => d.Dead).transform.position;
             whistles = WhistleAfter;
-            if (Now != Mood.Leaving && come.Count(d => d.Dead) * 2 >= began) Turn(Mood.Leaving);
+            if (come.Count(d => d.Dead) * 2 < began) return;
+            Beaten = true;
+            if (Now != Mood.Leaving) Turn(Mood.Leaving);
         }
 
         /// <summary>The dead lie there as long as she is about, or looks that way.</summary>

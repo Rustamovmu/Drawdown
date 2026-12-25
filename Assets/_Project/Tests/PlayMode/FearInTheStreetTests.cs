@@ -89,7 +89,7 @@ namespace Drawdown.Tests
         {
             var neither = Mortal().Where(m => m is Hound || m is Home).ToArray(); // dogs, and whoever is only paper: nobody has cut a name for them
             foreach (var one in neither) Assert.IsNull(Lost.Of(one.name), one.name + " is on the stone");
-            Assert.AreEqual(11, neither.Length, "six dogs and five houses");
+            Assert.AreEqual(12, neither.Length, "six dogs and six houses");
             var mortals = Mortal().Except(neither).ToArray();
             CollectionAssert.AreEquivalent(Lost.All.Select(l => l.Key), mortals.Select(m => m.name));
             foreach (var one in mortals)

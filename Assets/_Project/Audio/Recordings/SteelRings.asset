@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: SteelRings
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: STEEL, RINGING
+  clips:
+  - {fileID: 8300000, guid: 957ef005cac2540f499718231114d251, type: 3}
+  - {fileID: 8300000, guid: b2ebf4c0c834945f0b44cdbc64e4251d, type: 3}
+  - {fileID: 8300000, guid: d753a965ab839474f9a14131872a067c, type: 3}
+  carry: 62
+  town: 0

@@ -27,7 +27,7 @@ namespace Drawdown.Tests
         [Test]
         public void EveryRoadAndEveryYardHasAName()
         {
-            string[] without = { "Back lane", "Camp lane", "Mill lane", "Cemetery lane", "Farm lane", "Fair lane" }; // the way to a place that has one
+            string[] without = { "Back lane", "Camp lane", "Mill lane", "Cemetery lane", "Farm lane", "Fair lane", "Club lane" }; // the way to a place that has one
             foreach (var road in Land.Roads.Where(r => !without.Contains(r.Name))) Assert.IsTrue(PlaceNames.All.Any(p => p.Name == road.Name.ToUpperInvariant()), road.Name);
             string[] nameless = { "House A", "House B", "House C", "House D", "Cabin 1", "Cabin 2", "Cabin 3", "Cabin 4", "Car park" };
             foreach (var plot in Land.Plots.Where(p => !nameless.Contains(p.Name)))

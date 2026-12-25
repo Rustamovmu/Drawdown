@@ -8,7 +8,7 @@ namespace Drawdown
         const float Shows = 9f, FadePerSecond = 3f, LettersPerSecond = 24f, Edge = 120f, AboveTheTape = 270f, Head = 1.7f;
 
         [SerializeField] CanvasGroup all, mark;
-        [SerializeField] HandLettering words, far;
+        [SerializeField] HandLettering words, far, hint;
         [SerializeField] RectTransform ring;
         [SerializeField] AudioSource pencil;
         [SerializeField] AudioClip[] writing = new AudioClip[0];
@@ -21,6 +21,8 @@ namespace Drawdown
 
         public string Words => words.Words;
         public Transform Place => place;
+        /// <summary>What the key beside it does.</summary>
+        public string Hint { get => hint.Words; set => hint.Words = value; }
         /// <summary>She is looking it up.</summary>
         public bool Asked { get; set; }
         /// <summary>Somebody talks to her, and she has no thought for it.</summary>

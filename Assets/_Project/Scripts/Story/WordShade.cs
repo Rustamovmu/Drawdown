@@ -1,0 +1,59 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Drawdown
+{
+    /// <summary>A soft dark patch behind words, so that they can be read against a bright sky. It is as long as they are.</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public class WordShade : MaskableGraphic
+    {
+        const float Soft = 56f, Shortest = 300f; // on a screen that is 1600 wide
+        const int Steps = 7, Points = 2 * Steps + 2;
+
+        [SerializeField] HandLettering words;
+
+        public void Behind(HandLettering these)
+        {
+            words = these;
+            raycastTarget = false;
+            color = new Color(0.012f, 0.028f, 0.024f, 0.74f);
+        }
+
+        void LateUpdate() => Fit();
+
+        /// <summary>As long as the words are now.</summary>
+        public void Fit()
+        {
+            float wide = Mathf.Max(words.Width, Shortest) + Soft * 2f;
+            if (Mathf.Abs(rectTransform.rect.width - wide) > 1f) rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, wide);
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh) => Draw(mesh);
+
+        /// <summary>Full in the middle, and thinner and thinner towards the edge, also round the corners.</summary>
+        public void Draw(VertexHelper mesh)
+        {
+            mesh.Clear();
+            Rect box = rectTransform.rect;
+            float aside = Mathf.Min(Soft, box.width * 0.5f), above = Mathf.Min(Soft, box.height * 0.42f);
+            for (int y = 0; y < Points; y++)
+                for (int x = 0; x < Points; x++)
+                {
+                    float left = In(x), down = In(y);
+                    Color here = color;
+                    here.a *= Mathf.SmoothStep(0f, 1f, Mathf.Abs(left)) * Mathf.SmoothStep(0f, 1f, Mathf.Abs(down));
+                    mesh.AddVert(new Vector3(left >= 0f && x < Steps + 1 ? box.xMin + aside * left : box.xMax + aside * left, down >= 0f && y < Steps + 1 ? box.yMin + above * down : box.yMax + above * down), here, Vector4.zero);
+                }
+            for (int y = 0; y < Points - 1; y++)
+                for (int x = 0; x < Points - 1; x++)
+                {
+                    int one = y * Points + x;
+                    mesh.AddTriangle(one, one + Points, one + Points + 1);
+                    mesh.AddTriangle(one, one + Points + 1, one + 1);
+                }
+        }
+
+        /// <summary>How far in a point lies, 0 at the edge and 1 where it is full. Counted backwards, below nothing, on the far side.</summary>
+        static float In(int i) => i <= Steps ? i / (float)Steps : -(Points - 1 - i) / (float)Steps;
+    }
+}

@@ -58,6 +58,8 @@ namespace Drawdown
         public Transform Prey => prey;
         public Vector3 At => transform.position;
         public float Speed { get; private set; }
+        /// <summary>Somebody has asked for it: it does not wait until nothing else is about, and gives only one sign.</summary>
+        public bool Called { get; set; }
         /// <summary>Metres it has walked since it came.</summary>
         public float Walked { get; private set; }
         /// <summary>Light falls on it.</summary>
@@ -144,10 +146,10 @@ namespace Drawdown
         void Wait()
         {
             home = Home.Of(prey.position);
-            if (home == null || home.Dead || director != null && !director.LeavesHerAlone) return;
+            if (home == null || home.Dead || !Called && director != null && !director.LeavesHerAlone) return;
             Now = Mood.Near;
-            signs = 0;
-            left = Between(FirstSign, FirstSignMost);
+            signs = Called ? Signs - 1 : 0;
+            left = Called ? BetweenLeast : Between(FirstSign, FirstSignMost);
         }
 
         /// <summary>First only something that could be anything.</summary>

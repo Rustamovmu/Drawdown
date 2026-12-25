@@ -81,7 +81,8 @@ namespace Drawdown.EditorTools
         /// <summary>The town, and out in the country a yard round every building with a door in it. Two that touch are one.</summary>
         static List<Bounds> Grounds()
         {
-            var all = new List<Bounds> { Middle };
+            var club = Land.Plot.Named("Gun club"); // out there everything can be called, and has to find its way round the benches
+            var all = new List<Bounds> { Middle, new Bounds(new Vector3(club.Centre.x, club.Height, club.Centre.y), new Vector3(club.Half.x * 2f, 44f, club.Half.y * 2f)) };
             foreach (Door door in Object.FindObjectsByType<Door>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(d => d.transform.position.x).ThenBy(d => d.transform.position.z))
             {
                 var yard = new Bounds(door.transform.position, new Vector3(Yard, 5f, Yard) * 2f);

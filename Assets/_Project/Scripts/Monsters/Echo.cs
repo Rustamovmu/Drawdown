@@ -27,6 +27,7 @@ namespace Drawdown
         const string Mine = "YOU?", HerWords = "YOUR OWN VOICE, FROM SOMEWHERE OVER THERE.";
 
         const float FirstLeast = 45f, FirstMost = 80f, NextLeast = 70f, NextMost = 140f; // seconds in which nothing else is about
+        const float SoonCalled = 1.5f;
         const float WholeLeast = 480f, WholeMost = 900f, AfterHaving = 180f;
         const float Nearest = 14f, Furthest = 30f, InTheDark = 21f, Behind = 95f, TriesEvery = 0.5f;
         const float Carries = 48f, Ears = 1.5f, Least = 0.02f;
@@ -79,6 +80,8 @@ namespace Drawdown
         public int Knows { get; set; } = 1;
         /// <summary>It has called her on some evening already.</summary>
         public bool Before { get; set; }
+        /// <summary>Somebody has asked for it: it does not wait until nothing else is about.</summary>
+        public bool Called { get; set; }
         /// <summary>What she has said out loud lately, if anybody listens to that.</summary>
         public Func<IReadOnlyList<SoundCue>> Hers { get; set; }
 
@@ -129,7 +132,7 @@ namespace Drawdown
         {
             ground &= ~(1 << Townsperson.Layer);
             spots = new Spots(prey, eyes, crossing, ground, dice);
-            untilNext = spots.Between(FirstLeast, FirstMost);
+            untilNext = Called ? SoonCalled : spots.Between(FirstLeast, FirstMost);
         }
 
         void Start()
@@ -164,7 +167,7 @@ namespace Drawdown
             listensFrom -= dt;
             if (Now == Mood.Away)
             {
-                if (director != null && !director.LeavesHerAlone || (untilNext -= dt) > 0f || (untilTry -= dt) > 0f) return;
+                if (!Called && director != null && !director.LeavesHerAlone || (untilNext -= dt) > 0f || (untilTry -= dt) > 0f) return;
                 untilTry = TriesEvery;
                 if (!spots.Safe()) Appear();
                 return;

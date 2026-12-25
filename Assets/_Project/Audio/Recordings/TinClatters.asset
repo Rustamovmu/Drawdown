@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: TinClatters
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: A TIN, FALLING
+  clips:
+  - {fileID: 8300000, guid: 89617b84c25bc4cc1b8fd6cee182dca9, type: 3}
+  - {fileID: 8300000, guid: 6d7fbe2efde7047dc927acfb362d58d6, type: 3}
+  - {fileID: 8300000, guid: 72042ba1abbf44ede851ad846d4151b7, type: 3}
+  carry: 24
+  town: 0

@@ -37,6 +37,8 @@ namespace Drawdown
         void OnDisable() => all.Remove(this);
 
         public void Gone() => Dead = true;
+        /// <summary>Somebody lives here again.</summary>
+        public void Haunted() => Dead = false;
 
         /// <summary>The house this is in, or nothing under the open sky.</summary>
         public static Home Of(Vector3 at)

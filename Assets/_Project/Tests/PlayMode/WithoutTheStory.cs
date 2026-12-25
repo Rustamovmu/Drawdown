@@ -7,6 +7,6 @@ namespace Drawdown.Tests
     public class WithoutTheStory
     {
         [OneTimeSetUp]
-        public void SwitchItOff() => Chapter.Wanted = Director.Wanted = false;
+        public void SwitchItOff() => Chapter.Wanted = Director.Wanted = Wildlife.Wanted = false;
     }
 }

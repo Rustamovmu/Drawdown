@@ -84,6 +84,20 @@ namespace Drawdown
             bed = transform.rotation;
         }
 
+        /// <summary>Another bed, and another way from it.</summary>
+        public void Lies(Vector3[] fromBedToRoad)
+        {
+            way = fromBedToRoad;
+            bed = Quaternion.LookRotation(Footpath.Flat(way[1] - way[0]));
+            transform.SetPositionAndRotation(way[0], bed);
+        }
+
+        /// <summary>It has had enough at once.</summary>
+        public void Rouse()
+        {
+            if (State <= Mood.Stirring) Turn(Mood.Rising);
+        }
+
         void Awake()
         {
             ground &= ~(1 << Townsperson.Layer);

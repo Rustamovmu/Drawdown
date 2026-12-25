@@ -96,6 +96,7 @@ namespace Drawdown
             Drawn("Cemetery lane", 4f, Surface.Gravel, (-199, 297), (-219, 316), (-240, 328)),
             Drawn("Farm lane", 4f, Surface.Gravel, (-504, -73), (-507, -110), (-507, -176)),
             Drawn("Logging track", 3.6f, Surface.Gravel, (-262, 187), (-280, 232), (-332, 266), (-374, 334), (-352, 412), (-270, 454), (-170, 464), (-80, 456), (-2, 454)),
+            Drawn("Club lane", 4f, Surface.Gravel, (272, -50.6f), (276, -36), (280, -23), (283, -8)),
             Drawn("Fair lane", 5f, Surface.Gravel, (452, -48), (449, -36), (447, -24)),
         };
 
@@ -129,6 +130,7 @@ namespace Drawdown
             new Plot { Name = "House D", Centre = new Vector2(84f, -176f), Half = new Vector2(10f, 11f), Yaw = 14f },
             new Plot { Name = "Hospital", Centre = new Vector2(0f, -315f), Half = new Vector2(26f, 18f), Yaw = 0f, Gravel = true },
             new Plot { Name = "Motel", Centre = new Vector2(314f, -66f), Half = new Vector2(25f, 13f), Yaw = 8f, Gravel = true },
+            new Plot { Name = "Gun club", Centre = new Vector2(284f, 22f), Half = new Vector2(26f, 46f), Yaw = 0f },
             new Plot { Name = "Fairground", Centre = new Vector2(446f, 12f), Half = new Vector2(44f, 34f), Yaw = 180f },
             new Plot { Name = "Farmhouse", Centre = new Vector2(-526f, -118f), Half = new Vector2(11f, 11f), Yaw = 90f },
             new Plot { Name = "Barn", Centre = new Vector2(-531f, -158f), Half = new Vector2(13f, 15f), Yaw = 90f, Gravel = true },
