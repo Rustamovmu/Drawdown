@@ -52,11 +52,11 @@ namespace Drawdown.EditorTools
         }
 
         /// <summary>One of them, standing where they were put, with their own clothes, face and way of moving.</summary>
-        public static GameObject Person(string name, bool woman, Transform parent)
+        public static GameObject Person(string name, bool woman, Transform parent, Town town = Town.PellLake)
         {
             string path = Folder + "/" + name + ".fbx";
             // The pictures first: importing them would make the model's importer forget what it has just been told.
-            var clothes = new[] { "body", "head", "opacity", "glasses", "helmet", "equipment" }.ToDictionary(part => name + "_" + part, part => Clothes(name, part));
+            var clothes = new[] { "body", "head", "opacity", "glasses", "helmet", "equipment" }.ToDictionary(part => name + "_" + part, part => Clothes(name, part, town));
             var importer = Skeleton(path);
             importer.importAnimation = false;
             foreach (var pair in clothes)
@@ -71,7 +71,7 @@ namespace Drawdown.EditorTools
             return it;
         }
 
-        static Material Clothes(string name, string part)
+        static Material Clothes(string name, string part, Town town)
         {
             string file = Folder + "/" + name + "_" + part;
             var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(file + ".jpg");
@@ -103,7 +103,7 @@ namespace Drawdown.EditorTools
             material.SetFloat("_Frays", thin ? 1f : 0f);
             material.SetFloat("_Cutoff", thin ? 0.4f : 0f);
             material.SetFloat("_Sides", thin ? (float)CullMode.Off : (float)CullMode.Back);
-            material.SetFloat("_World", (float)Town.PellLake);
+            material.SetFloat("_World", (float)town);
             material.renderQueue = thin ? (int)RenderQueue.AlphaTest : -1;
             EditorUtility.SetDirty(material);
             return material;

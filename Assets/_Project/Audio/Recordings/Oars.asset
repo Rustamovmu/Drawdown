@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53800950d5a274ef193ca33d411ddffd, type: 3}
+  m_Name: Oars
+  m_EditorClassIdentifier: Drawdown.Runtime::Drawdown.SoundCue
+  label: OARS
+  clips:
+  - {fileID: 8300000, guid: 3613de1eff2e8434b87a7e1e4cdf0cec, type: 3}
+  - {fileID: 8300000, guid: c38078d314d6d41dba1dd1b6a530c6c2, type: 3}
+  - {fileID: 8300000, guid: 8c36df6a567f541db8e63ede7631d0aa, type: 3}
+  - {fileID: 8300000, guid: 001bfae5bb99541d485afafac87d665b, type: 3}
+  - {fileID: 8300000, guid: 307f7c04a9532454d94da04600304321, type: 3}
+  carry: 14
+  town: 1

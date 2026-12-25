@@ -170,6 +170,7 @@ namespace Drawdown.EditorTools
                 Light beam = UnityEngine.Object.FindFirstObjectByType<Torch>().GetComponentInChildren<Light>(true);
                 beam.enabled = name.Contains("torch");
                 beam.transform.SetPositionAndRotation(camera.transform.position + camera.transform.right * 0.3f, camera.transform.rotation);
+                UnityEngine.Object.FindFirstObjectByType<Lake>().Stand(name.Contains("Friday") ? Lake.Full : Land.WaterY);
                 int dog = 0;
                 foreach (var hound in UnityEngine.Object.FindObjectsByType<Hound>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 {
@@ -209,6 +210,9 @@ namespace Drawdown.EditorTools
             ("in the corn", new Vector3(-448f, Land.Drawn(-448f, -140f) + 1.75f, -140f), new Vector3(-490f, Land.Drawn(-490f, -165f) + 2f, -165f)),
             ("at the hospital", new Vector3(0f, Land.Drawn(0f, -262f) + 1.75f, -262f), new Vector3(6f, Land.Drawn(6f, -316f) + 3f, -316f)),
             ("under the birds with the Pack", new Vector3(0.5f, -1.2f, 38f), new Vector3(0.5f, -1.4f, 62f)),
+            ("the shore on Friday", new Vector3(2f, -6.6f, 92f), new Vector3(9f, -8.9f, 130f)),
+            ("out on the lake on Friday", new Vector3(60f, -7.4f, 135f), new Vector3(146f, -7.6f, 192f)),
+            ("back to the town on Friday", new Vector3(60f, -7.4f, 135f), new Vector3(0f, -4f, 60f)),
             ("in the farmhouse with her torch", new Vector3(-527f, 22.0f, -121f), new Vector3(-524f, 21.4f, -116f)),
         };
 

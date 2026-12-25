@@ -121,7 +121,8 @@ namespace Drawdown
             crouching = false;
             if (jump.WasPressedThisFrame() || attack.WasPressedThisFrame() || kick.WasPressedThisFrame() || interact.WasPressedThisFrame()) struggle.Pull();
             if (carrier != null) carrier.Recorder.StopRecording();
-            motor.Tick(Vector2.zero, false, false, orbit.HorizontalAxis.Value, Time.deltaTime);
+            if (rider != null && rider.Riding != null) rider.Riding.Drive(0f, 0f, false);
+            else motor.Tick(Vector2.zero, false, false, orbit.HorizontalAxis.Value, Time.deltaTime);
         }
 
         void Move()
@@ -171,7 +172,7 @@ namespace Drawdown
         {
             crouching = false;
             Vector2 pedals = move.ReadValue<Vector2>();
-            vehicle.Drive(pedals.x, pedals.y, vehicle.Astride ? run.IsPressed() : jump.IsPressed());
+            vehicle.Drive(pedals.x, pedals.y, vehicle.ByStrength ? run.IsPressed() : jump.IsPressed());
             if (throwIt.WasPressedThisFrame()) vehicle.Warn();
         }
 

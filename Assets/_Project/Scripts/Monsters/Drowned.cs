@@ -208,7 +208,7 @@ namespace Drawdown
                 Vector3 apart = Footpath.Flat(to - other.transform.position);
                 if (apart.sqrMagnitude < Elbows * Elbows && apart.sqrMagnitude > 0.0001f) to += apart.normalized * ((Elbows - apart.magnitude) * Mathf.Min(1f, 6f * dt));
             }
-            transform.position = Footpath.OnGround(Door.Holds(transform.position, to, dt), ground, knowsTheStreets);
+            transform.position = way.Keeps(Door.Holds(transform.position, to, dt), ground);
             Haste = Mathf.InverseLerp(WalksAt, HurriesAt, Speed);
             Stride = Mathf.Repeat(Stride + goes / Mathf.Lerp(WalkStride, HurryStride, Haste), 1f);
         }
@@ -222,6 +222,7 @@ namespace Drawdown
         bool CanTouchHer()
         {
             if (prey == null || sated > 0f) return false;
+            if (prey.parent != null && prey.GetComponentInParent<Vehicle>() is Vehicle hers && hers.InReach(transform.position)) return true;
             Vector3 there = prey.position - transform.position;
             return Mathf.Abs(there.y) < SameFloor && Footpath.Flat(there).magnitude < ArmsLength && !Door.Between(transform.position, prey.position);
         }

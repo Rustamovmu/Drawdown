@@ -305,7 +305,7 @@ namespace Drawdown
             }
 
             // Her back leans towards the wheel, or low over the bars, and her eyes stay on the road.
-            float lean = vehicle.Astride ? LeanOnBicycle : LeanInCar;
+            float lean = vehicle.LeansBy ?? (vehicle.Astride ? LeanOnBicycle : LeanInCar);
             hips.rotation = Quaternion.AngleAxis(lean, transform.right) * hips.rotation;
             hips.position = vehicle.Seat.position + vehicle.Seat.up * HipsAbove;
             neck.rotation = Quaternion.AngleAxis(-lean * 0.9f, transform.right) * neck.rotation;

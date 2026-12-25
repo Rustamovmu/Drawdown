@@ -159,6 +159,7 @@ namespace Drawdown.Tests
                 foreach (Material material in part.sharedMaterials)
                 {
                     if (material.shader.name == "Drawdown/HangingRain") continue; // hangs in Low Town only, whatever happens
+                    if (material.shader.name == "Drawdown/Lid") continue; // nobody sees it: it only keeps the lake out of the boat
                     bool knows = material.HasFloat("_World");
                     Assert.IsTrue(knows || town == Town.Both, part.name + " would vanish all at once: " + material.name);
                     if (knows) Assert.AreEqual((float)town, material.GetFloat("_World"), part.name + " is painted for the wrong town: " + material.name);

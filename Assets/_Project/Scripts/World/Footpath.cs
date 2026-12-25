@@ -7,7 +7,7 @@ namespace Drawdown
     /// <summary>The way from here to there over the map of where one can walk. Without a map it is a straight line.</summary>
     public class Footpath
     {
-        const float MapReach = 40f, TownReach = 3f, WayOut = 12f, Rounds = 0.4f, Rim = 0.25f;
+        const float MapReach = 40f, TownReach = 3f, WayOut = 12f, Rounds = 0.4f, AtIt = 0.12f, Rim = 0.25f, NewerIsBetter = 1f;
 
         /// <summary>The number of the map of today's streets. The Lamplighter, and those who stand in the mud, do not have it: they stay by the lake.</summary>
         public const int Streets = 3;
@@ -21,7 +21,31 @@ namespace Drawdown
         NavMeshPath path;
         Vector3[] corners = new Vector3[0];
         Vector3 goal;
-        int corner;
+        int corner, map; // which of the maps it has found its way on
+
+        /// <summary>
+        /// The whole way from here to there. Around the lake the map of today's streets lies over the older one, and no way leads from one to the other:
+        /// so it is looked for on each of them. Today's is right about every house; the older one is taken where today's does not reach.
+        /// </summary>
+        public static bool Leads(Vector3 from, Vector3 to, float reach, NavMeshPath path, out Vector3 begins) => Leads(from, to, reach, path, out begins, out _);
+
+        static bool Leads(Vector3 from, Vector3 to, float reach, NavMeshPath path, out Vector3 begins, out int best)
+        {
+            begins = from;
+            best = 0;
+            float off = float.MaxValue;
+            foreach (int map in new[] { 1 << Streets, Maps(false) })
+            {
+                if (!NavMesh.SamplePosition(from, out NavMeshHit one, TownReach, map) || !NavMesh.SamplePosition(to, out NavMeshHit other, reach, map)) continue;
+                float aside = Flat(one.position - from).magnitude + Flat(other.position - to).magnitude + (map == 1 << Streets ? 0f : NewerIsBetter);
+                if (aside >= off || !NavMesh.CalculatePath(one.position, other.position, map, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                off = aside;
+                best = map;
+                begins = one.position;
+            }
+            if (best == 0 || !NavMesh.SamplePosition(to, out NavMeshHit ends, reach, best)) return false;
+            return NavMesh.CalculatePath(begins, ends.position, best, path);
+        }
 
         /// <summary>The next place to walk to.</summary>
         public Vector3 Next(Vector3 from, Vector3 to)
@@ -38,17 +62,35 @@ namespace Drawdown
                 corner = 1;
                 path ??= new NavMeshPath();
                 path.ClearCorners();
-                int maps = Maps(knowsTheStreets);
-                if (NavMesh.SamplePosition(from, out NavMeshHit begins, 3f, maps)
-                    && NavMesh.SamplePosition(leaves ? Gate(from, to) : to, out NavMeshHit ends, leaves ? WayOut : knowsTheStreets ? TownReach : MapReach, maps))
-                    NavMesh.CalculatePath(begins.position, ends.position, maps, path);
                 // Where there is no way over the map, whoever follows her goes straight.
-                corners = knowsTheStreets && path.status != NavMeshPathStatus.PathComplete ? new Vector3[0] : path.corners;
+                if (knowsTheStreets) corners = Leads(from, leaves ? Gate(from, to) : to, leaves ? WayOut : TownReach, path, out _, out map) ? path.corners : new Vector3[0];
+                else
+                {
+                    int maps = Maps(false);
+                    if (NavMesh.SamplePosition(from, out NavMeshHit begins, 3f, maps) && NavMesh.SamplePosition(to, out NavMeshHit ends, MapReach, maps))
+                        NavMesh.CalculatePath(begins.position, ends.position, maps, path);
+                    corners = path.corners;
+                }
             }
             if (corners.Length < 2) return to;
-            while (corner < corners.Length - 1 && Flat(corners[corner] - from).magnitude < Rounds) corner++;
+            while (corner < corners.Length - 1 && Passed(from)) corner++;
             if (leaves && corner == corners.Length - 1 && Flat(corners[corner] - from).magnitude < Rounds) return to;
             return corners[Mathf.Min(corner, corners.Length - 1)];
+        }
+
+        /// <summary>A corner may be cut a little, but not through the wall it goes round.</summary>
+        bool Passed(Vector3 from)
+        {
+            float away = Flat(corners[corner] - from).magnitude;
+            if (away < AtIt || away < Rounds && !knowsTheStreets) return true;
+            return away < Rounds && NavMesh.SamplePosition(from, out NavMeshHit on, Rounds, map) && !NavMesh.Raycast(on.position, corners[corner + 1], out _, map);
+        }
+
+        /// <summary>Keeps to the map it has found its way on, and puts the foot on the ground.</summary>
+        public Vector3 Keeps(Vector3 to, LayerMask ground)
+        {
+            if (!knowsTheStreets || corners.Length < 2 || Beyond(to) || !NavMesh.SamplePosition(to, out NavMeshHit on, 0.6f, map)) return OnGround(to, ground, knowsTheStreets);
+            return Down(on.position, ground);
         }
 
         /// <summary>As close to it as the map allows.</summary>
@@ -86,6 +128,11 @@ namespace Drawdown
         public static Vector3 OnGround(Vector3 to, LayerMask ground, bool knowsTheStreets = false)
         {
             if (!(knowsTheStreets && Beyond(to)) && NavMesh.SamplePosition(to, out NavMeshHit onMap, knowsTheStreets ? 0.6f : 1.5f, Maps(knowsTheStreets))) to = onMap.position;
+            return Down(to, ground);
+        }
+
+        static Vector3 Down(Vector3 to, LayerMask ground)
+        {
             if (Physics.Raycast(to + Vector3.up * 0.8f, Vector3.down, out RaycastHit floor, 2f, ground, QueryTriggerInteraction.Ignore)) to.y = floor.point.y;
             return to;
         }

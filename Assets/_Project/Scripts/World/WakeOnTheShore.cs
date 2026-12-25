@@ -25,6 +25,12 @@ namespace Drawdown
 
         /// <summary>From the moment she is caught until she can move again.</summary>
         public bool Happening { get; private set; }
+        /// <summary>Nothing takes her while the story tells its end.</summary>
+        public bool Off { get; set; }
+        /// <summary>Where she comes round. Some evenings the shore is somewhere else.</summary>
+        public Transform Shore { get => shore; set => shore = value; }
+        /// <summary>She lies there, and it is still dark.</summary>
+        public event System.Action Washed;
 
         void Awake()
         {
@@ -46,7 +52,7 @@ namespace Drawdown
 
         void Begin(IHunter by)
         {
-            if (!Happening) StartCoroutine(Wake(by));
+            if (!Happening && !Off) StartCoroutine(Wake(by));
         }
 
         IEnumerator Wake(IHunter by)
@@ -67,6 +73,7 @@ namespace Drawdown
             wren.transform.SetPositionAndRotation(shore.position, shore.rotation);
             wren.Rest();
             body.enabled = true;
+            Washed?.Invoke();
             if (wren.TryGetComponent(out Wounds wounds)) wounds.Restore(0, wounds.Bandages); // the night has done that much for her
             if (wren.TryGetComponent(out Breath breath)) breath.Rest();
             yield return Pass(StaysDark, t => words.alpha = Mathf.Clamp01(Mathf.Min(t, 1f - t) * 5f));
@@ -82,7 +89,7 @@ namespace Drawdown
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
                 each(t / seconds);
-                if (!input.enabled) wren.Tick(Vector2.zero, false, wren.Stance == Stance.Crouching, 0f, Time.deltaTime); // she cannot move, but she still stands on the ground
+                if (!input.enabled && wren.GetComponent<CharacterController>().enabled) wren.Tick(Vector2.zero, false, wren.Stance == Stance.Crouching, 0f, Time.deltaTime); // she cannot move, but she still stands on the ground
                 yield return null;
             }
             each(1f);

@@ -164,6 +164,7 @@ namespace Drawdown.EditorTools
             var paper = RecorderSetup.Cue("Paper", "PAPER", 16f, "Story/Tear");
             var bell = AssetDatabase.LoadAssetAtPath<SoundCue>("Assets/_Project/Audio/Recordings/ChapelBell.asset");
             EveningSetup.Cues();
+            RefillSetup.Cues();
             var sounds = AssetDatabase.FindAssets("t:SoundCue").Select(id => AssetDatabase.LoadAssetAtPath<SoundCue>(AssetDatabase.GUIDToAssetPath(id))).OrderBy(c => c.name).ToArray();
 
             var station = Speaker(root.transform, "The voice at the radio station", GameObject.Find("Odell's loudspeaker").transform.position + Vector3.up * 0.2f, poem, wren, 3f, 42f);
@@ -181,7 +182,7 @@ namespace Drawdown.EditorTools
                 Place(root.transform, "Outside the radio station", new Vector3(4.6f, Ground(59f) + 0.2f, 59f), 0f),
                 Place(root.transform, "Beside the thin place", new Vector3(1.4f, Ground(38f) + 0.1f, 38f), 180f),
                 Place(root.transform, "Outside the garage", new Vector3(-4.3f, Ground(20.4f) + 0.2f, 20.4f), -110f)
-            };
+            }.Concat(RefillSetup.Returns(root.transform)).ToArray();
 
             Transform screen = Screen(root.transform);
             var goal = Goals(screen, wren);
@@ -222,12 +223,13 @@ namespace Drawdown.EditorTools
             hands.spatialBlend = 0f;
             var ending = End(root.transform, bell);
             var thursday = EveningSetup.Add(root.transform, screen, wren, people, nothing);
+            var friday = RefillSetup.Add(root.transform, wren, people, nothing, ending);
 
             RecorderSetup.Wire(chapter, ("wren", wren.GetComponent<PlayerMotor>()), ("recorder", Object.FindFirstObjectByType<TapeRecorder>()), ("crossing", crossing),
                 ("wake", Object.FindFirstObjectByType<WakeOnTheShore>()), ("score", score), ("odell", odell), ("ada", ada), ("odellTalks", odellTalks), ("adaTalks", adaTalks), ("notice", notice),
                 ("station", station), ("cottage", cottage), ("chapel", toll), ("bell", bell), ("tune", tune), ("paper", paper), ("sounds", sounds), ("mud", mud), ("returns", returns),
                 ("overTheAir", overTheAir), ("facing", facing), ("air", air), ("face", face), ("shoulders", shoulders),
-                ("game", GameScreen()), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
+                ("game", GameScreen()), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("friday", friday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
                 ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
             Paper(chapter, "noticeSheet", Picture(), new Vector2(608f, 860f), "TAKE IT");

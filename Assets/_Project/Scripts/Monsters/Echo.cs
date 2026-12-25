@@ -336,7 +336,7 @@ namespace Drawdown
         /// <summary>Backwards. She only ever sees it from behind.</summary>
         void Step(float goes)
         {
-            transform.position = Footpath.OnGround(Door.Holds(transform.position, transform.position - transform.forward * goes, dt), ground, true);
+            transform.position = way.Keeps(Door.Holds(transform.position, transform.position - transform.forward * goes, dt), ground);
             Haste = Mathf.InverseLerp(WalksAt, RunsAt, Speed);
             Stride = Mathf.Repeat(Stride - goes / Round(Haste), 1f);
         }

@@ -48,12 +48,9 @@ namespace Drawdown
         public bool Good(ref Vector3 there, bool inSight, Predicate<Vector3> fits)
         {
             Vector3 at = there;
-            if (!Footpath.Beyond(at) && NavMesh.SamplePosition(wren.position, out NavMeshHit hers, 3f, NavMesh.AllAreas))
+            if (!Footpath.Beyond(at) && NavMesh.SamplePosition(wren.position, out _, 3f, NavMesh.AllAreas))
             {
-                if (!NavMesh.SamplePosition(at, out NavMeshHit its, 3f, NavMesh.AllAreas)) return false;
-                at = its.position;
-                path ??= new NavMeshPath();
-                if (!NavMesh.CalculatePath(at, hers.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) return false;
+                if (!Footpath.Leads(at, wren.position, 3f, path ??= new NavMeshPath(), out at)) return false;
             }
             else if (!inSight && !WayIsClear(at)) return false;
             if (!Physics.Raycast(at + Vector3.up * 1.5f, Vector3.down, out RaycastHit floor, 4f, solid, QueryTriggerInteraction.Ignore)) return false;

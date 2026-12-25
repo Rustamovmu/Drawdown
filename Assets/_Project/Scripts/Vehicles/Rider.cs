@@ -40,7 +40,7 @@ namespace Drawdown
             float best = Reach;
             foreach (Vehicle one in Vehicle.All)
             {
-                if (one.Occupied || one.transform.up.y < 0.6f) continue;
+                if (one.Occupied || one.Barred || one.transform.up.y < 0.6f) continue;
                 float away = one.From(transform.position);
                 if (away >= best) continue;
                 best = away;

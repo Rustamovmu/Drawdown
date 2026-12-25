@@ -17,7 +17,7 @@ namespace Drawdown.EditorTools
             patch.transform.localScale = new Vector3(size.x, 1f, size.y);
             patch.GetComponent<MeshFilter>().sharedMesh = Patch();
             var part = patch.GetComponent<MeshRenderer>();
-            var material = PellLakeArt.LoadOrCreate("Shade " + Mathf.RoundToInt(dark * 100f) + (town == Town.Both ? " in both towns" : ""), Shader.Find("Drawdown/Shade"));
+            var material = PellLakeArt.LoadOrCreate("Shade " + Mathf.RoundToInt(dark * 100f) + (town == Town.Both ? " in both towns" : town == Town.LowTown ? " in Low Town" : ""), Shader.Find("Drawdown/Shade"));
             material.SetColor("_Tint", new Color(0.015f, 0.014f, 0.018f, dark));
             material.SetFloat("_World", (float)town);
             EditorUtility.SetDirty(material);

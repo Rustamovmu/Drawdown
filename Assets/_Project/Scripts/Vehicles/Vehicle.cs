@@ -38,6 +38,17 @@ namespace Drawdown
         public float CameraDistance => cameraDistance;
         /// <summary>One sits on it rather than in it, with a foot on each side.</summary>
         public bool Astride => astride;
+        /// <summary>It goes by her own strength, so there is a hard way of doing it.</summary>
+        public virtual bool ByStrength => astride;
+        /// <summary>The lake carries it.</summary>
+        public virtual bool Floats => false;
+        /// <summary>How far she leans forwards in it, in degrees, if that is not the same all the time.</summary>
+        public virtual float? LeansBy => null;
+        /// <summary>Nobody may get in just now.</summary>
+        public bool Barred { get; set; }
+        /// <summary>From there somebody could reach in and get hold of her.</summary>
+        public virtual bool InReach(Vector3 hands) => false;
+        protected SoundCue Sound => sound;
 
         /// <summary>Metres a second the way it looks; less than nothing backwards.</summary>
         public abstract float Speed { get; }
@@ -92,20 +103,22 @@ namespace Drawdown
         }
 
         /// <summary>The first door with room outside it.</summary>
-        public bool WayOut(out Vector3 feet)
+        public virtual bool WayOut(out Vector3 feet)
         {
             foreach (Transform door in doors)
             {
                 Vector3 above = new Vector3(door.position.x, door.position.y + 1f, door.position.z);
                 if (!Physics.Raycast(above, Vector3.down, out RaycastHit floor, 1f + Down, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
                 feet = floor.point + Vector3.up * 0.03f;
-                if (floor.normal.y < 0.6f || !Room(feet)) continue;
+                if (floor.normal.y < 0.6f || !CanStand(feet) || !Room(feet)) continue;
                 Vector3 inside = seat.position, way = feet + Vector3.up * (Knee + Shoulders) - inside;
                 if (!Blocked(inside, way)) return true;
             }
             feet = Vector3.zero;
             return false;
         }
+
+        protected virtual bool CanStand(Vector3 feet) => true;
 
         static readonly Collider[] around = new Collider[12];
         static readonly RaycastHit[] between = new RaycastHit[12];

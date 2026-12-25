@@ -14,17 +14,16 @@ namespace Drawdown
         const int Cells = 24; // squares along one side of a piece
         const float RoadLift = 0.045f;
 
-        [SerializeField] Material land, tarmac, track, water;
+        [SerializeField] Material land, tarmac, track;
 
         Transform built;
         static readonly int Flood = Shader.PropertyToID("_FloodLine");
 
-        public void Configure(Material ofLand, Material ofTarmac, Material ofTrack, Material ofWater)
+        public void Configure(Material ofLand, Material ofTarmac, Material ofTrack)
         {
             land = ofLand;
             tarmac = ofTarmac;
             track = ofTrack;
-            water = ofWater;
             Build();
         }
 
@@ -74,7 +73,6 @@ namespace Drawdown
             for (int i = 0; i < wide - 1; i += Cells)
                 for (int k = 0; k < deep - 1; k += Cells) Piece(heights, kinds, i, k, Mathf.Min(Cells, wide - 1 - i), Mathf.Min(Cells, deep - 1 - k));
             foreach (var road in Land.Roads) Ribbon(road);
-            Lake();
         }
 
         void Piece(float[,] heights, Color32[,] kindsHere, int i0, int k0, int wide, int deep)
@@ -151,21 +149,6 @@ namespace Drawdown
             var strip = Add(road.Name, points, normals, null, along, triangles, road.Surface == Surface.Road ? tarmac : track);
             strip.GetComponent<MeshFilter>().sharedMesh.RecalculateNormals();
             strip.AddComponent<SurfaceTag>().surface = road.Surface;
-        }
-
-        void Lake()
-        {
-            var points = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var triangles = new List<int>();
-            foreach (var corner in new[] { (8f, 118f), (Land.DamX, 118f), (8f, 276f), (Land.DamX, 276f) })
-            {
-                points.Add(new Vector3(corner.Item1, Land.WaterY, corner.Item2));
-                normals.Add(Vector3.up);
-            }
-            triangles.AddRange(new[] { 0, 2, 3, 0, 3, 1 });
-            var lake = Add("What is left of the lake", points, normals, null, null, triangles, water);
-            Remove(lake.GetComponent<Collider>());
         }
 
         GameObject Add(string name, List<Vector3> points, List<Vector3> normals, List<Color32> kinds, List<Vector2> along, List<int> triangles, Material material)

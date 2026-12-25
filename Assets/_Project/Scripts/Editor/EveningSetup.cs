@@ -282,7 +282,7 @@ namespace Drawdown.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        static GameObject Puddle(string name, Transform parent, Vector3 at, float yaw)
+        internal static GameObject Puddle(string name, Transform parent, Vector3 at, float yaw)
         {
             var it = Model("Puddle", parent, at + Vector3.up * 0.012f, Quaternion.Euler(0f, yaw, 0f));
             it.name = name;

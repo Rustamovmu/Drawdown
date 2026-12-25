@@ -24,7 +24,8 @@ namespace Drawdown
             Vehicle riding = rider.Riding, near = rider.Near;
             since = riding != last ? 0f : since + Time.deltaTime;
             last = riding;
-            if (riding != null && since < Explains) Say(("E", riding.Astride ? "GET OFF" : "GET OUT"), (riding.Astride ? "SHIFT" : "SPACE", riding.Astride ? "PEDAL HARD" : "HANDBRAKE"), ("Q", riding.Astride ? "BELL" : "HORN"));
+            if (riding is Rowboat && since < Explains) Say(("W", "ROW SOFTLY"), ("SHIFT", "ROW HARD"), ("E", "GET OUT"));
+            else if (riding != null && since < Explains) Say(("E", riding.Astride ? "GET OFF" : "GET OUT"), (riding.Astride ? "SHIFT" : "SPACE", riding.Astride ? "PEDAL HARD" : "HANDBRAKE"), ("Q", riding.Astride ? "BELL" : "HORN"));
             else if (riding == null && near != null && (handy == null || handy.Near == null)) Say(("E", near.Astride ? "GET ON" : "GET IN"));
             else Say();
         }

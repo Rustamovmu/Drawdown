@@ -79,11 +79,11 @@ namespace Drawdown.Tests
         {
             yield return null;
             foreach (var one in Object.FindObjectsByType<Vehicle>(FindObjectsSortMode.None))
-                foreach (var part in one.GetComponentsInChildren<MeshRenderer>().Where(r => r.name != "Shade"))
+                foreach (var part in one.GetComponentsInChildren<MeshRenderer>().Where(r => r.name != "Shade" && r.GetComponentsInParent<Transform>().All(t => t.name != "What keeps the lake out")))
                     foreach (var material in part.sharedMaterials)
                     {
-                        Assert.AreEqual("Drawdown/Lifelike", material.shader.name, one.name + ": " + part.name);
-                        Assert.AreEqual((float)Town.PellLake, material.GetFloat("_World"));
+                        if (!one.Floats) Assert.AreEqual("Drawdown/Lifelike", material.shader.name, one.name + ": " + part.name); // the boat is painted wood
+                        Assert.AreEqual((float)Town.PellLake, material.GetFloat("_World"), one.name + ": " + part.name);
                     }
         }
 

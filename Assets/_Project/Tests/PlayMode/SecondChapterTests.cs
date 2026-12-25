@@ -171,12 +171,13 @@ namespace Drawdown.Tests
             Assert.IsTrue(chapter.Happened.HasFlag(Fact.HeardNell));
             Assert.IsFalse(said.Any(s => s.Trim().EndsWith(":")), "somebody opens their mouth and says nothing");
 
-            // And the town is still there.
+            // It goes on, and it is Friday.
             yield return Press(Key.E);
-            yield return Until(() => chapter.Now == Chapter.Part.Playing, 1f, "she cannot walk on");
+            yield return Until(() => chapter.Now == Chapter.Part.Between, 2f, "it does not go on");
+            yield return Until(() => chapter.Now == Chapter.Part.Playing, 12f, "Friday never comes");
             yield return Wait(1.5f);
             Assert.Less(Vector3.Distance(Camera.main.transform.position, wren.transform.position), 5f, "the camera has not come back to her");
-            Assert.AreEqual("", chapter.Goal.Words);
+            Assert.AreEqual(Aim.MeetMina, chapter.Next);
         }
 
         [UnityTest]

@@ -15,7 +15,7 @@ namespace Drawdown
     /// <summary>
     /// The story, from the title to the last card. It watches what Wren does, remembers what matters,
     /// and lets people call her, talk to her and wait for her. Without it the town is still there, only without a story.
-    /// What belongs to the second evening alone is in <see cref="SecondEvening"/>.
+    /// What belongs to the second evening alone is in <see cref="SecondEvening"/>, and to the third in <see cref="ThirdEvening"/>.
     /// </summary>
     [DefaultExecutionOrder(20)] // after her weapon has decided which way she faces
     public class Chapter : MonoBehaviour
@@ -27,7 +27,9 @@ namespace Drawdown
         const float EveningIsSaid = 3.6f, EveningFades = 1.4f; // seconds, and a share each second
 
         /// <summary>What stands on the dark screen before an evening begins, and at the end of it.</summary>
-        static readonly string[][] Dates = { null, new[] { "THURSDAY, OCTOBER 22, 1987", "THE LIGHTS COME ON", "CHAPTER TWO" } };
+        static readonly string[][] Dates = { null, new[] { "THURSDAY, OCTOBER 22, 1987", "THE LIGHTS COME ON", "CHAPTER TWO" }, new[] { "FRIDAY, OCTOBER 23, 1987", "THE REFILL", "CHAPTER THREE" } };
+        /// <summary>Who calls first that evening.</summary>
+        static readonly string[] FirstCalls = { "Called", "LampsStayedOn", "WaterIsBack" };
         static readonly string[][] Cards =
         {
             new[] { "END OF CHAPTER ONE", "THE POEM IS CROSSING THE BAR, BY ALFRED TENNYSON.", "IT WAS READ BY DAVID WALES, FOR LIBRIVOX." },
@@ -52,9 +54,10 @@ namespace Drawdown
         [SerializeField] SoundCue[] sounds = new SoundCue[0];
         [Tooltip("Where the first steps out on the mud are.")]
         [SerializeField] Transform mud;
-        [Tooltip("Where she stands again after a break: at the start, at the radio station, where the road is thin, and outside the garage.")]
-        [SerializeField] Transform[] returns = new Transform[4];
+        [Tooltip("Where she stands again after a break: at the start, at the radio station, where the road is thin, outside the garage, by the water, and at the foot of the dam.")]
+        [SerializeField] Transform[] returns = new Transform[6];
         [SerializeField] SecondEvening thursday;
+        [SerializeField] ThirdEvening friday;
 
         [Header("Talking")]
         [SerializeField] DialogueRunner overTheAir;
@@ -85,7 +88,7 @@ namespace Drawdown
         [SerializeField] Pack pack;
         [SerializeField] VoicePage microphone;
 
-        static readonly string[] Thoughts = { "Tore", "Murmur", "BrokeOff", "TheTapeRan", "HeIsGone" }; // nobody hears those
+        static readonly string[] Thoughts = { "Tore", "Murmur", "BrokeOff", "TheTapeRan", "HeIsGone", "UnderTheBoat", "SomebodyIsHere", "OnlyAPuddle", "NotHer", "CloserToTheCottage" }; // nobody hears those
 
         readonly Queue<string> calls = new Queue<string>();
         readonly Queue<string> voices = new Queue<string>(); // whom Odell still has to tell her about; that keeps
@@ -138,6 +141,7 @@ namespace Drawdown
             Loud = PlayerPrefs.GetInt("sound", 10);
             title.alpha = card.alpha = evening.alpha = 0f;
             thursday.Belongs(this, roll);
+            friday.Belongs(this, roll);
             crossing.Sleeping = true;
 
             facing.AddCommandHandler("happened", (Action<string>)(fact => Happen((Fact)Enum.Parse(typeof(Fact), fact))));
@@ -245,6 +249,7 @@ namespace Drawdown
             SavedGame.Forget();
             happened = 0;
             thursday.Set(happened);
+            friday.Set(happened);
             untilCall = FirstCall;
             Play();
             Call("Called");
@@ -276,13 +281,14 @@ namespace Drawdown
             crossing.Sleeping = !happened.HasFlag(Fact.HasTheBell);
             saidMud = happened.HasFlag(Fact.HasTheBell);
             thursday.Set(happened);
-            if (happened.HasFlag(Fact.ToldAda)) ending.LeaveTheLampsGreen();
-            if (happened.HasFlag(Fact.ToldAda) && !happened.HasFlag(Fact.MetGus))
+            friday.Set(happened);
+            if (happened.HasFlag(Fact.ToldAda) && !happened.HasFlag(Fact.HeNodded)) ending.LeaveTheLampsGreen();
+            if (happened.HasFlag(Fact.ToldAda) && !happened.HasFlag(Fact.MetGus) || happened.HasFlag(Fact.HeardNell) && !happened.HasFlag(Fact.MetMina))
             {
                 StartCoroutine(NextEvening());
                 return;
             }
-            StandAt(returns[happened.HasFlag(Fact.MetGus) ? 3 : happened.HasFlag(Fact.HasTheNotice) ? 2 : happened.HasFlag(Fact.MetOdell) ? 1 : 0]);
+            StandAt(returns[happened.HasFlag(Fact.Ashore) ? 2 : happened.HasFlag(Fact.AtTheDam) ? 5 : happened.HasFlag(Fact.HeardNell) ? 4 : happened.HasFlag(Fact.MetGus) ? 3 : happened.HasFlag(Fact.HasTheNotice) ? 2 : happened.HasFlag(Fact.MetOdell) ? 1 : 0]);
             untilCall = FirstCall;
             Play();
             if (happened == 0) Call("Called");
@@ -306,12 +312,13 @@ namespace Drawdown
             for (int i = 0; i < eveningLines.Length; i++) eveningLines[i].Words = lines[i];
             StandAt(returns[0]);
             thursday.Set(happened);
+            friday.Set(happened);
             for (; evening.alpha < 1f; evening.alpha += EveningFades * Time.deltaTime) yield return null;
             yield return new WaitForSeconds(EveningIsSaid);
             for (; evening.alpha > 0f; evening.alpha -= EveningFades * Time.deltaTime) yield return null;
             untilCall = FirstCall;
             Play();
-            Call("LampsStayedOn");
+            Call(FirstCalls[Story.Evening(happened) - 1]);
         }
 
         void Play()
@@ -411,6 +418,7 @@ namespace Drawdown
             adaTalks.Words = !Talking && Next == Aim.ShowAda ? "SHOW ADA THE NOTICE" : "";
             notice.Words = here && Next == Aim.FollowTheVoice ? "READ THE NOTICE" : "";
             thursday.Follow(Next, !here, !Talking);
+            friday.Follow(Next, !here, !Talking);
             if (!saidMud && Next == Aim.RecordTheBell && wren.transform.position.z > mud.position.z)
             {
                 saidMud = true;
@@ -425,13 +433,13 @@ namespace Drawdown
             cottage.OnAir = notYet && Now == Part.Playing && crossing.Here == Town.LowTown;
             station.Share = Talking && !listening ? 0.22f : 1f;
             chapel.Rings = Now == Part.Playing && crossing.Here == Town.PellLake && happened.HasFlag(Fact.MetOdell) && !happened.HasFlag(Fact.ToldAda);
-            score.Hushed = Now == Part.Ending || Now == Part.Card || Now == Part.Between || Talking || thursday.Busy;
+            score.Hushed = Now == Part.Ending || Now == Part.Card || Now == Part.Between || Talking || thursday.Busy || friday.Busy;
         }
 
         /// <summary>Whoever is listened to is not frightened. And nobody comes for her before Odell has warned her.</summary>
         void Frighten()
         {
-            bool alone = Now == Part.Playing && !paused && !reading && !Talking && !Looking && !wake.Happening && !thursday.Busy;
+            bool alone = Now == Part.Playing && !paused && !reading && !Talking && !Looking && !wake.Happening && !thursday.Busy && !friday.Busy;
             radio.Quiet = !alone || air.Speaker != "";
             director.Bold = happened.HasFlag(Fact.MetOdell);
             echo.Knows = happened.HasFlag(Fact.HasTheBell) ? 2 : 1; // whoever has been about for so long has talked to Ada over the fence
@@ -449,7 +457,7 @@ namespace Drawdown
                 case Aim.PlaySomethingFromHome:
                 case Aim.RecordSomethingFromHome: return crossing.transform;
                 case Aim.ShowAda: return ada.transform;
-                default: return thursday.PlaceOf(aim); // or she has to follow her ears
+                default: return Story.Evening(happened) == 3 ? friday.PlaceOf(aim) : thursday.PlaceOf(aim); // or she has to follow her ears
             }
         }
 
@@ -466,7 +474,7 @@ namespace Drawdown
             var kept = Story.Kept.Nothing;
             for (int i = 0; i < TapeRecorder.TapeCount; i++)
                 foreach (Tape.Mark mark in recorder.TapeAt(i).Marks)
-                    kept |= thursday.Keeps(mark.Cue) | (mark.Cue.town == Town.LowTown ? Story.Kept.Bell : mark.Cue.town == Town.PellLake ? Story.Kept.Home : Story.Kept.Nothing);
+                    kept |= thursday.Keeps(mark.Cue) | friday.Keeps(mark.Cue) | (mark.Cue.town == Town.LowTown ? Story.Kept.Bell : mark.Cue.town == Town.PellLake ? Story.Kept.Home : Story.Kept.Nothing);
             return kept;
         }
 
@@ -511,6 +519,7 @@ namespace Drawdown
                 Happen(Fact.CameHome);
                 Call("Home");
             }
+            friday.Arrive(town);
             goal.Remind();
         }
 
@@ -530,7 +539,7 @@ namespace Drawdown
 
         void Ring(float dt)
         {
-            if (Talking || Looking || thursday.Busy || wake.Happening || overTheAir.IsDialogueRunning)
+            if (Talking || Looking || thursday.Busy || friday.Busy || wake.Happening || overTheAir.IsDialogueRunning)
             {
                 untilCall = Mathf.Max(untilCall, BetweenCalls);
                 return;
@@ -683,24 +692,28 @@ namespace Drawdown
             if (Now == Part.Playing) StartCoroutine(End());
         }
 
-        /// <summary>Which chapter it is the end of: the first ends when Ada has heard everything, the second when Nell has.</summary>
+        /// <summary>Which chapter it is the end of: the first ends when Ada has heard everything, the second when Nell has been heard, and the third when he has heard her.</summary>
         IEnumerator End()
         {
-            bool first = !happened.HasFlag(Fact.MetGus);
+            int which = !happened.HasFlag(Fact.MetGus) ? 1 : !happened.HasFlag(Fact.HeardNell) ? 2 : 3;
             Now = Part.Ending;
+            if (which == 3) friday.Hush();
             HangUp();
             armed.PutAway();
             calls.Clear();
             goal.Aim("", null);
             yield return Darken(1f);
-            if (first) yield return ending.Play(wren, ada, air, () => blackGoal = 0f);
-            else yield return thursday.End(ada, air, () => blackGoal = 0f);
+            if (which == 1) yield return ending.Play(wren, ada, air, () => blackGoal = 0f);
+            else if (which == 2) yield return thursday.End(ada, air, () => blackGoal = 0f);
+            else yield return friday.End(ada, air, Darken, () => blackGoal = 0f);
             yield return Darken(1f);
-            if (!first) Happen(Fact.HeardNell);
-            for (int i = 0; i < cardLines.Length; i++) cardLines[i].Words = Cards[first ? 0 : 1][i];
+            if (which == 2) Happen(Fact.HeardNell);
+            if (which == 3) Happen(Fact.HeNodded);
+            string[] lines = which == 3 ? Story.LastCard(roll.Known.Count) : Cards[which - 1];
+            for (int i = 0; i < cardLines.Length; i++) cardLines[i].Words = lines[i];
             Now = Part.Card;
             card.alpha = 1f;
-            menu.Open(first ? new Menu.Row("GO ON", GoOn) : new Menu.Row("WALK ON", WalkOn), new Menu.Row("BACK TO THE TITLE", Restart), new Menu.Row("QUIT", Quit));
+            menu.Open(which < 3 ? new Menu.Row("GO ON", GoOn) : new Menu.Row("WALK ON", WalkOn), new Menu.Row("BACK TO THE TITLE", Restart), new Menu.Row("QUIT", Quit));
         }
 
         IEnumerator Darken(float to)
@@ -713,7 +726,8 @@ namespace Drawdown
         public void GoOn()
         {
             card.alpha = 0f;
-            ending.Finish(ada);
+            if (happened.HasFlag(Fact.HeardNell)) thursday.Finish();
+            else ending.Finish(ada);
             StartCoroutine(NextEvening());
         }
 
@@ -721,9 +735,11 @@ namespace Drawdown
         public void WalkOn()
         {
             card.alpha = 0f;
-            thursday.Finish();
+            friday.Finish(ada);
             input.LookAlong(wren.transform.eulerAngles.y);
+            untilCall = FirstCall;
             Play();
+            Call("TheLanterns");
         }
 
         // ---- stopping for a while ----

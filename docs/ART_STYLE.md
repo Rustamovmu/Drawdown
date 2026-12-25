@@ -186,6 +186,18 @@ A title, five steps and an end, about ten minutes: Odell calls, the bell goes on
 - **It is kept without asking** in Pell Lake whenever something has happened, never in Low Town.
 - **Two rows are enough.** `StoryTests.cs` checks that every line fits in them and can be written by hand.
 
+## The second and the third evening
+
+**Thursday: the lights come on.** Gus and Mina have a clue board in a garage, Mr. Crewe of the Water Authority has clean shoes in the mud, and the gate book has two people in it whom nobody counted. What is said is in `Chapter2.yarn`. Mr. Crewe always stands in a puddle. When he goes, only the puddle stays.
+
+**Friday: the refill.** The gates are closed again and the lake is back. What is said is in `Chapter3.yarn`, the order of things in `Story.cs` and `ThirdEvening.cs`, and everything is put in its place by `RefillSetup.cs`.
+
+- **The lake** (`Lake.cs`, `Lake.shader`) is one flat sheet; its waves are only light. It is clear at the shore, black after two metres, and ends where the ground comes up through it, never along a straight line. Wren cannot swim: over her knees it carries her back. What she throws in floats back to her.
+- **The rowboat** (`Rowboat.cs`) is real work: the oars pull her hands, she looks astern, and every stroke can be heard by whoever stands on the bottom. Slow strokes are quiet ones. A held boat has to be fought free.
+- **The landing stage** hangs on the dam under one lamp: rust, a red wheel, and water where the floor should be.
+- **The last round:** the Lamplighter cannot be fought. It can only hear Nell, and nod. Green turns to the yellow of a real flame, and that is the only warm light Low Town ever has.
+- **The end depends on the tapes.** One lantern goes up the hill for every voice Wren has found, and two for Elias and Nell. The same number of lanterns stands by the stone afterwards. Voices found later still get theirs.
+
 ## Fear
 
 - **Four moods, one after the other: quiet, unease, attack, rest.** Quiet is the longest. The first unease is always about nothing, and about one in three later on is too. Noise shortens the quiet: every shot is a dinner bell.

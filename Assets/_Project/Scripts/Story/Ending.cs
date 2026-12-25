@@ -29,12 +29,15 @@ namespace Drawdown
 
         readonly Dictionary<Vehicle, Pose> parked = new Dictionary<Vehicle, Pose>();
         int lit;
+        Color warm;
 
         public int Lit => lit;
+        public Transform AdaStands => adaStands;
 
         void Awake()
         {
             view.gameObject.SetActive(false);
+            warm = lamps[0].color;
             foreach (Vehicle one in FindObjectsByType<Vehicle>(FindObjectsInactive.Include, FindObjectsSortMode.None)) parked[one] = new Pose(one.transform.position, one.transform.rotation);
         }
 
@@ -119,6 +122,29 @@ namespace Drawdown
         {
             for (int i = 0; i < lamps.Length; i++) Turn(i);
         }
+
+        /// <summary>She stands at the top of the road again, and looks down to the lake.</summary>
+        public void Gather(Transform wren)
+        {
+            ClearTheRoad();
+            Stand(wren, wrenStands);
+            view.gameObject.SetActive(true);
+        }
+
+        /// <summary>Whoever goes up the hill has come this far. The lamps behind them burn as they did before.</summary>
+        public void BurnAsBefore(float z)
+        {
+            for (int i = 0; i < lamps.Length; i++)
+            {
+                if (lamps[i].color == warm || lamps[i].transform.position.z < z) continue;
+                lamps[i].color = warm;
+                poles[i].sharedMaterials = poles[i].sharedMaterials.Select(m => m == green ? amber : m).ToArray();
+                catches.transform.position = lamps[i].transform.position;
+                catches.PlayOneShot(catching, 0.5f);
+            }
+        }
+
+        public void LookAway() => view.gameObject.SetActive(false);
 
         /// <summary>The picture goes back to Wren, and he back to the lake.</summary>
         public void Finish(Townsperson ada)

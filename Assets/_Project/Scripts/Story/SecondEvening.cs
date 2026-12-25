@@ -75,14 +75,20 @@ namespace Drawdown
             behindHim.intensity = onHim.intensity = 0f;
             atTheBoard.gameObject.SetActive(false);
             gusTalks.Used += () => chapter.TalkTo(gus, chapter.Next == Aim.ShowGusTheBook ? "GusBook" : "Gus", null, mina);
-            creweTalks.Used += () => chapter.TalkTo(crewe, chapter.Happened.HasFlag(Fact.MetCrewe) ? "CreweAgain" : "Crewe", TheTapeRan);
+            creweTalks.Used += () =>
+            {
+                if (Story.Evening(chapter.Happened) == 2) chapter.TalkTo(crewe, chapter.Happened.HasFlag(Fact.MetCrewe) ? "CreweAgain" : "Crewe", TheTapeRan);
+            };
             looksAtTheBoard.Used += () =>
             {
                 atTheBoard.Lens.FieldOfView = clues.Fits(Camera.main, atTheBoard.transform.position);
                 chapter.LookAt(atTheBoard);
             };
             book.Used += () => chapter.Read(pages, TakeTheBook);
-            machine.Used += () => chapter.EndIt();
+            machine.Used += () =>
+            {
+                if (chapter.Next == Aim.PlayNell) chapter.EndIt();
+            };
             recorder.Played += Played;
             WorldSound.Made += Hear;
             Set(0);

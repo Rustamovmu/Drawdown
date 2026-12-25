@@ -173,6 +173,18 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator BesideTheGarageItStillFindsItsWay()
+        {
+            yield return Alone(new SavedGame { happened = Fact.MetOdell });
+            Put(new Vector3(0.5f, 40f, 24f), 0f);
+            yield return ItCalls();
+            yield return Wait(4f);
+            echo.transform.position = new Vector3(-13.35f, -1.53f, 21.87f); // two maps of where one can walk lie one above the other here
+            Sound(wren.transform.position, 60f);
+            yield return Until(() => echo.Now == Mood.Coming && Flat(echo.transform.position - wren.transform.position).magnitude < 3f, 30f, "it does not come");
+        }
+
+        [UnityTest]
         public IEnumerator CloseToHerOnlyItsHeadTurnsRound([Values(24f, 2f, -20f)] float where)
         {
             yield return Alone(new SavedGame { happened = Fact.MetOdell });

@@ -227,7 +227,7 @@ namespace Drawdown.Tests
                 bool onTheMap = NavMesh.SamplePosition(wren.transform.position, out NavMeshHit _, 3f, NavMesh.AllAreas);
                 Assert.IsTrue(onTheMap, "the town has no map");
                 if (onTheMap) Assert.IsTrue(NavMesh.SamplePosition(at, out NavMeshHit _, 0.6f, NavMesh.AllAreas), "it stands where nobody can walk: " + at);
-                Assert.IsFalse(Physics.Raycast(at + Vector3.up * 2.3f, Vector3.up, 6f), "it came through a roof: " + at);
+                Assert.IsFalse(Physics.Raycast(at + Vector3.up * 2.3f, Vector3.up, out RaycastHit roof, 6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && !roof.collider.name.StartsWith("Flock"), "it came through a roof: " + at);
                 Assert.That(Flat(at - wren.transform.position), Is.InRange(5f, 16f));
                 Vector3 seen = Camera.main.WorldToViewportPoint(at + Vector3.up);
                 Assert.IsFalse(seen.z > 0f && seen.x > 0f && seen.x < 1f, "she sees it appear");

@@ -123,6 +123,13 @@ namespace Drawdown
             if (from != null) transform.SetPositionAndRotation(from.position, from.rotation);
         }
 
+        /// <summary>From where they stand, at something else.</summary>
+        public void Look(Transform at, float up)
+        {
+            watched = at;
+            watchedAt = up;
+        }
+
         void Awake()
         {
             body = GetComponent<Animator>();

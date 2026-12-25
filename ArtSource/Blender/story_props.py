@@ -3,7 +3,7 @@
 blender --background --factory-startup --python story_props.py -- <raw folder> <project folder> <preview folder> [name ...]
 
 The raw folder holds, unpacked and each in a folder of its own, from polyhaven.com (CC0):
-  vintage_radio_transceiver, painted_wooden_stool, boombox, namaqualand_boulder_05
+  vintage_radio_transceiver, painted_wooden_stool, boombox, namaqualand_boulder_05, Lantern_01
 and in memorial/: tex/granite_tile_03_*.jpg (also polyhaven.com, CC0) and inscription.png (from ArtSource/Materials/make_inscription.py)
 Everything stands on its origin and has its front at -Y (Unity's +Z). Three pictures each, as in weapons.py.
 """
@@ -119,5 +119,13 @@ def memorial():
     return it, sheets
 
 
-weapons.MADE = {"OldSet": set_, "Stool": stool, "Loudspeaker": loudspeaker, "Memorial": memorial}
+def lantern():
+    """An old brass lantern, small enough that twenty of them may stand together. Its glass and its flame are made in the game."""
+    it = one_mesh("Lantern", bring("Lantern_01", ["Lantern_01"]), Matrix(), 0.075)
+    colour, bumps = picture(weapons.find("Lantern_01", "_brass_diff_1k")), picture(weapons.find("Lantern_01", "_brass_nor_gl_1k"), True)
+    metal, rough = (picture(weapons.find("Lantern_01", "_brass_%s_1k" % what), True)[:, :, 0] for what in ("metallic", "roughness"))
+    return it, [colour, bumps, np.dstack([metal, np.clip(rough + 0.12, 0, 1), np.ones_like(rough)])]
+
+
+weapons.MADE = {"Lantern": lantern, "OldSet": set_, "Stool": stool, "Loudspeaker": loudspeaker, "Memorial": memorial}
 weapons.main()

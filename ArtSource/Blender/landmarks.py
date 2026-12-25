@@ -320,10 +320,8 @@ def jetty():
     return m.finish(sag=0, lean=(0.07, 0), dirt_height=1.5, dirt_colour=mix(SILT, MUD, 0.5), dirt_most=0.6), 23.0, 2.6
 
 
-def rowboat():
-    """Tied up properly by somebody who thought the lake would still be there in the morning."""
-    m = Model("Rowboat", 101)
-    m.M = Matrix.Translation((0, 0, 0.0)) @ Matrix.Rotation(0.25, 4, "Y") @ Matrix.Rotation(-0.05, 4, "X")
+def hull(m):
+    """The boat herself, 3.5 metres long, her bow at -Y."""
     N, K, Lh = 10, 5, 3.5
 
     def at(i, j, inside=0.0, lap=0.0):
@@ -335,11 +333,11 @@ def rowboat():
 
     def mirror(p, s):
         return Vector((p.x * s, p.y, p.z))
-    hull, trim = mix(OXIDE, STONE, 0.12), ENAMEL
+    planks, trim = mix(OXIDE, STONE, 0.12), ENAMEL
     for s in (-1, 1):
         for j in range(K):
             for i in range(N):
-                shade = m.jit(trim if j == K - 1 else hull, 0.1)
+                shade = m.jit(trim if j == K - 1 else planks, 0.1)
                 q = [mirror(at(i, j, lap=0.014), s), mirror(at(i + 1, j, lap=0.014), s), mirror(at(i + 1, j + 1), s), mirror(at(i, j + 1), s)]
                 w = [mirror(at(i, j, 0.03), s), mirror(at(i + 1, j, 0.03), s), mirror(at(i + 1, j + 1, 0.03), s), mirror(at(i, j + 1, 0.03), s)]
                 m.poly(q if s > 0 else q[::-1], shade)
@@ -358,6 +356,13 @@ def rowboat():
         side = [at(i, j / 8, 0.05) for j in range(8 * K + 1)]
         wide = 2 * min(side, key=lambda q: abs(q.z - 0.29)).x - 0.02
         m.box((0, p.y, 0.31), (wide, 0.24, 0.03), m.jit(DRY, 0.1))
+
+
+def rowboat():
+    """Tied up properly by somebody who thought the lake would still be there in the morning."""
+    m = Model("Rowboat", 101)
+    m.M = Matrix.Translation((0, 0, 0.0)) @ Matrix.Rotation(0.25, 4, "Y") @ Matrix.Rotation(-0.05, 4, "X")
+    hull(m)
     m.tube([(0.42, -1.25, 0.2), (0.1, 1.15, 0.45)], 0.022, m.jit(DRY), 6)
     m.box((0.07, 1.42, 0.475), (0.13, 0.62, 0.02), m.jit(DRY), rot=(0.1, 0, 0.13))
     m.M = Matrix.Identity(4)

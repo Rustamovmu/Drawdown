@@ -162,7 +162,7 @@ namespace Drawdown
                 Vector3 apart = Footpath.Flat(next - other.transform.position);
                 if (apart.sqrMagnitude < Elbows * Elbows && apart.sqrMagnitude > 0.0001f) next += apart.normalized * ((Elbows - apart.magnitude) * Mathf.Min(1f, 6f * dt));
             }
-            transform.position = Footpath.OnGround(Door.Holds(transform.position, next, dt * 0.5f), ground, true);
+            transform.position = way.Keeps(Door.Holds(transform.position, next, dt * 0.5f), ground);
         }
 
         void Stop() => Speed = Mathf.MoveTowards(Speed, 0f, Halts * dt);

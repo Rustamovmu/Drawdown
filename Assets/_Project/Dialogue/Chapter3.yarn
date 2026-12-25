@@ -1,0 +1,130 @@
+title: WaterIsBack
+tags: air
+---
+Odell: Wren? They opened the upper gates at noon. The lake is back, right up to the boat ramp.
+Odell: Old Pell is under it again, lamps and all. I can see them burning from my roof.
+Gus: I did the math. If it rises all night, nobody down there gets out. Ever. Over.
+Gus: There's an old gate at the foot of the dam. Gate two. It has a hand wheel, and it lets water out. Over.
+Odell: It's on the water side. You can't get to it from the road.
+Mina: So it's a good thing I have a boat. I'm at the shore. Bring a sweater.
+===
+title: Mina
+---
+Mina: You came. I told my mom I'm at choir practice.
+Wren: You're in the choir?
+Mina: No. It was the first word I could think of.
+Mina: This is Patience. My dad built her. He dived in this lake for nine years, and he never liked it once.
+-> Why not?
+    Mina: He said it's hard to work when somebody down there is holding a lamp for you.
+-> Aren't you coming with me?
+    Mina: Two of us are heavy, and heavy is loud. I'll hold the light, so you can find your way back.
+-> I can't swim.
+    Mina: Then stay in the boat. That's really the whole trick.
+Mina: They're standing on the bottom, all the way out. Where it's shallow, you can see their heads.
+Mina: So row softly. And if one of them gets its hands on the boat, fight it until it lets go.
+Wren: And then I turn the wheel.
+Mina: And then this. Gus cut it for you. It's the end of Nell's tape, the part where she asks him.
+Wren: Asks him what?
+Mina: To nod to her. That's all she wants.
+Mina: You can't stop him. Everybody has tried. But nobody has tried his kid.
+<<happened MetMina>>
+===
+title: OnTheWater
+tags: air
+---
+Mina: Long and slow, Wren. Fast is for when it's too late.
+===
+title: UnderTheBoat
+tags: thought
+---
+Wren: There's a light under the boat. It's walking.
+===
+title: TheWheel
+tags: air
+---
+Gus: Are you there? Is there a wheel? There has to be a wheel. Over.
+Wren: There's a wheel. Nobody has turned it since 1954.
+Gus: Then it's going to scream. Turn it anyway. Over.
+===
+title: SomebodyIsHere
+tags: thought
+---
+Wren: The water's going down.
+Wren: And somebody is standing behind me. I can hear him drip.
+===
+title: CreweCounts
+---
+Mr. Crewe: Good evening, Wren. That gate belongs to the Authority.
+Wren: You closed them early. Then you went down to look, and you never came back up.
+Mr. Crewe: Fifty-seven people lived here. Forty-one came up the hill. I counted them myself.
+Mr. Crewe: I only went down to see about the rest. One likes to be exact.
+Mr. Crewe: I have stood at that door for thirty-three years, and nobody would tell me. How many, Wren?
+-> Fifty-seven.
+    Mr. Crewe: That is what I wrote. It was the easier number.
+    Wren: It's wrong. You know it's wrong.
+-> Sixteen.
+    Mr. Crewe: So the stone says. I read it every night. It never comes out right.
+    Wren: Because you left two of them off.
+-> Eighteen.
+    Mr. Crewe: The stone says sixteen.
+    Wren: The stone got it from you.
+Wren: Sixteen names. And the man with the lamp, who went back for them. And his daughter. She was nine.
+Mr. Crewe: Lindqvist and child. On duty. I wrote 'to follow.'
+Wren: That makes eighteen.
+Mr. Crewe: Eighteen. Yes. That is what it always came to.
+Mr. Crewe: Thank you, Wren. You will excuse me. I have to write that down.
+<<happened ToldCrewe>>
+===
+title: OnlyAPuddle
+tags: thought
+---
+Wren: He's gone. No shoes this time. Just the puddle.
+===
+title: TheOldLine
+tags: air
+---
+Odell: Wren? The request line is ringing. The old one. They cut that line in 1954.
+Odell: I'm putting it on the air. Don't anybody breathe.
+Nell: Every night at teatime.
+Wren: Nell?
+Nell: With lantern and with ladder.
+Wren: I know. He's still going round. He can't stop.
+Nell: See a little child. See a little child.
+Odell: It's dead. There's nothing in the wall but a cut wire.
+Gus: Those were words from the tape. It's all she has left. Hers was the first voice it ever took. Over.
+Gus: So if something over there calls with her voice, it's not her. Okay? It's not her. Over.
+===
+title: BackOnLand
+tags: air
+---
+Mina: You're back. You're soaked. You're back.
+Gus: The lake's falling. He's out on his round again. Over.
+Gus: Go where the road is green and play her. Then go to their house, and play her again. Over.
+Mina: The cottage with the radio. That's where they lived.
+===
+title: NellIsGone
+tags: air
+---
+Gus: Did you tape over Nell? It's fine. I'm not upset. I'm lying on the floor. Over.
+Gus: The reel is still on Odell's machine, in the garage. Make another copy. Over.
+===
+title: NotHer
+tags: thought
+---
+Wren: That's a little girl. That's the voice on the tape.
+Wren: And it isn't her. He has followed it for thirty-three years, and it was never her.
+===
+title: CloserToTheCottage
+tags: thought
+---
+Wren: He can't hear her from here. I have to get closer to the cottage.
+===
+title: TheLanterns
+tags: air
+---
+Odell: The lamps on our street went out this morning. All by themselves, the way lamps do.
+Odell: And there are lanterns down at the stone. Nobody put them there. I asked everybody.
+Gus: I counted them. Twice. Over.
+Mina: You can stop saying over now.
+Gus: I know. Over.
+===

@@ -18,6 +18,7 @@ namespace Drawdown
         const float EachPull = 0.2f, ClosesAgain = 0.25f;   // of what it takes, for each try and for each second
 
         PlayerMotor motor;
+        Rider rider;
         IHoldsOn holder;
 
         public bool Held => holder != null;
@@ -28,7 +29,11 @@ namespace Drawdown
 
         public event Action Seized, Freed;
 
-        void Awake() => motor = GetComponent<PlayerMotor>();
+        void Awake()
+        {
+            motor = GetComponent<PlayerMotor>();
+            rider = GetComponent<Rider>();
+        }
 
         /// <summary>False if its hands close on nothing.</summary>
         public bool Seize(IHoldsOn by)
@@ -68,6 +73,7 @@ namespace Drawdown
             if (!Held) return;
             Share = Mathf.Max(0f, Share - ClosesAgain * deltaTime);
             motor.Plant(0.1f);
+            if (rider != null && rider.Riding != null) return; // she sits, and stays sitting
             Vector3 there = Vector3.ProjectOnPlane(holder.At - transform.position, Vector3.up);
             if (there.sqrMagnitude > 0.01f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(there), 420f * deltaTime);
         }

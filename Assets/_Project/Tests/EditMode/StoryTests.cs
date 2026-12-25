@@ -18,6 +18,8 @@ namespace Drawdown.Tests
         const Fact Bell = Fact.MetOdell | Fact.HasTheBell, Over = Bell | Fact.WasInLowTown;
         const Fact First = Over | Fact.HasTheNotice | Fact.CameHome | Fact.ToldAda;
         const Fact Asked = First | Fact.MetGus, Water = Asked | Fact.MetCrewe | Fact.HeardTheWater, Alone = Water | Fact.CreweLeft;
+        const Fact Second = Alone | Fact.HasTheGateBook | Fact.ShowedGus | Fact.HeardNell;
+        const Fact Afloat = Second | Fact.MetMina, Under = Afloat | Fact.AtTheDam, Falling = Under | Fact.GateOpen, Told = Falling | Fact.ToldCrewe, Back = Told | Fact.Ashore;
         const Kept Nothing = Kept.Nothing;
 
         [TestCase((Fact)0, false, Nothing, ExpectedResult = Aim.MeetOdell)]
@@ -41,7 +43,21 @@ namespace Drawdown.Tests
         [TestCase(Alone | Fact.HasTheGateBook, false, Nothing, ExpectedResult = Aim.ShowGusTheBook)]
         [TestCase(Asked | Fact.HasTheGateBook, false, Nothing, ExpectedResult = Aim.ShowGusTheBook, TestName = "SheGotInAnotherWayAndNeedsNoSiren")]
         [TestCase(Alone | Fact.HasTheGateBook | Fact.ShowedGus, false, Nothing, ExpectedResult = Aim.PlayNell)]
-        [TestCase(Alone | Fact.HasTheGateBook | Fact.ShowedGus | Fact.HeardNell, false, Kept.Bell | Kept.Home, ExpectedResult = Aim.None)]
+        // Friday.
+        [TestCase(Second, false, Kept.Bell | Kept.Home, ExpectedResult = Aim.MeetMina)]
+        [TestCase(Second, false, Kept.Nell | Kept.Bell, ExpectedResult = Aim.MeetMina, TestName = "MinaComesFirstEvenIfSheHasNellAlready")]
+        [TestCase(Afloat, false, Nothing, ExpectedResult = Aim.RowToTheDam)]
+        [TestCase(Under, false, Nothing, ExpectedResult = Aim.OpenTheGate)]
+        [TestCase(Falling, false, Nothing, ExpectedResult = Aim.TellCrewe)]
+        [TestCase(Told, false, Nothing, ExpectedResult = Aim.RowBack)]
+        [TestCase(Back, false, Kept.Nell | Kept.Bell, ExpectedResult = Aim.PlayNellOutside)]
+        [TestCase(Back, false, Kept.Bell, ExpectedResult = Aim.CopyNell, TestName = "SheHasRecordedOverNell")]
+        [TestCase(Back, true, Kept.Nell | Kept.Bell, ExpectedResult = Aim.LetHimHearHer)]
+        [TestCase(Back, true, Kept.Bell | Kept.Home, ExpectedResult = Aim.PlaySomethingFromHome, TestName = "InLowTownWithoutNellSheHasToGoBackForHer")]
+        [TestCase(Back, true, Kept.Bell, ExpectedResult = Aim.RecordSomethingFromHome, TestName = "InLowTownWithoutAnythingSheStillGetsHome")]
+        [TestCase(Afloat, true, Kept.Nell | Kept.Bell | Kept.Home, ExpectedResult = Aim.PlaySomethingFromHome, TestName = "HeDoesNotComeForNellBeforeTheGateIsOpen")]
+        [TestCase(Back | Fact.HeNodded, false, Kept.Nell | Kept.Bell, ExpectedResult = Aim.None)]
+        [TestCase(Back | Fact.HeNodded, true, Kept.Nell | Kept.Bell | Kept.Home, ExpectedResult = Aim.PlaySomethingFromHome, TestName = "AfterTheEndSheCanStillGoOverAndComeBack")]
         [TestCase(First, true, Kept.Bell, ExpectedResult = Aim.RecordSomethingFromHome, TestName = "OnThursdaySheStillNeedsSomethingFromHomeToComeBack")]
         [TestCase(Water, true, Kept.Home, ExpectedResult = Aim.PlaySomethingFromHome, TestName = "OnThursdaySheStillComesBackWithSomethingFromHome")]
         public Aim WhatComesNext(Fact happened, bool inLowTown, Kept onTape) => Story.Next(happened, inLowTown, onTape);
@@ -50,6 +66,8 @@ namespace Drawdown.Tests
         [TestCase(Over | Fact.HasTheNotice, ExpectedResult = 1)]
         [TestCase(First, ExpectedResult = 2)]
         [TestCase(Alone, ExpectedResult = 2)]
+        [TestCase(Second, ExpectedResult = 3)]
+        [TestCase(Back | Fact.HeNodded, ExpectedResult = 3)]
         public int WhichEveningItIs(Fact happened) => Story.Evening(happened);
 
         [Test]
@@ -57,6 +75,24 @@ namespace Drawdown.Tests
         {
             SavedGame old = SavedGame.Read("{\"version\":1,\"happened\":63,\"selected\":1,\"tapes\":[],\"weapons\":[],\"taken\":[]}");
             Assert.AreEqual(Aim.ShowGusTheNotice, Story.Next(old.happened, false, Nothing));
+        }
+
+        [Test]
+        public void AnEveningSavedAfterTheSecondChapterGoesOnWithTheThird()
+        {
+            SavedGame old = SavedGame.Read("{\"version\":1,\"happened\":130111,\"selected\":1,\"tapes\":[],\"weapons\":[],\"taken\":[]}");
+            Assert.AreEqual(Aim.MeetMina, Story.Next(old.happened, false, Nothing));
+        }
+
+        [TestCase(0, "2 OF 18 CAME UP THE HILL.", "16 ARE STILL DOWN THERE.")]
+        [TestCase(9, "11 OF 18 CAME UP THE HILL.", "7 ARE STILL DOWN THERE.")]
+        [TestCase(15, "17 OF 18 CAME UP THE HILL.", "ONE IS STILL DOWN THERE.")]
+        [TestCase(16, "ALL 18 CAME UP THE HILL.", "NOBODY IS DOWN THERE ANY MORE.")]
+        public void TheLastCardCountsWhoCameUp(int voices, string came, string left)
+        {
+            Assert.AreEqual(18, Lost.All.Length + 2, "Elias and Nell stand on no list");
+            CollectionAssert.AreEqual(new[] { "END OF CHAPTER THREE", came, left }, Story.LastCard(voices));
+            Assert.IsTrue(Story.LastCard(voices).All(l => l.All(HandAlphabet.CanWrite)));
         }
 
         [Test]
@@ -74,10 +110,11 @@ namespace Drawdown.Tests
 
         [TestCase("Chapter1", 50, 6)]
         [TestCase("Chapter2", 60, 6)]
+        [TestCase("Chapter3", 60, 6)]
         public void EveryLineOfTheChapterFitsOnTheScreen(string chapter, int atLeast, int answers)
         {
             string text = File.ReadAllText("Assets/_Project/Dialogue/" + chapter + ".yarn");
-            var said = Regex.Matches(text, @"^\s*(Odell|Wren|Ada|Gus|Mina|Mr. Crewe): (.+)$", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[2].Value.Trim()).ToArray();
+            var said = Regex.Matches(text, @"^\s*(Odell|Wren|Ada|Gus|Mina|Mr. Crewe|Nell): (.+)$", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[2].Value.Trim()).ToArray();
             Assert.Greater(said.Length, atLeast, "the chapter is almost silent");
             Assert.AreEqual(Regex.Matches(text, @"^\s*[A-Z][A-Za-z. ]*: ", RegexOptions.Multiline).Count, said.Length, "somebody speaks whom nobody knows");
             foreach (string line in said)
@@ -102,6 +139,7 @@ namespace Drawdown.Tests
             Assert.IsNotNull(project, "there is no Yarn project");
             CollectionAssert.IsSubsetOf(new[] { "Called", "Odell", "OdellRecordTheBell", "OdellPlayTheBell", "OdellShowAda", "Lakebed", "BellOnTape", "OverThere", "Tore", "Home", "Ada" }, project.NodeNames);
             CollectionAssert.IsSubsetOf(new[] { "LampsStayedOn", "Gus", "Crewe", "CreweAgain", "TheTapeRan", "OnlyWater", "SirenOnTape", "HeIsGone", "TheBook", "GusBook" }, project.NodeNames);
+            CollectionAssert.IsSubsetOf(new[] { "WaterIsBack", "Mina", "OnTheWater", "UnderTheBoat", "TheWheel", "SomebodyIsHere", "CreweCounts", "OnlyAPuddle", "TheOldLine", "BackOnLand", "NellIsGone", "NotHer", "CloserToTheCottage", "TheLanterns" }, project.NodeNames);
         }
 
         [Test]

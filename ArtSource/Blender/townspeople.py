@@ -16,7 +16,7 @@ FOLK = os.path.join(PROJECT, "Assets", "_Project", "Art", "People", "Folk")
 CAST = {"Sheriff": "Security_Male_01", "Hale": "Construction_Male_02", "Rosa": "Female_Adult_01", "Holt": "Delivery_Male_01", "Bram": "Male_Adult_05", "Ada": "Business_Female_02",
         "Lyle": "Male_Adult_03", "June": "Female_Adult_09", "Dell": "Male_Adult_12", "Emmett": "Male_Adult_13", "Pete": "Wood_Male_01",
         "Odell": "Male_Adult_10", "Hollis": "Male_Adult_14", "Joe": "Male_Adult_02", "Vera": "Female_Adult_14", "Rick": "Male_Adult_20", "Connie": "Medical_Female_01",
-        "Mina": "Female_Child_02", "Gus": "Male_Child_01", "Crewe": "Business_Male_03"}
+        "Mina": "Female_Child_02", "Gus": "Male_Child_01", "Crewe": "Business_Male_03", "Elias": "Male_Adult_07"}
 # The recordings, and how many frames of each are kept.
 MOVES = {"Idle": ("idle_neutral_01", 300), "Breathe": ("idle_breathe_01", None), "LookAround": ("idle_look_around_01", None), "Wait": ("idle_waiting_01", 420),
          "TouchFace": ("idle_touch_face_01", None), "Talk1": ("gestic_talk_neutral_01", 420), "Talk2": ("gestic_talk_relaxed_01", 420), "Walk": ("walk_neutral", None),
@@ -53,6 +53,14 @@ def star(down, across, at, size):
     return side > 0
 
 
+def workwear(x):
+    """Blue jeans become the brown trousers of a man who went to work in 1954."""
+    blue = np.clip((x[..., 2] - x[..., 0]) / 0.06 - 0.2, 0, 1)[..., None]
+    grey = x[..., :3].mean(axis=2, keepdims=True)
+    x[..., :3] = x[..., :3] * (1 - blue) + np.clip(grey * np.array([0.98, 0.82, 0.64], x.dtype) * 0.9, 0, 1) * blue
+    return x
+
+
 def uniform(x):
     """The guard's grey becomes the tan of the Pell County sheriff, and his labels become stars."""
     h, w = x.shape[:2]
@@ -87,6 +95,8 @@ def keep_picture(source, name, bump=False):
         nx, ny = x[..., 0] - 0.5, x[..., 1] - 0.5
         if float((np.gradient(nx, axis=0) * np.gradient(ny, axis=1)).sum()) < 0:
             x[..., 1] = 1 - x[..., 1]
+    if name == "Elias_body":
+        x = workwear(x)
     if name == "Sheriff_body":
         x = uniform(x)
     for _ in range(1 if max(w, h) > 1024 else 0):  # half the size

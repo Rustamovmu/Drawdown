@@ -28,7 +28,7 @@ namespace Drawdown.EditorTools
         internal static Transform plots;
 
         // Amber means people, green means Old Pell. Nothing else gives off light.
-        static readonly Color Amber = new Color(1f, 0.62f, 0.28f);
+        internal static readonly Color Amber = new Color(1f, 0.62f, 0.28f);
         internal static readonly Color Green = new Color(0.45f, 1f, 0.72f);
 
         public static readonly Vector3[] OldPellLamps =
@@ -114,7 +114,8 @@ namespace Drawdown.EditorTools
             Slab("Pavement R", parent, 4.5f, 2f, 0.14f, Mat("Pavement", 0.42f, 0.41f, 0.39f), Surface.Road, MeetsTheCountyRoad + 1.5f);
 
             var country = Group("Country", parent).gameObject.AddComponent<LandGround>();
-            country.Configure(Mat("Country", 0.36f, 0.33f, 0.19f, 1f), Mat("County road", 0.16f, 0.16f, 0.17f, 2f), Mat("Back lane", 0.35f, 0.32f, 0.28f, 2f), Mat("Lake", 0.05f, 0.07f, 0.07f, 3f));
+            country.Configure(Mat("Country", 0.36f, 0.33f, 0.19f, 1f), Mat("County road", 0.16f, 0.16f, 0.17f, 2f), Mat("Back lane", 0.35f, 0.32f, 0.28f, 2f));
+            RefillSetup.Water(parent);
         }
 
         static void BuildBuildings(Transform parent)
@@ -189,6 +190,7 @@ namespace Drawdown.EditorTools
             PellLakeArt.Place("Jetty", built, new Vector3(9f, LakebedY, 85f), 0f, Surface.Wood);
             PellLakeArt.Place("Rowboat", built, new Vector3(4.2f, LakebedY, 112.5f), 40f, Surface.Wood).name = "Stranded rowboat";
             FearSetup.Stone(built, -7.7f, 85.6f);
+            RefillSetup.Shore();
         }
 
         static void BuildOldPell(Transform parent)

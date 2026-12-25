@@ -26,6 +26,8 @@ namespace Drawdown
         [SerializeField] SkinnedMeshRenderer body;
         [SerializeField] Light flame;
         [SerializeField] SoundCue step;
+        [Tooltip("What its lamp burned like when it was still a man.")]
+        [SerializeField] Color warm = new Color(1f, 0.62f, 0.27f);
         [SerializeField] AudioSource hum, feet, voice;
         [SerializeField] AudioClip notice, hunt, take, breaks;
         [SerializeField] ParticleSystem embers;
@@ -36,6 +38,7 @@ namespace Drawdown
         Animator moves;
         MaterialPropertyBlock paint;
         Color[] glow;
+        Color cold;
         float phase, seed, untilCreak = 4f, untilHuntCry, burning, lit = 1f;
         readonly Recoil recoil = new Recoil();
         int blows;
@@ -51,6 +54,7 @@ namespace Drawdown
             glow = new Color[materials.Length];
             for (int i = 0; i < materials.Length; i++)
                 glow[i] = materials[i].IsKeywordEnabled("_EMISSION") ? materials[i].GetColor(Emission) : Color.black;
+            cold = flame.color;
             burning = mind.Nearness;
             blows = mind.Blows;
         }
@@ -59,6 +63,8 @@ namespace Drawdown
         public float Bent => recoil.Bent;
         /// <summary>How bright its lamp is now, from 0 to about 1.</summary>
         public float Burning => burning;
+        /// <summary>0 while it burns green, 1 when it burns as it did in 1954.</summary>
+        public float Warmth { get; set; }
 
         void Update()
         {
@@ -133,6 +139,7 @@ namespace Drawdown
             if (reeling) flicker *= Mathf.PerlinNoise(t * 14f, seed) > 0.42f ? 1f : 0.25f;
             float level = Mathf.Max(0f, Mathf.LerpUnclamped(Dimmest, Brightest, burning)) * flicker * lit;
             flame.intensity = level;
+            flame.color = Color.Lerp(cold, warm, Warmth);
             flame.range = Mathf.LerpUnclamped(Shortest, Furthest, burning);
             hum.volume = Mathf.Lerp(QuietestHum, LoudestHum, burning) * lit;
             hum.pitch = 0.94f + 0.12f * burning;
@@ -141,7 +148,7 @@ namespace Drawdown
             for (int i = 0; i < glow.Length; i++)
             {
                 if (glow[i].maxColorComponent <= 0f) continue;
-                paint.SetColor(Emission, glow[i] * shine);
+                paint.SetColor(Emission, Color.Lerp(glow[i], warm * glow[i].maxColorComponent, Warmth) * shine);
                 body.SetPropertyBlock(paint, i);
             }
         }

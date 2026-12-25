@@ -209,12 +209,10 @@ namespace Drawdown
             {
                 there = home.Somewhere(dice);
                 there.y = prey.position.y;
-                if (NavMesh.SamplePosition(prey.position, out NavMeshHit hers, 1.5f, NavMesh.AllAreas))
+                if (NavMesh.SamplePosition(prey.position, out _, 1.5f, NavMesh.AllAreas))
                 {
                     if (!NavMesh.SamplePosition(there, out NavMeshHit its, 0.7f, NavMesh.AllAreas)) continue;
-                    there = its.position;
-                    path ??= new NavMeshPath();
-                    if (!NavMesh.CalculatePath(there, hers.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete || !Array.TrueForAll(path.corners, home.Contains)) continue; // it does not leave the house
+                    if (!Footpath.Leads(its.position, prey.position, 1.5f, path ??= new NavMeshPath(), out there) || !Array.TrueForAll(path.corners, home.Contains)) continue; // it does not leave the house
                 }
                 there = Footpath.OnGround(there, ground, true);
                 if (!home.Contains(there) || Mathf.Abs(there.y - prey.position.y) > SameFloor || Footpath.Flat(there - prey.position).magnitude < nearest || Sees(there)) continue;
