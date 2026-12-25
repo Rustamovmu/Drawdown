@@ -59,6 +59,12 @@ namespace Drawdown
             Selected = 0;
         }
 
+        /// <summary>Back on the row that starts with these words.</summary>
+        public void Select(string words)
+        {
+            for (int i = 0; i < list.Length; i++) if (list[i].Words().StartsWith(words)) Selected = i;
+        }
+
         public void Close() => list = new Row[0];
 
         public void Tick(MenuKeys keys)

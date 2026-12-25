@@ -42,6 +42,7 @@ namespace Drawdown.Tests
             Time.captureDeltaTime = Step;
             SavedGame.Folder = folder = Path.Combine(Application.temporaryCachePath, "saved " + Guid.NewGuid());
             Directory.CreateDirectory(folder);
+            Choices.UseDrawer("test "); // not what the player has chosen on this computer
             Chapter.Wanted = true;
             yield return Load();
         }
@@ -70,6 +71,7 @@ namespace Drawdown.Tests
         public IEnumerator TearDown()
         {
             Chapter.Wanted = false;
+            Choices.UseDrawer("");
             Time.captureDeltaTime = 0f;
             Time.timeScale = 1f;
             AudioListener.pause = false;

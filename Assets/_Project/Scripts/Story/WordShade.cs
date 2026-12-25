@@ -7,16 +7,19 @@ namespace Drawdown
     [RequireComponent(typeof(CanvasRenderer))]
     public class WordShade : MaskableGraphic
     {
-        const float Soft = 56f, Shortest = 300f; // on a screen that is 1600 wide
+        const float Shortest = 300f; // on a screen that is 1600 wide
         const int Steps = 7, Points = 2 * Steps + 2;
 
         [SerializeField] HandLettering words;
+        [SerializeField] float soft = 56f;
 
-        public void Behind(HandLettering these)
+        /// <param name="edge">How wide the edge is over which it fades.</param>
+        public void Behind(HandLettering these, float edge = 56f, float dark = 0.74f)
         {
             words = these;
+            soft = edge;
             raycastTarget = false;
-            color = new Color(0.012f, 0.028f, 0.024f, 0.74f);
+            color = new Color(0.012f, 0.028f, 0.024f, dark);
         }
 
         void LateUpdate() => Fit();
@@ -24,7 +27,7 @@ namespace Drawdown
         /// <summary>As long as the words are now.</summary>
         public void Fit()
         {
-            float wide = Mathf.Max(words.Width, Shortest) + Soft * 2f;
+            float wide = Mathf.Max(words.Width, Shortest) + soft * 2f;
             if (Mathf.Abs(rectTransform.rect.width - wide) > 1f) rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, wide);
         }
 
@@ -35,7 +38,7 @@ namespace Drawdown
         {
             mesh.Clear();
             Rect box = rectTransform.rect;
-            float aside = Mathf.Min(Soft, box.width * 0.5f), above = Mathf.Min(Soft, box.height * 0.42f);
+            float aside = Mathf.Min(soft, box.width * 0.5f), above = Mathf.Min(soft, box.height * 0.42f);
             for (int y = 0; y < Points; y++)
                 for (int x = 0; x < Points; x++)
                 {

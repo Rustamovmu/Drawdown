@@ -16,6 +16,7 @@ namespace Drawdown
         const float TreeSpacing = 3.9f, UndergrowthSpacing = 1.05f;
         const float NearEnds = 22f, MiddleEnds = 60f, Blend = 5f;      // metres
         const float UndergrowthNear = 9f, UndergrowthEnds = 38f, TreesEnd = 330f, ShadowsEnd = 44f;
+        const float RealShadowsEnd = 17f; // from there on the picture of a tree casts it: two triangles instead of two thousand
         const float TrunkReach = 9f;
 
         public enum Grows { AsTree, Under }
@@ -69,8 +70,8 @@ namespace Drawdown
         readonly List<CapsuleCollider> trunks = new List<CapsuleCollider>();
         readonly List<Tree> reached = new List<Tree>();
         readonly List<int> under = new List<int>(), trees = new List<int>();
-        List<Matrix4x4>[] near, middle, far, shadow;
-        MaterialPropertyBlock nearFade, middleFade, farFade, underNearFade, underFade;
+        List<Matrix4x4>[] near, middle, far, shadow, farShadow;
+        MaterialPropertyBlock nearFade, middleFade, farFade, underNearFade, underFade, shadowFade, farShadowFade;
         Transform trunkHolder;
 
         static readonly int Fade = Shader.PropertyToID("_Fade");
@@ -79,6 +80,10 @@ namespace Drawdown
         public static readonly List<Transform> Walkers = new List<Transform>();
 
         public int TreeCount { get; private set; }
+
+        /// <summary>What the last picture cost: triangles to be seen, and triangles that only cast a shadow. The shadows are drawn once for every ring of the sun's shadow map.</summary>
+        public long Seen { get; private set; }
+        public long Shaded { get; private set; }
 
         public IEnumerable<Tree> AllTrees
         {
@@ -143,6 +148,7 @@ namespace Drawdown
             middle = Lists();
             far = Lists();
             shadow = Lists();
+            farShadow = Lists();
             if (trees.Count == 0) return;
             int wide = Mathf.CeilToInt((Land.East - Land.West) / CellSize), deep = Mathf.CeilToInt((Land.North - Land.South) / CellSize);
             for (int i = 0; i < wide; i++)
@@ -223,7 +229,7 @@ namespace Drawdown
             if (material == null || camera.cameraType == CameraType.Preview || camera.cameraType == CameraType.Reflection) return;
             if (crossing != null && Application.isPlaying && !crossing.Underway && crossing.Here == Town.LowTown) return;
             if (!Application.isPlaying && Shader.GetGlobalFloat("_LowTownShare") >= 1f) return;
-            foreach (var lists in new[] { near, middle, far, shadow })
+            foreach (var lists in new[] { near, middle, far, shadow, farShadow })
                 foreach (var list in lists) list.Clear();
 
             Vector3 eye = camera.transform.position;
@@ -245,7 +251,12 @@ namespace Drawdown
                 float away = cell.Away;
                 bool seen = GeometryUtility.TestPlanesAABB(frustum, cell.Around);
                 if (away < ShadowsEnd)
-                    foreach (var tree in cell.Trees) shadow[tree.Kind].Add(tree.Place);
+                    foreach (var tree in cell.Trees)
+                    {
+                        float d = (tree.At.x - eye.x) * (tree.At.x - eye.x) + (tree.At.z - eye.z) * (tree.At.z - eye.z);
+                        if (d < RealShadowsEnd * RealShadowsEnd) shadow[tree.Kind].Add(tree.Place);
+                        if (d > (RealShadowsEnd - Blend) * (RealShadowsEnd - Blend)) farShadow[tree.Kind].Add(OnCard(tree));
+                    }
                 if (!seen) continue;
                 foreach (var tree in cell.Trees) Sort(tree, eye);
                 if (away > undergrowthReach) continue;
@@ -257,29 +268,48 @@ namespace Drawdown
                 foreach (var plant in cell.Under)
                 {
                     float d = (plant.At - eye).sqrMagnitude;
-                    if (d > UndergrowthEnds * UndergrowthEnds) continue;
+                    if (d > UndergrowthEnds * UndergrowthEnds || OutOfSight(plant.At, 1f, 1.3f)) continue;
                     if (d < (UndergrowthNear + 2f) * (UndergrowthNear + 2f)) near[plant.Kind].Add(plant.Place);
                     if (d > (UndergrowthNear - 2f) * (UndergrowthNear - 2f)) middle[plant.Kind].Add(plant.Place);
                 }
             }
 
             Prepare();
+            Seen = Shaded = 0;
             for (int i = 0; i < kinds.Length; i++)
             {
                 bool tree = kinds[i].grows == Grows.AsTree;
                 Send(camera, material, kinds[i].near, near[i], tree ? nearFade : underNearFade, ShadowCastingMode.Off);
                 Send(camera, material, kinds[i].middle, middle[i], tree ? middleFade : underFade, ShadowCastingMode.Off);
-                Send(camera, material, kinds[i].middle, shadow[i], null, ShadowCastingMode.ShadowsOnly);
+                Send(camera, material, kinds[i].middle, shadow[i], shadowFade, ShadowCastingMode.ShadowsOnly);
+                Send(camera, picture, card, farShadow[i], farShadowFade, ShadowCastingMode.ShadowsOnly);
                 Send(camera, picture, card, far[i], farFade, ShadowCastingMode.Off);
             }
         }
 
         void Sort(Tree tree, Vector3 eye)
         {
+            var kind = kinds[tree.Kind];
+            if (OutOfSight(tree.At, kind.picture.y * tree.Size, kind.picture.x * tree.Size * 0.55f + 0.5f)) return;
             float d = Mathf.Sqrt((tree.At.x - eye.x) * (tree.At.x - eye.x) + (tree.At.z - eye.z) * (tree.At.z - eye.z));
             if (d < NearEnds) near[tree.Kind].Add(tree.Place);
             if (d > NearEnds - Blend && d < MiddleEnds) middle[tree.Kind].Add(tree.Place);
-            if (d <= MiddleEnds - Blend) return;
+            if (d > MiddleEnds - Blend) far[tree.Kind].Add(OnCard(tree));
+        }
+
+        /// <summary>Beside, above or below what the camera sees. A tree is a line from its foot to its top, with its branches round it.</summary>
+        bool OutOfSight(Vector3 foot, float tall, float wide)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                float off = frustum[i].GetDistanceToPoint(foot);
+                if (off < -wide && off + frustum[i].normal.y * tall < -wide) return true;
+            }
+            return false;
+        }
+
+        Matrix4x4 OnCard(Tree tree)
+        {
             var kind = kinds[tree.Kind];
             // The card carries its size, its row on the sheet and its turn where a model carries its shape.
             var m = Matrix4x4.identity;
@@ -290,7 +320,7 @@ namespace Drawdown
             m.m03 = tree.At.x;
             m.m13 = tree.At.y;
             m.m23 = tree.At.z;
-            far[tree.Kind].Add(m);
+            return m;
         }
 
         void Prepare()
@@ -300,6 +330,8 @@ namespace Drawdown
             nearFade = Faded(-2f, -1f, NearEnds - Blend, NearEnds);
             middleFade = Faded(NearEnds - Blend, NearEnds, MiddleEnds - Blend, MiddleEnds);
             farFade = Faded(MiddleEnds - Blend, MiddleEnds, 9998f, 9999f);
+            shadowFade = Faded(-2f, -1f, RealShadowsEnd - Blend, RealShadowsEnd);
+            farShadowFade = Faded(RealShadowsEnd - Blend, RealShadowsEnd, 9998f, 9999f);
             underNearFade = Faded(-2f, -1f, UndergrowthNear - 2f, UndergrowthNear + 2f);
             underFade = Faded(UndergrowthNear - 2f, UndergrowthNear + 2f, UndergrowthEnds - 14f, UndergrowthEnds);
         }
@@ -314,6 +346,9 @@ namespace Drawdown
         void Send(Camera camera, Material with, Mesh mesh, List<Matrix4x4> places, MaterialPropertyBlock fade, ShadowCastingMode shadows)
         {
             if (mesh == null || places.Count == 0) return;
+            long triangles = mesh.GetIndexCount(0) / 3 * places.Count;
+            if (shadows == ShadowCastingMode.ShadowsOnly) Shaded += triangles;
+            else Seen += triangles;
             var how = new RenderParams(with)
             {
                 camera = camera, matProps = fade, shadowCastingMode = shadows, receiveShadows = true,

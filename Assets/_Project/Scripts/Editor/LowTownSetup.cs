@@ -352,7 +352,7 @@ namespace Drawdown.EditorTools
             });
         }
 
-        static Volume Volume(string name, Transform parent, float priority, string file, System.Action<VolumeProfile> fill)
+        internal static Volume Volume(string name, Transform parent, float priority, string file, System.Action<VolumeProfile> fill, float weight = 0f)
         {
             string path = "Assets/_Project/Art/Greybox/" + file + ".asset";
             AssetDatabase.DeleteAsset(path);
@@ -364,7 +364,7 @@ namespace Drawdown.EditorTools
             volume.transform.SetParent(parent, false);
             volume.isGlobal = true;
             volume.priority = priority;
-            volume.weight = 0f;
+            volume.weight = weight;
             volume.sharedProfile = profile;
             return volume;
         }

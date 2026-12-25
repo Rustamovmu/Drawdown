@@ -32,7 +32,8 @@ Since 24 December 2026 the town is no longer painted. Every surface is a photo s
 - **Buildings are hollow.** `country.py` has a `House` with a real wall thickness, openings and rooms. A lit window is a room with a lamp in it, not a yellow square. Doors that can be entered stand open.
 - **People leave traces.** Every room gets at least one thing somebody put down a minute ago: a cup, a letter, an open till.
 - **Nothing real.** No existing brand, chain or place on any sign.
-- **Budget.** 16 ms a frame at 1920 x 1080 on an M3 Pro, measured with Drawdown > Measure frame cost. Deep forest is the hardest place.
+- **Budget.** 16 ms a frame at 1920 x 1080 on an M3 Pro, measured with Drawdown > Measure frame cost. Main Street and deep forest are the hardest places.
+- **Trees nobody sees are not drawn,** and from 17 m the shadow of a tree is thrown by its picture and not by its twigs. `ForestSpeedTests` counts the triangles.
 
 ## Sound
 
@@ -268,6 +269,31 @@ A title, five steps and an end, about ten minutes: Odell calls, the bell goes on
 - Warm, a little uneven, never bright enough to make a room safe. It is on her shoulder and shines where she looks.
 - It fails for a moment when the Tenant is near. It never runs out: hunting for batteries is not what this game is about.
 
+
+## Mist and light
+
+The air is part of the place. It shows where the sun comes from, how far away something is, and what stands behind it.
+
+- **Mist lies where it would lie:** low over the drained lake and between the trunks, thin on Main Street, none inside houses. `AirSetup.cs` draws a small map of the land for it (how high the ground is, where the trees stand, where the lake was), so a new house or road needs nothing more than a rebuild.
+- **The low sun cuts through it.** Trunks throw stripes of shade into the air. That is the picture of Pell Lake: orange behind, blue in front.
+- **Every lamp has its share of air:** street lamps, headlights, her flashlight, the Lamplighter's flame, a muzzle flash. Small lights get more of it than they would in truth, or the evening sky would drown them.
+- **Low Town is wetter.** The mist there is green around the lamps and hangs all the way up the street.
+- **It must not hide what hunts her.** A drowned one at 40 m can still be made out as a shape.
+- **Words over mist need something dark behind them,** see `WordShade`.
+
+### Low, Medium, High
+
+Three pictures of the same game, made by `QualitySetup.cs` as copies of High, so they cannot drift apart. Never change `PC_Low_*` or `PC_Medium_*` by hand.
+
+| | High | Medium | Low |
+|---|---|---|---|
+| Drawn at | full size | 85 % | 67 % |
+| Smooth edges (MSAA) | 4 | 2 | 2 |
+| Dark corners (SSAO) | yes | yes | no |
+| Sun shadows | 2048, 3 steps | 2048, 3 steps | 1024, 2 steps |
+| Steps through the mist | 28 | 18 | 12 |
+
+A computer that stays below 40 pictures a second gets the next lower one by itself, unless the player has chosen one.
 
 ## Animals
 

@@ -113,6 +113,7 @@ Shader "Drawdown/Forest"
             half4 Frag(Varyings input) : SV_Target
             {
                 KeepToItsTown(input.positionWS);
+                FadeByDistance(input.root.xyz, input.positionCS.xy);
                 clip(Leaf(input).a - 0.5);
                 return 0;
             }

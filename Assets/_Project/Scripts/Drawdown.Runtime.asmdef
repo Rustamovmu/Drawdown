@@ -10,7 +10,9 @@
         "com.unity.animations.springbone",
         "UnityEngine.UI",
         "Unity.RenderPipelines.Core.Runtime",
-        "YarnSpinner.Unity"
+        "YarnSpinner.Unity",
+        "com.cqf.urpvolumetricfog.runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "autoReferenced": true
 }

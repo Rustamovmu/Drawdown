@@ -40,25 +40,34 @@ Shader "Drawdown/ForestFar"
             nointerpolation half3 right : TEXCOORD4;
         };
 
-        Varyings Vert(Attributes input)
+        float3 Root() { return float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23); }
+
+        /// The card, turned towards whoever looks at it: she, or for its shadow the light.
+        Varyings Stand(Attributes input, float2 to)
         {
             Varyings output = (Varyings)0;
-            UNITY_SETUP_INSTANCE_ID(input);
             // Forest.cs puts the size, the turn and the row where a model would have its shape.
             float4x4 m = UNITY_MATRIX_M;
-            float3 root = float3(m._m03, m._m13, m._m23);
+            float3 root = Root();
             float2 size = float2(m._m00, m._m11);
             float turn = m._m02, row = m._m12;
-            float2 to = normalize(_WorldSpaceCameraPos.xz - root.xz + 1e-4);
+            to = normalize(to + 1e-4);
             float side = round(frac((atan2(to.x, to.y) - turn) / TWO_PI) * _Sheet.x);
             side = side >= _Sheet.x ? 0.0 : side;
             float3 right = float3(-to.y, 0, to.x);
             output.positionWS = root + right * ((input.uv.x - 0.5) * size.x) + float3(0, input.uv.y * size.y, 0);
-            output.positionCS = TransformWorldToHClip(output.positionWS);
             output.uv = float2((side + input.uv.x) / _Sheet.x, 1.0 - (row + 1.0 - input.uv.y) / _Sheet.y);
-            output.fog = ComputeFogFactor(output.positionCS.z);
             output.root = float4(root, frac(sin(dot(root.xz, float2(12.9898, 78.233))) * 43758.5453));
             output.right = right;
+            return output;
+        }
+
+        Varyings Vert(Attributes input)
+        {
+            UNITY_SETUP_INSTANCE_ID(input);
+            Varyings output = Stand(input, _WorldSpaceCameraPos.xz - Root().xz);
+            output.positionCS = TransformWorldToHClip(output.positionWS);
+            output.fog = ComputeFogFactor(output.positionCS.z);
             return output;
         }
 
@@ -105,6 +114,38 @@ Shader "Drawdown/ForestFar"
                 half3 lit = MixFog(albedo * light, InitializeInputDataFog(float4(input.positionWS, 1), input.fog));
                 return half4(lit, saturate(colour.a));
             }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            // For the light a tree twenty metres away is as good as its picture.
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex Cast
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection, _LightPosition;
+
+            Varyings Cast(Attributes input)
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                    float3 light = _LightPosition - Root();
+                #else
+                    float3 light = _LightDirection;
+                #endif
+                Varyings output = Stand(input, light.xz);
+                float3 facing = normalize(float3(light.x, 0, light.z));
+                output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(output.positionWS, facing, normalize(light))));
+                return output;
+            }
+
+            half4 Frag(Varyings input) : SV_Target { clip(Seen(input).a - 0.5); return 0; }
             ENDHLSL
         }
 

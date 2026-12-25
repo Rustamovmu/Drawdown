@@ -303,8 +303,8 @@ namespace Drawdown.Tests
         public IEnumerator InTheTitleOneIsAskedAndNoComesFirst()
         {
             Assert.IsFalse(voice.On);
-            int row = RowOf("YOUR VOICE  OFF");
-            yield return Choose(row);
+            yield return Choose(RowOf("SETTINGS"));
+            yield return Choose(RowOf("YOUR VOICE  OFF"));
             Assert.IsTrue(chapter.Microphone.IsOpen);
             yield return new WaitForSecondsRealtime(0.5f);
             foreach (string line in VoicePage.Lines.Where(l => l != "")) CollectionAssert.Contains(Letters(), line);
@@ -312,7 +312,7 @@ namespace Drawdown.Tests
             yield return Press(Key.E);
             Assert.IsFalse(chapter.Microphone.IsOpen);
             Assert.AreEqual(0, ear.Opens, "nobody has said yes");
-            Assert.AreEqual("START", chapter.Menu.WordsOf(0), "one cannot get back");
+            Assert.AreEqual("GO BACK", chapter.Menu.WordsOf(5), "one cannot get back");
 
             yield return Choose(RowOf("YOUR VOICE  OFF"));
             yield return Press(Key.Escape);
@@ -327,6 +327,7 @@ namespace Drawdown.Tests
             yield return Alone(new SavedGame { happened = Fact.MetOdell });
             Assert.Less(Sign().alpha, 0.01f);
             yield return Press(Key.Escape);
+            yield return Choose(RowOf("SETTINGS"));
             yield return Choose(RowOf("YOUR VOICE  OFF"));
             yield return Choose(RowOf("YES, LISTEN TO ME"));
             yield return new WaitForSecondsRealtime(0.5f);
@@ -340,7 +341,8 @@ namespace Drawdown.Tests
             Assert.IsFalse(voice.On || ear.IsOpen, "it still listens");
             Assert.Less(Sign().alpha, 0.01f);
             yield return Press(Key.Escape);
-            Assert.IsTrue(chapter.Paused, "back in the list");
+            Assert.IsTrue(chapter.Paused, "back in the settings");
+            yield return Press(Key.Escape);
             yield return Press(Key.Escape);
             Assert.IsFalse(chapter.Paused);
         }

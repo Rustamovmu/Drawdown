@@ -100,6 +100,8 @@ namespace Drawdown.EditorTools
             RangeSetup.Connect(wren);
             ChapterSetup.Add(wren);
             ForestArt.Connect(forest);
+            AirSetup.Add(Group("Weather"));
+            QualitySetup.Make();
             PlacesSetup.Finish();
 
             AssetDatabase.SaveAssets();
@@ -332,7 +334,10 @@ namespace Drawdown.EditorTools
             camera.fieldOfView = 50f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 400f;
-            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+            var more = camera.GetUniversalAdditionalCameraData();
+            more.renderPostProcessing = true;
+            more.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing; // mist behind a trunk is bright, and shows every step of its edge
+            more.antialiasingQuality = AntialiasingQuality.High;
         }
 
         // ---- shapes ----

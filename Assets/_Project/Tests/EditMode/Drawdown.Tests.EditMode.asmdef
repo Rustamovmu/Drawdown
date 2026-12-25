@@ -5,7 +5,10 @@
         "Drawdown.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "YarnSpinner.Unity"
+        "YarnSpinner.Unity",
+        "com.cqf.urpvolumetricfog.runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "autoReferenced": false,
     "includePlatforms": [

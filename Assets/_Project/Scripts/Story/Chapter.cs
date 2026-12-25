@@ -91,6 +91,7 @@ namespace Drawdown
         [SerializeField] Tenant tenant;
         [SerializeField] Pack pack;
         [SerializeField] VoicePage microphone;
+        [SerializeField] SettingsPage settings;
 
         static readonly string[] Thoughts = { "Tore", "Murmur", "BrokeOff", "TheTapeRan", "HeIsGone", "UnderTheBoat", "SomebodyIsHere", "OnlyAPuddle", "NotHer", "CloserToTheCottage" }; // nobody hears those
 
@@ -132,6 +133,7 @@ namespace Drawdown
         public GoalHud Goal => goal;
         public Crossing Crossing => crossing;
         public VoicePage Microphone => microphone;
+        public SettingsPage Settings => settings;
 
         void Awake()
         {
@@ -144,8 +146,6 @@ namespace Drawdown
             armed = wren.GetComponent<Armed>();
             body = wren.GetComponentInChildren<WrenBody>();
             keys = new MenuKeys();
-            Look = PlayerPrefs.GetInt("look", 5);
-            Loud = PlayerPrefs.GetInt("sound", 10);
             title.alpha = card.alpha = evening.alpha = 0f;
             thursday.Belongs(this, roll);
             friday.Belongs(this, roll);
@@ -249,7 +249,11 @@ namespace Drawdown
             if (saved != null) rows.Add(new Menu.Row("GO ON", () => Continue(saved)));
             rows.Add(new Menu.Row(saved != null ? "START AGAIN" : "START", Begin));
             rows.Add(new Menu.Row("SHOOTING RANGE", Practise));
-            rows.Add(new Menu.Row(() => microphone.Row, () => microphone.Open(ShowTheList)));
+            rows.Add(new Menu.Row(SettingsRow, () => settings.Open(() =>
+            {
+                ShowTheList();
+                menu.Select(SettingsRow);
+            })));
             rows.Add(new Menu.Row("QUIT", Quit));
             menu.Open(rows.ToArray());
         }
@@ -392,6 +396,11 @@ namespace Drawdown
             if (microphone.IsOpen)
             {
                 if (keys.Back) microphone.Close();
+                return;
+            }
+            if (settings.IsOpen)
+            {
+                if (keys.Back) settings.Close();
                 return;
             }
             if (Now != Part.Playing || map.Busy) return;
@@ -799,38 +808,15 @@ namespace Drawdown
 
         void ShowTheStops() => menu.Open(
             new Menu.Row("GO ON", () => Pause(false)),
-            new Menu.Row(() => "LOOK AROUND  " + Look, by => Look = Within(Look, by)),
-            new Menu.Row(() => "SOUND  " + Loud, by => Loud = Within(Loud, by)),
-            new Menu.Row(() => microphone.Row, () => microphone.Open(ShowTheStops)),
+            new Menu.Row(SettingsRow, () => settings.Open(() =>
+            {
+                ShowTheStops();
+                menu.Select(SettingsRow);
+            })),
             new Menu.Row("BACK TO THE TITLE", Restart),
             new Menu.Row("QUIT", Quit));
 
-        static int Within(int value, int by) => value + by > 10 ? 1 : value + by < 1 ? 10 : value + by;
-
-        /// <summary>1 to 10; 5 is what it was made for.</summary>
-        int Look
-        {
-            get => look;
-            set
-            {
-                look = Mathf.Clamp(value, 1, 10);
-                PlayerInputReader.LookSpeed = look / 5f;
-                PlayerPrefs.SetInt("look", look);
-            }
-        }
-
-        int Loud
-        {
-            get => loud;
-            set
-            {
-                loud = Mathf.Clamp(value, 1, 10);
-                AudioListener.volume = loud * loud / 100f;
-                PlayerPrefs.SetInt("sound", loud);
-            }
-        }
-
-        int look, loud;
+        const string SettingsRow = "SETTINGS";
 
         void Restart()
         {

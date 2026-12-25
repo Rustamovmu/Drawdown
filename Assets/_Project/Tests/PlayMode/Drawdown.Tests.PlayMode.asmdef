@@ -9,7 +9,9 @@
         "Unity.AI.Navigation",
         "Unity.Cinemachine",
         "Unity.RenderPipelines.Universal.Runtime",
-        "YarnSpinner.Unity"
+        "YarnSpinner.Unity",
+        "com.cqf.urpvolumetricfog.runtime",
+        "Unity.RenderPipelines.Core.Runtime"
     ],
     "autoReferenced": false,
     "overrideReferences": true,

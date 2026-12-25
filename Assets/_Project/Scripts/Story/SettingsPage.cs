@@ -1,0 +1,91 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Drawdown
+{
+    /// <summary>The list with the settings, for the title and for the pause. It also notices when the computer cannot keep up.</summary>
+    public class SettingsPage : MonoBehaviour
+    {
+        const float JudgesAfter = 4f, SlowerThan = 1f / 40f; // seconds of play, and seconds for one picture
+        const float NotAPicture = 0.4f; // so long takes only a place that is being loaded
+
+        [SerializeField] Menu menu;
+        [SerializeField] VoicePage microphone;
+        [SerializeField] Volume brightness;
+
+        Action afterwards;
+        float seconds;
+        int pictures;
+
+        public bool IsOpen { get; private set; }
+
+        void Awake()
+        {
+            Choices.Lit += Lighten;
+            Choices.Read();
+        }
+
+        void OnDestroy() => Choices.Lit -= Lighten;
+
+        void Lighten(float by)
+        {
+            if (brightness.profile.TryGet(out LiftGammaGain lift)) lift.gamma.value = new Vector4(1f, 1f, 1f, by);
+        }
+
+        /// <param name="whenDone">Back to where the player came from.</param>
+        public void Open(Action whenDone)
+        {
+            afterwards = whenDone;
+            Show();
+        }
+
+        void Show()
+        {
+            IsOpen = true;
+            menu.Open(
+                new Menu.Row(() => "PICTURE  " + Choices.Picture.ToString().ToUpperInvariant(), by => Choices.Picture = (Choices.Quality)Mathf.Clamp((int)Choices.Picture + by, 0, 2)),
+                new Menu.Row(() => "BRIGHTNESS  " + Choices.Brightness, by => Choices.Brightness += by),
+                new Menu.Row(() => "LOOK AROUND  " + Choices.Look, by => Choices.Look += by),
+                new Menu.Row(() => "SOUND  " + Choices.Sound, by => Choices.Sound += by),
+                new Menu.Row(() => microphone.Row, Ask),
+                new Menu.Row("GO BACK", Close));
+        }
+
+        void Ask()
+        {
+            IsOpen = false;
+            microphone.Open(() =>
+            {
+                Show();
+                menu.Select("YOUR VOICE");
+            });
+        }
+
+        public void Close()
+        {
+            if (!IsOpen) return;
+            IsOpen = false;
+            PlayerPrefs.Save();
+            afterwards?.Invoke();
+        }
+
+        void Update()
+        {
+            if (!Application.isBatchMode && Application.isFocused && Time.timeScale > 0f) Judge(Time.unscaledDeltaTime);
+        }
+
+        /// <summary>One more picture took so many seconds. If they take too long, the next ones are simpler, unless the player has chosen.</summary>
+        public void Judge(float took)
+        {
+            if (Choices.PictureWasChosen || took > NotAPicture) return;
+            seconds += took;
+            pictures++;
+            if (seconds < JudgesAfter) return;
+            if (seconds / pictures > SlowerThan) Choices.Simpler();
+            seconds = 0f;
+            pictures = 0;
+        }
+    }
+}

@@ -3,6 +3,7 @@ using System.Linq;
 using Unity.Cinemachine;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using Yarn.Unity;
 
@@ -219,6 +220,8 @@ namespace Drawdown.EditorTools
             var menu = List(screen, root.transform);
 
             var microphone = EchoSetup.Ask(screen, menu);
+            var settings = menu.gameObject.AddComponent<SettingsPage>();
+            RecorderSetup.Wire(settings, ("menu", menu), ("microphone", microphone), ("brightness", LowTownSetup.Volume("As bright as the player likes it", root.transform, 10f, "Brightness", profile => profile.Add<LiftGammaGain>(true), 1f)));
 
             var hands = RecorderSetup.Source("Her hands", root.transform, 1f, 10f, 0.7f);
             hands.spatialBlend = 0f;
@@ -231,7 +234,7 @@ namespace Drawdown.EditorTools
                 ("station", station), ("cottage", cottage), ("chapel", toll), ("bell", bell), ("tune", tune), ("paper", paper), ("sounds", sounds), ("mud", mud), ("returns", returns),
                 ("overTheAir", overTheAir), ("facing", facing), ("air", air), ("face", face), ("shoulders", shoulders),
                 ("game", GameScreen()), ("map", map), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("friday", friday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
-                ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
+                ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("settings", settings), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
             RecorderSetup.Wire(chapter, ("club", RangeSetup.Screen(screen, root.transform, goal)));
             Paper(chapter, "noticeSheet", Picture(), new Vector2(608f, 860f), "TAKE IT");
@@ -469,7 +472,11 @@ namespace Drawdown.EditorTools
             name.Words = "DRAWDOWN";
             var when = RecorderSetup.Lettering("When", panel, new Vector2(480f, -154f), new Vector2(820f, 19f), RecorderSetup.Mustard, 0f, 1f);
             when.Words = "PELL LAKE, OCTOBER 1987";
-            foreach (var line in new[] { name, when }) line.rectTransform.anchorMin = line.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            // The mist over the lake is as bright as the letters. Something soft and dark lies under them and under the list.
+            var shade = RecorderSetup.Panel("Dark behind it", panel, new Vector2(440f, -220f), new Vector2(1300f, 720f)).gameObject.AddComponent<WordShade>();
+            shade.Behind(name, 330f, 0.62f);
+            shade.transform.SetAsFirstSibling();
+            foreach (var line in new[] { name.rectTransform, when.rectTransform, shade.rectTransform }) line.anchorMin = line.anchorMax = new Vector2(0f, 0.5f);
             return Faded(panel);
         }
 

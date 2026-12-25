@@ -11,7 +11,8 @@
         "UnityEngine.UI",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
-        "YarnSpinner.Unity"
+        "YarnSpinner.Unity",
+        "com.cqf.urpvolumetricfog.runtime"
     ],
     "autoReferenced": true,
     "includePlatforms": [

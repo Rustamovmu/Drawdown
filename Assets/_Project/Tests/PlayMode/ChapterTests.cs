@@ -320,6 +320,22 @@ namespace Drawdown.Tests
             Assert.Less(Vector3.Angle(Flattened(Camera.main.transform.forward), wren.transform.forward), 30f, "she walks towards the camera");
         }
 
+        [UnityTest]
+        public IEnumerator TheTitleCanBeReadAgainstTheBrightMist()
+        {
+            yield return Wait(0.5f);
+            var shade = Object.FindObjectsByType<WordShade>(FindObjectsSortMode.None).Single(s => s.transform.parent.name == "Title").rectTransform;
+            var corners = new Vector3[4];
+            foreach (var line in chapter.Menu.GetComponentsInChildren<HandLettering>().Where(l => l.Words != "").Concat(shade.parent.GetComponentsInChildren<HandLettering>()))
+            {
+                line.rectTransform.GetWorldCorners(corners);
+                Vector2 middle = shade.InverseTransformPoint(new Vector3(corners[0].x, (corners[0].y + corners[1].y) * 0.5f));
+                Rect dark = shade.rect;
+                Assert.That(middle.x, Is.InRange(dark.xMin + 100f, dark.xMax), line.Words + " has nothing dark behind it");
+                Assert.That(middle.y, Is.InRange(dark.yMin + 100f, dark.yMax - 100f), line.Words + " has nothing dark behind it");
+            }
+        }
+
         // ---- stopping ----
 
         [UnityTest]
@@ -332,12 +348,6 @@ namespace Drawdown.Tests
             Assert.IsTrue(AudioListener.pause);
             Assert.AreEqual("GO ON", chapter.Menu.WordsOf(0));
             Assert.IsFalse(wren.GetComponent<PlayerInputReader>().enabled);
-            string before = chapter.Menu.WordsOf(1);
-            yield return Press(Key.S);
-            yield return Press(Key.D);
-            Assert.AreNotEqual(before, chapter.Menu.WordsOf(1), "the look speed cannot be changed");
-            yield return Press(Key.A);
-            Assert.AreEqual(before, chapter.Menu.WordsOf(1));
             yield return Press(Key.Escape);
             Assert.IsFalse(chapter.Paused);
             Assert.AreEqual(1f, Time.timeScale);
