@@ -21,13 +21,17 @@ namespace Drawdown.Tests
         [SetUp]
         public void Before() => folder = Path.Combine(Application.temporaryCachePath, "checkup " + Guid.NewGuid());
 
-        [TearDown]
-        public void After()
+        [UnityTearDown]
+        public IEnumerator After()
         {
             foreach (var checkup in Object.FindObjectsByType<Checkup>(FindObjectsSortMode.None)) Object.DestroyImmediate(checkup.gameObject);
             Choices.UseDrawer("");
-            Chapter.Wanted = Director.Wanted = true;
+            Chapter.Wanted = Director.Wanted = false; // as everybody else expects it, see WithoutTheStory
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            Scene town = SceneManager.GetActiveScene();
+            if (town.name != "PellLake_Street") yield break;
+            SceneManager.SetActiveScene(SceneManager.CreateScene("Empty " + Guid.NewGuid()));
+            yield return SceneManager.UnloadSceneAsync(town);
         }
 
         [Test]

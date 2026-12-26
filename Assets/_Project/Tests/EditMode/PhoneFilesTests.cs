@@ -102,6 +102,21 @@ namespace Drawdown.Tests
             Assert.IsTrue(GraphicsFormatUtility.IsHDRFormat(here.graphicsFormat), "for the machine that is chosen now it is " + here.graphicsFormat);
         }
 
+        /// <summary>What shines mirrors one of several copies of the sky. Only the first is sharp, and half way to the second each machine decides for itself: a pane that was clear on a Mac was misted over on a phone.</summary>
+        [Test]
+        public void NoGlassLeavesItToTheMachineHowSharpItMirrors()
+        {
+            var undecided = new StringBuilder();
+            foreach (string id in AssetDatabase.FindAssets("t:Material", new[] { Art.TrimEnd('/') }))
+            {
+                var material = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(id));
+                if (!material.HasFloat("_Smoothness")) continue;
+                float rough = 1f - material.GetFloat("_Smoothness"), copy = rough * (1.7f - 0.7f * rough) * 6f; // the way the shaders choose it
+                if (Mathf.Abs(copy - 0.5f) < 0.08f) undecided.AppendLine($"{material.name} asks for copy {copy:F3}");
+            }
+            Assert.IsEmpty(undecided.ToString());
+        }
+
         [Test]
         public void WhatIsReadStaysReadable()
         {

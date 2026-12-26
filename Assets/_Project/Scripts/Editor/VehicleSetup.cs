@@ -251,7 +251,7 @@ Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
             material.SetColor("_Emission", kind == "Headlights" ? Warm : lamp ? colour : Color.black);
             material.SetFloat("_Glow", 0f);
             material.SetFloat("_Kinds", kind == "Vehicle" ? 1f : kind == "Headlights" ? 0.4f : 0f); // the dials share the lamps' material
-            material.SetFloat("_Smoothness", glass ? 0.95f : 0.88f);
+            material.SetFloat("_Smoothness", glass ? 0.97f : 0.88f);
             material.SetFloat("_World", (float)Town.PellLake);
             material.SetFloat("_See", glass ? 1f : 0f);
             material.SetFloat("_To", glass ? (float)BlendMode.OneMinusSrcAlpha : (float)BlendMode.Zero);

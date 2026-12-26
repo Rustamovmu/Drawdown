@@ -39,7 +39,7 @@ namespace Drawdown.Tests
         [TearDown]
         public void Again()
         {
-            Director.Wanted = true;
+            Director.Wanted = false; // as everybody else expects it, see WithoutTheStory
             NightShift.Next = 0;
         }
 

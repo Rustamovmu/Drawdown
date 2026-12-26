@@ -174,7 +174,7 @@ namespace Drawdown.EditorTools
         {
             var glass = PellLakeArt.LoadOrCreate("WindowGlass", Shader.Find("Drawdown/Lifelike"));
             glass.SetColor("_Tint", new Color(0.025f, 0.032f, 0.035f));
-            glass.SetFloat("_Smoothness", 0.95f);
+            glass.SetFloat("_Smoothness", 0.97f); // at 0.95 it is left to the machine whether the sky in it is sharp
             glass.SetFloat("_See", 1f);
             glass.SetFloat("_To", (float)BlendMode.OneMinusSrcAlpha);
             glass.SetFloat("_Writes", 0f);

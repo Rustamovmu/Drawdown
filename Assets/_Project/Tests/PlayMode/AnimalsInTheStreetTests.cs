@@ -69,7 +69,7 @@ namespace Drawdown.Tests
         [UnityTest]
         public IEnumerator ADeerCanBeShotWithTheRiflePistolOrAnythingElseThatShoots()
         {
-            yield return AimAt(woods.Deer[0], 22f);
+            yield return AimAt(woods.Deer[0], 10f); // from 22 one bullet in seven goes past it: a pistol strays by up to 0.7 degrees
             var armed = wren.GetComponent<Armed>();
             Assert.AreEqual(Weapon.Kind.Pistol, armed.InHand.Is);
             Assert.IsFalse(armed.Lowered, "she may shoot an animal");
