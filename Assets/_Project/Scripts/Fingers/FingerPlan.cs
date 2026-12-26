@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Drawdown
 {
     /// <summary>
-    /// Which buttons are on the glass, and where. Round the right thumb lies what she does with her body, the largest for striking;
-    /// in a wider bow outside it is the recorder, and up the edge what is in her pockets.
+    /// Which buttons are on the glass, and where: as few as there can be. Round the right thumb lies what she does with her body, the largest for striking,
+    /// and in a bow outside it the recorder. Whatever she drives has two large arrows for each thumb and hardly anything else.
     /// </summary>
     public static class FingerPlan
     {
@@ -22,6 +22,10 @@ namespace Drawdown
             public bool CanUse, Boards;
             public bool Riding, ByStrength, Silent;
             public bool AtTheRange;
+            /// <summary>A thumb stays on the button that puts the recorder down.</summary>
+            public bool GetsReadyToThrow;
+            /// <summary>Somebody has put the small map away, so there is nothing to touch for the large one.</summary>
+            public bool NoSmallMap;
         }
 
         public readonly struct Button
@@ -40,11 +44,11 @@ namespace Drawdown
                 Wide = place.Wide;
             }
 
-            public Button(float x, float y, float wide, float top = 0f)
+            public Button(float x, float y, float wide, float top = 0f, float right = 1f)
             {
                 Key = default;
                 Sign = default;
-                Corner = new Vector2(1f, top);
+                Corner = new Vector2(right, top);
                 At = new Vector2(x, y);
                 Wide = wide;
             }
@@ -53,11 +57,10 @@ namespace Drawdown
             public Vector2 On(Vector2 screen) => Vector2.Scale(Corner, screen) + At;
         }
 
-        static readonly Button Thumb = new Button(-168f, 184f, 160f);
-        static readonly Button Low = new Button(-292f, 66f, 104f), Side = new Button(-326f, 178f, 104f), Slant = new Button(-288f, 285f, 104f), Above = new Button(-182f, 340f, 104f);
-        static readonly Button Bow1 = new Button(-452f, 132f, 100f), Bow2 = new Button(-446f, 250f, 100f), Bow3 = new Button(-386f, 362f, 100f), Bow4 = new Button(-288f, 436f, 100f);
-        static readonly Button Edge1 = new Button(-66f, 350f, 104f), Edge2 = new Button(-66f, 466f, 104f), Edge3 = new Button(-66f, 582f, 104f), Edge4 = new Button(-66f, 698f, 100f);
-        static readonly Button Near = new Button(-592f, 150f, 116f), Corner = new Button(-58f, -58f, 92f, 1f), BesideIt = new Button(-166f, -58f, 92f, 1f);
+        static readonly Button Thumb = new Button(-190f, 205f, 170f), Edge = new Button(-66f, 350f, 112f), Low = new Button(-70f, 72f, 112f), Over = new Button(-200f, 372f, 104f), Hip = new Button(-66f, 478f, 112f);
+        static readonly Button Bow1 = new Button(-372f, 110f, 108f), Bow2 = new Button(-385f, 232f, 108f), Bow3 = new Button(-330f, 345f, 108f), Near = new Button(-520f, 150f, 116f), High = new Button(-66f, 600f, 104f);
+        static readonly Button Corner = new Button(-58f, -58f, 92f, 1f), BesideIt = new Button(-166f, -58f, 92f, 1f), WhereTheMapWas = new Button(70f, -70f, 104f, 1f, 0f);
+        static readonly Button Forwards = new Button(225f, 305f, 150f, 0f, 0f), Backwards = new Button(225f, 120f, 150f, 0f, 0f), ToTheLeft = new Button(-400f, 205f, 150f), ToTheRight = new Button(-190f, 205f, 150f), Door = new Button(-180f, 470f, 112f);
 
         public static IEnumerable<Button> For(Situation now)
         {
@@ -75,55 +78,48 @@ namespace Drawdown
                 return;
             }
             list.Add(new Button(FingerKey.Stop, FingerSign.Pause, Corner));
-            list.Add(new Button(FingerKey.Map, FingerSign.Map, BesideIt));
-            if (now.AtTheRange) list.Add(new Button(FingerKey.Call, FingerSign.Call, Edge4));
+            if (now.NoSmallMap) list.Add(new Button(FingerKey.Map, FingerSign.Map, WhereTheMapWas));
+            if (now.AtTheRange) list.Add(new Button(FingerKey.Call, FingerSign.Call, High));
             if (now.Riding) Ride(now, list);
             else Walk(now, list);
-            if (now.HasTorch && !now.Riding) list.Add(new Button(FingerKey.Torch, FingerSign.Light, Edge3));
-            if (now.CanUse || now.Riding) list.Add(new Button(FingerKey.Use, now.Riding ? FingerSign.GetOut : now.Boards ? FingerSign.GetIn : FingerSign.Use, Near));
         }
 
         static void Ride(in Situation now, List<Button> list)
         {
-            if (now.ByStrength) list.Add(new Button(FingerKey.Run, FingerSign.Gas, Thumb));
-            else
-            {
-                list.Add(new Button(FingerKey.Gas, FingerSign.Gas, Thumb));
-                list.Add(new Button(FingerKey.Brake, FingerSign.Brake, Side));
-                list.Add(new Button(FingerKey.Jump, FingerSign.Handbrake, Slant));
-            }
-            if (!now.Silent) list.Add(new Button(FingerKey.Throw, now.ByStrength ? FingerSign.Bell : FingerSign.Horn, Above));
-            Tape(now, list);
+            list.Add(new Button(FingerKey.Gas, FingerSign.Gas, Forwards));
+            list.Add(new Button(FingerKey.Brake, FingerSign.Brake, Backwards));
+            list.Add(new Button(FingerKey.Left, FingerSign.ToTheLeft, ToTheLeft));
+            list.Add(new Button(FingerKey.Right, FingerSign.ToTheRight, ToTheRight));
+            list.Add(new Button(FingerKey.Use, FingerSign.GetOut, Door));
+            if (!now.Silent) list.Add(new Button(FingerKey.Throw, now.ByStrength ? FingerSign.Bell : FingerSign.Horn, Edge));
+            if (now.Plays && now.RecorderNear) list.Add(new Button(FingerKey.Play, FingerSign.StopTape, Bow3));
         }
 
         static void Walk(in Situation now, List<Button> list)
         {
-            list.Add(new Button(FingerKey.Run, FingerSign.Run, Low));
-            list.Add(new Button(FingerKey.Sneak, FingerSign.Sneak, Side));
-            list.Add(new Button(FingerKey.Jump, FingerSign.Jump, Slant));
-            list.Add(new Button(FingerKey.Kick, FingerSign.Kick, Above));
-            if (now.HasWeapon || now.InHand != null) list.Add(new Button(FingerKey.Draw, now.InHand != null ? FingerSign.PutAway : FingerSign.Draw, Edge2));
+            list.Add(new Button(FingerKey.Jump, FingerSign.Jump, Edge));
+            list.Add(new Button(FingerKey.Sneak, FingerSign.Sneak, Low));
+            if (now.HasTorch) list.Add(new Button(FingerKey.Torch, FingerSign.Light, BesideIt));
+            if (now.HasWeapon || now.InHand != null) list.Add(new Button(FingerKey.Draw, now.InHand != null ? FingerSign.PutAway : FingerSign.Draw, Hip));
+            if (now.CanUse) list.Add(new Button(FingerKey.Use, now.Boards ? FingerSign.GetIn : FingerSign.Use, Near));
             if (now.InHand == null)
             {
                 list.Add(new Button(FingerKey.Strike, FingerSign.Punch, Thumb));
-                Tape(now, list);
-                if (!now.RecorderNear) return;
-                if (!now.Stowed) list.Add(new Button(FingerKey.PutDown, now.HasRecorder ? FingerSign.PutDown : FingerSign.PickUp, Bow4));
-                if (now.HasRecorder) list.Add(new Button(FingerKey.Throw, FingerSign.Throw, Bow3));
+                if (now.RecorderNear) Tape(now, list);
                 return;
             }
             bool swings = Weapon.Of(now.InHand.Value).Swings;
             list.Add(new Button(FingerKey.Strike, !swings ? FingerSign.Shoot : now.InHand == Weapon.Kind.Knife ? FingerSign.Stab : FingerSign.Swing, Thumb));
-            list.Add(new Button(FingerKey.Aim, FingerSign.Aim, Edge1));
+            if (!swings) list.Add(new Button(FingerKey.Aim, FingerSign.Aim, Over));
             if (now.NeedsRounds) list.Add(new Button(FingerKey.Record, FingerSign.Load, Bow1));
-            list.Add(new Button(FingerKey.Next, FingerSign.Change, Bow2));
         }
 
         static void Tape(in Situation now, List<Button> list)
         {
-            if (!now.RecorderNear) return;
             list.Add(new Button(FingerKey.Record, FingerSign.Record, Bow1));
             if (now.SomethingOnTape) list.Add(new Button(FingerKey.Play, now.Plays ? FingerSign.StopTape : FingerSign.Play, Bow2));
+            if (now.Stowed) return;
+            list.Add(new Button(FingerKey.PutDown, !now.HasRecorder ? FingerSign.PickUp : now.GetsReadyToThrow ? FingerSign.Throw : FingerSign.PutDown, Bow3));
         }
     }
 }

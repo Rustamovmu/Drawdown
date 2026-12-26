@@ -66,6 +66,9 @@ namespace Drawdown
         /// <summary>While she strikes she looks this way.</summary>
         public float? Faces => Busy ? yaw : null;
 
+        /// <summary>After a left and a right a kick would come next, for whoever has only one button for all of it.</summary>
+        public bool KickComesNext => now == Move.Cross && since <= Natures[(int)now].Seconds + GoesOn && motor.Limp < 2 && motor.Stance != Stance.Crouching && (armed == null || armed.InHand == null);
+
         public event Action<Move> Threw;
         /// <summary>It has hit something: where, and whether that was alive in its way.</summary>
         public event Action<Move, Vector3, bool> Landed;

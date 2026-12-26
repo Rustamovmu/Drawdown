@@ -18,85 +18,196 @@ namespace Drawdown.Tests
 
         // ---- the stick ----
 
+        static ThumbStick Stick() => new ThumbStick { Middle = new Vector2(225f, 205f) };
+        static Vector2 Beside(float right, float up) => new Vector2(225f, 205f) + new Vector2(right, up) * ThumbStick.Reach;
+
         [Test]
-        public void TheStickIsWhereTheThumbLands()
+        public void TheStickStaysWhereItIs()
         {
-            var stick = new ThumbStick();
+            var stick = Stick();
             Assert.AreEqual(Vector2.zero, stick.Way);
-            stick.Down(new Vector2(231f, 317f));
-            Assert.AreEqual(new Vector2(231f, 317f), stick.Middle);
-            Assert.AreEqual(Vector2.zero, stick.Way, "she walks before the thumb has moved");
-            stick.Drag(new Vector2(231f, 317f + ThumbStick.Reach));
-            Assert.AreEqual(1f, stick.Way.y, 0.01f);
+            foreach (Vector2 at in new[] { Beside(0.3f, -0.4f), Beside(-0.9f, 0.2f), Beside(1.2f, 1.1f) })
+            {
+                stick.Down(at);
+                stick.Drag(at + new Vector2(500f, 300f), 0.02f);
+                Assert.AreEqual(new Vector2(225f, 205f), stick.Middle, "it has come along with the thumb");
+                Assert.LessOrEqual(stick.Knob.magnitude, 1.001f, "the knob has left its ring");
+                stick.Up();
+            }
+            stick.Down(Beside(0f, 0.8f));
+            Assert.AreEqual(1f, stick.Way.y, 0.01f, "where the thumb lands is already a way to go");
             Assert.AreEqual(0f, stick.Way.x, 0.01f);
+        }
+
+        [Test]
+        public void OnlyWhatLandsInItsCornerIsForTheStick()
+        {
+            var stick = Stick();
+            foreach (Vector2 at in new[] { Vector2.zero, Beside(0f, 0f), Beside(1.4f, 0f), Beside(0f, 1.4f), Beside(-1.5f, -1f) }) Assert.IsTrue(stick.Takes(at), at.ToString());
+            foreach (Vector2 at in new[] { Beside(2.2f, 0f), Beside(0f, 2.2f), new Vector2(700f, 500f) }) Assert.IsFalse(stick.Takes(at), at.ToString());
         }
 
         [Test]
         public void AShorterPushIsASlowerWalkAndATremorIsNone()
         {
-            var stick = new ThumbStick();
-            stick.Down(Vector2.zero);
-            stick.Drag(new Vector2(ThumbStick.Reach * 0.06f, 0f));
+            var stick = Stick();
+            stick.Down(Beside(0f, 0f));
+            stick.Drag(Beside(0.08f, 0f), 0.02f);
             Assert.AreEqual(Vector2.zero, stick.Way);
-            stick.Drag(new Vector2(ThumbStick.Reach * 0.5f, 0f));
+            stick.Drag(Beside(0.42f, 0f), 0.02f);
             Assert.That(stick.Way.x, Is.InRange(0.3f, 0.6f));
             Assert.IsFalse(stick.Beyond);
+            stick.Drag(Beside(0.85f, 0f), 0.02f);
+            Assert.AreEqual(1f, stick.Way.x, 0.01f);
+            Assert.IsFalse(stick.Beyond, "inside the ring she only walks");
         }
 
         [Test]
-        public void PushedWellBeyondItsRingSheRuns()
+        public void PastItsRingSheRuns()
         {
-            var stick = new ThumbStick();
-            stick.Down(Vector2.zero);
-            stick.Drag(new Vector2(0f, ThumbStick.Reach * 1.15f));
-            Assert.IsFalse(stick.Beyond, "she runs although the thumb is hardly over the ring");
-            stick.Drag(new Vector2(0f, ThumbStick.Reach * 1.6f));
-            Assert.IsTrue(stick.Beyond);
+            var stick = Stick();
+            stick.Down(Beside(0f, 0f));
+            stick.Drag(Beside(-1.15f, 0f), 0.02f);
+            Assert.IsTrue(stick.Beyond, "to every side");
             Assert.AreEqual(1f, stick.Way.magnitude, 0.01f);
-            stick.Up();
+            stick.Drag(Beside(-0.95f, 0f), 0.02f);
+            Assert.IsTrue(stick.Beyond, "a thumb trembles");
+            stick.Drag(Beside(-0.7f, 0f), 0.02f);
             Assert.IsFalse(stick.Beyond);
+            stick.Up();
             Assert.AreEqual(Vector2.zero, stick.Way);
         }
 
         [Test]
-        public void ItComesAlongSoThatTurningRoundIsNeverALongWay()
+        public void AThumbThatHasMissedTheRingOnlyWalksUntilItIsPushed()
         {
-            var stick = new ThumbStick();
-            stick.Down(Vector2.zero);
-            stick.Drag(new Vector2(0f, 900f));
-            Assert.Less(Vector2.Distance(stick.Middle, new Vector2(0f, 900f)), ThumbStick.Reach * 2f, "the thumb has left the stick behind");
-            stick.Drag(new Vector2(0f, 900f - ThumbStick.Reach * 3f));
-            Assert.Less(stick.Way.y, -0.9f);
+            var stick = Stick();
+            stick.Down(Beside(1.2f, 0f));
+            for (int i = 0; i < 20; i++) stick.Drag(Beside(1.2f, 0f), 0.02f);
+            Assert.AreEqual(1f, stick.Way.x, 0.01f);
+            Assert.IsFalse(stick.Beyond, "she runs although nobody has pushed anything");
+            stick.Drag(Beside(1.4f, 0f), 0.02f);
+            Assert.IsTrue(stick.Beyond);
+        }
+
+        [Test]
+        public void SlidUpToTheRunningFigureSheRunsOnUntilItIsTouchedAgain()
+        {
+            var stick = Stick();
+            stick.Down(Beside(0f, 0f));
+            Assert.IsFalse(stick.Offers, "nobody runs yet");
+            stick.Drag(Beside(0f, 1.2f), 0.02f);
+            Assert.IsTrue(stick.Offers);
+            for (int i = 0; i < 20; i++) stick.Drag(stick.Sign, 0.02f);
+            Assert.IsTrue(stick.WouldRunOn);
+            stick.Up();
+            Assert.IsTrue(stick.RunsOn);
+            Assert.AreEqual(Vector2.up, stick.Way);
+            Assert.IsTrue(stick.Beyond && stick.Offers);
+            stick.Down(Beside(0f, 0f));
+            Assert.IsFalse(stick.RunsOn);
+            Assert.AreEqual(Vector2.zero, stick.Way);
+        }
+
+        /// <summary>Things that go on by themselves were the worst of the first evening on a phone.</summary>
+        [Test]
+        public void SheNeverRunsOnByAccident()
+        {
+            var stick = Stick();
+            stick.Down(Beside(0f, 0f));
+            stick.Drag(Beside(0f, 1.3f), 0.02f);
+            stick.Drag(stick.Sign, 0.02f);
+            stick.Drag(stick.Sign, 0.02f);
+            stick.Up();
+            Assert.IsFalse(stick.RunsOn, "the thumb only shot past");
+            stick.Down(Beside(0f, 0f));
+            for (int i = 0; i < 30; i++) stick.Drag(Beside(0f, 1.3f), 0.02f);
+            stick.Up();
+            Assert.IsFalse(stick.RunsOn, "running is not running on");
+            stick.Down(stick.Sign);
+            for (int i = 0; i < 30; i++) stick.Drag(stick.Sign, 0.02f);
+            stick.Up();
+            Assert.IsFalse(stick.RunsOn, "whoever wants to stop her touches just there");
+            stick.Down(Beside(0f, 0f));
+            for (int i = 0; i < 30; i++) stick.Drag(stick.Sign, 0.02f);
+            stick.Up();
+            stick.Drop();
+            Assert.IsFalse(stick.RunsOn || stick.Beyond || stick.Offers);
+            Assert.AreEqual(Vector2.zero, stick.Way);
         }
 
         // ---- the buttons ----
 
-        [Test]
-        public void EverythingShePlaysWithHasAButton()
+        static FingerPlan.Situation Armed(Weapon.Kind kind, bool low = false)
         {
-            var shown = FingerPlan.For(OnFoot).Select(b => b.Key).ToArray();
-            foreach (var key in new[] { FingerKey.Run, FingerKey.Record, FingerKey.Play, FingerKey.Strike, FingerKey.Map, FingerKey.Stop, FingerKey.Jump, FingerKey.Sneak, FingerKey.Kick, FingerKey.Draw, FingerKey.PutDown, FingerKey.Throw, FingerKey.Torch })
-                CollectionAssert.Contains(shown, key);
-            CollectionAssert.DoesNotContain(shown, FingerKey.Use, "there is nothing to use");
-            CollectionAssert.DoesNotContain(shown, FingerKey.Aim, "there is nothing to aim with");
-            CollectionAssert.DoesNotContain(shown, FingerKey.Call, "nobody can be called in the town");
+            var now = OnFoot;
+            now.InHand = kind;
+            now.NeedsRounds = low;
+            now.HasRecorder = now.RecorderNear = false; // it hangs from her belt
+            return now;
+        }
+
+        static FingerPlan.Situation Driving(bool strength = false)
+        {
+            var now = OnFoot;
+            now.Riding = now.CanUse = now.Stowed = true;
+            now.HasRecorder = false;
+            now.ByStrength = strength;
+            return now;
+        }
+
+        static FingerKey[] Keys(FingerPlan.Situation now) => FingerPlan.For(now).Select(b => b.Key).ToArray();
+
+        [Test]
+        public void OnFootThereIsOneButtonForEachThingAndNoMore()
+        {
+            CollectionAssert.AreEquivalent(new[] { FingerKey.Stop, FingerKey.Torch, FingerKey.Strike, FingerKey.Jump, FingerKey.Sneak, FingerKey.Draw, FingerKey.Record, FingerKey.Play, FingerKey.PutDown }, Keys(OnFoot));
+            var blank = OnFoot;
+            blank.SomethingOnTape = false;
+            CollectionAssert.DoesNotContain(Keys(blank), FingerKey.Play, "there is nothing to play");
+            var here = OnFoot;
+            here.CanUse = true;
+            CollectionAssert.Contains(Keys(here), FingerKey.Use);
+            var range = OnFoot;
+            range.AtTheRange = true;
+            CollectionAssert.Contains(Keys(range), FingerKey.Call);
         }
 
         [Test]
         public void WithAPistolTheyAreForShooting()
         {
+            CollectionAssert.AreEquivalent(new[] { FingerKey.Stop, FingerKey.Torch, FingerKey.Strike, FingerKey.Jump, FingerKey.Sneak, FingerKey.Draw, FingerKey.Aim }, Keys(Armed(Weapon.Kind.Pistol)));
+            var low = FingerPlan.For(Armed(Weapon.Kind.Pistol, true)).ToArray();
+            Assert.AreEqual(FingerSign.Shoot, low.Single(b => b.Key == FingerKey.Strike).Sign);
+            Assert.AreEqual(FingerSign.Load, low.Single(b => b.Key == FingerKey.Record).Sign, "the key that records loads a gun");
+            Assert.AreEqual(FingerSign.PutAway, low.Single(b => b.Key == FingerKey.Draw).Sign);
+            var knife = FingerPlan.For(Armed(Weapon.Kind.Knife)).ToArray();
+            Assert.AreEqual(FingerSign.Stab, knife.Single(b => b.Key == FingerKey.Strike).Sign);
+            Assert.IsFalse(knife.Any(b => b.Key == FingerKey.Aim), "nobody takes aim with a knife");
+        }
+
+        [Test]
+        public void OneButtonPutsTheRecorderDownPicksItUpAndThrowsIt()
+        {
+            FingerSign Shows(FingerPlan.Situation now) => FingerPlan.For(now).Single(b => b.Key == FingerKey.PutDown).Sign;
             var now = OnFoot;
-            now.InHand = Weapon.Kind.Pistol;
-            now.NeedsRounds = true;
-            now.RecorderNear = false; // it hangs from her belt
-            var shown = FingerPlan.For(now).ToArray();
-            Assert.AreEqual(FingerSign.Shoot, shown.Single(b => b.Key == FingerKey.Strike).Sign);
-            Assert.AreEqual(FingerSign.Load, shown.Single(b => b.Key == FingerKey.Record).Sign, "the key that records loads a gun");
-            CollectionAssert.IsSubsetOf(new[] { FingerKey.Aim, FingerKey.Next, FingerKey.Draw }, shown.Select(b => b.Key));
-            now.NeedsRounds = false;
-            CollectionAssert.DoesNotContain(FingerPlan.For(now).Select(b => b.Key), FingerKey.Record, "it is full");
-            now.InHand = Weapon.Kind.Knife;
-            Assert.AreEqual(FingerSign.Stab, FingerPlan.For(now).Single(b => b.Key == FingerKey.Strike).Sign);
+            Assert.AreEqual(FingerSign.PutDown, Shows(now));
+            now.GetsReadyToThrow = true;
+            Assert.AreEqual(FingerSign.Throw, Shows(now));
+            now.GetsReadyToThrow = now.HasRecorder = false;
+            Assert.AreEqual(FingerSign.PickUp, Shows(now));
+        }
+
+        [Test]
+        public void WithoutTheSmallMapThereIsAButtonForTheLargeOne()
+        {
+            CollectionAssert.DoesNotContain(Keys(OnFoot), FingerKey.Map);
+            var now = OnFoot;
+            now.NoSmallMap = true;
+            CollectionAssert.Contains(Keys(now), FingerKey.Map);
+            now = Driving();
+            now.NoSmallMap = true;
+            CollectionAssert.Contains(Keys(now), FingerKey.Map);
         }
 
         [Test]
@@ -111,18 +222,27 @@ namespace Drawdown.Tests
         }
 
         [Test]
-        public void InACarThereAreTwoPedals()
+        public void WhateverSheDrivesHasFourArrowsAHornAndAWayOut()
         {
-            var now = OnFoot;
-            now.Riding = true;
-            now.CanUse = true;
-            var shown = FingerPlan.For(now).Select(b => b.Key).ToArray();
-            CollectionAssert.IsSubsetOf(new[] { FingerKey.Gas, FingerKey.Brake, FingerKey.Jump, FingerKey.Throw, FingerKey.Use, FingerKey.Record }, shown);
-            foreach (var key in new[] { FingerKey.Strike, FingerKey.Kick, FingerKey.Sneak, FingerKey.Draw }) CollectionAssert.DoesNotContain(shown, key);
-            now.ByStrength = true;
-            shown = FingerPlan.For(now).Select(b => b.Key).ToArray();
-            CollectionAssert.Contains(shown, FingerKey.Run, "nobody can pedal hard");
-            CollectionAssert.DoesNotContain(shown, FingerKey.Gas);
+            var expected = new[] { FingerKey.Gas, FingerKey.Brake, FingerKey.Left, FingerKey.Right, FingerKey.Throw, FingerKey.Use, FingerKey.Stop };
+            CollectionAssert.AreEquivalent(expected, Keys(Driving()));
+            CollectionAssert.AreEquivalent(expected, Keys(Driving(true)), "a bicycle is driven the same way");
+            var boat = Driving(true);
+            boat.Silent = true;
+            CollectionAssert.DoesNotContain(Keys(boat), FingerKey.Throw, "a boat has no bell");
+            var loud = Driving();
+            loud.Plays = true;
+            CollectionAssert.Contains(Keys(loud), FingerKey.Play, "nobody can stop the tape");
+            foreach (Vector2 screen in Screens)
+            {
+                Vector2 On(FingerKey key) => FingerPlan.For(Driving()).Single(b => b.Key == key).On(screen);
+                Assert.Less(On(FingerKey.Gas).x, screen.x * 0.3f, "the left thumb goes and stops");
+                Assert.AreEqual(On(FingerKey.Gas).x, On(FingerKey.Brake).x, 1f);
+                Assert.Greater(On(FingerKey.Gas).y, On(FingerKey.Brake).y);
+                Assert.Greater(On(FingerKey.Left).x, screen.x * 0.6f, "the right one steers");
+                Assert.AreEqual(On(FingerKey.Left).y, On(FingerKey.Right).y, 1f);
+                Assert.Greater(On(FingerKey.Right).x, On(FingerKey.Left).x);
+            }
         }
 
         static IEnumerable<FingerPlan.Situation> Everything()
@@ -130,22 +250,13 @@ namespace Drawdown.Tests
             foreach (bool use in new[] { false, true })
                 foreach (bool range in new[] { false, true })
                 {
-                    foreach (Weapon.Kind? arm in new Weapon.Kind?[] { null, Weapon.Kind.Pistol, Weapon.Kind.Knife })
+                    var many = new List<FingerPlan.Situation> { OnFoot, Armed(Weapon.Kind.Pistol, true), Armed(Weapon.Kind.Knife), Driving(), Driving(true) };
+                    for (int i = 0; i < many.Count; i++)
                     {
-                        var one = OnFoot;
-                        one.CanUse = use;
-                        one.AtTheRange = range;
-                        one.InHand = arm;
-                        one.NeedsRounds = arm == Weapon.Kind.Pistol;
-                        one.RecorderNear = arm == null;
-                        yield return one;
-                    }
-                    foreach (bool strength in new[] { false, true })
-                    {
-                        var one = OnFoot;
-                        one.CanUse = one.Riding = true;
-                        one.AtTheRange = range;
-                        one.ByStrength = strength;
+                        var one = many[i];
+                        one.CanUse |= use;
+                        one.AtTheRange = one.NoSmallMap = range;
+                        one.Plays = use;
                         yield return one;
                     }
                 }
@@ -161,11 +272,12 @@ namespace Drawdown.Tests
                     CollectionAssert.AllItemsAreUnique(shown.Select(b => b.Key));
                     foreach (var one in shown)
                     {
-                        // 44 points on an iPhone and 48 on Android are about 104 of these. What stops the game may be a little smaller.
-                        Assert.GreaterOrEqual(one.Wide, one.Key == FingerKey.Stop || one.Key == FingerKey.Map ? 92f : 100f, one.Key.ToString());
+                        // 44 points on an iPhone and 48 on Android are about 104 of these. What stops the game may be a little smaller, and so may a lamp.
+                        Assert.GreaterOrEqual(one.Wide, one.Key == FingerKey.Stop || one.Key == FingerKey.Torch ? 92f : 104f, one.Key.ToString());
                         Vector2 at = one.On(screen);
                         float half = one.Wide * 0.5f;
                         Assert.IsTrue(at.x - half >= 8f && at.y - half >= 8f && at.x + half <= screen.x - 8f && at.y + half <= screen.y - 8f, $"{one.Key} leaves a screen of {screen}");
+                        if (!now.Riding) Assert.Greater(Vector2.Distance(at, new Vector2(225f, 205f)), ThumbStick.Reach + half + 20f, $"{one.Key} on the stick");
                         foreach (var other in shown)
                             if (other.Key != one.Key) Assert.Greater(Vector2.Distance(at, other.On(screen)), half + other.Wide * 0.5f + 8f, $"{one.Key} and {other.Key} on {screen}");
                     }
@@ -173,15 +285,17 @@ namespace Drawdown.Tests
         }
 
         [Test]
-        public void TheOneForStrikingIsTheLargestAndNearestTheThumb()
+        public void TheOneForStrikingIsTheLargestAndTheOthersLieRoundIt()
         {
-            var shown = FingerPlan.For(OnFoot).ToArray();
-            var strike = shown.Single(b => b.Key == FingerKey.Strike);
-            Vector2 screen = Screens[0], thumb = new Vector2(screen.x, 0f);
-            foreach (var one in shown.Where(b => b.Key != FingerKey.Strike))
+            foreach (var now in new[] { OnFoot, Armed(Weapon.Kind.Pistol, true) })
             {
-                Assert.Greater(strike.Wide, one.Wide * 1.3f);
-                Assert.Greater(Vector2.Distance(one.On(screen), thumb), Vector2.Distance(strike.On(screen), thumb), one.Key.ToString());
+                var shown = FingerPlan.For(now).ToArray();
+                var strike = shown.Single(b => b.Key == FingerKey.Strike);
+                Vector2 middle = strike.On(Screens[0]);
+                Assert.Less(Vector2.Distance(middle, new Vector2(1600f, 0f)), 320f, "a thumb has to stretch for it");
+                foreach (var one in shown.Where(b => b.Key != FingerKey.Strike)) Assert.Greater(strike.Wide, one.Wide * 1.3f);
+                foreach (var key in new[] { FingerKey.Jump, FingerKey.Sneak, FingerKey.Aim })
+                    foreach (var one in shown.Where(b => b.Key == key)) Assert.Less(Vector2.Distance(one.On(Screens[0]), middle), 215f, key + " is out of reach");
             }
         }
 
@@ -260,7 +374,8 @@ namespace Drawdown.Tests
                     {
                         Vector2 at = GoalHud.Within(new Vector2(x, y), screen, true) + screen * 0.5f;
                         Assert.IsTrue(at.x > 40f && at.y > 40f && at.x < screen.x - 40f && at.y < screen.y - 40f);
-                        foreach (var one in FingerPlan.For(OnFoot)) Assert.Greater(Vector2.Distance(at, one.On(screen)), one.Wide * 0.5f + 20f, $"{one.Key} on {screen}, for {x:0.00} {y:0.00}");
+                        foreach (var now in Everything()) foreach (var one in FingerPlan.For(now)) Assert.Greater(Vector2.Distance(at, one.On(screen)), one.Wide * 0.5f + 20f, $"{one.Key} on {screen}, for {x:0.00} {y:0.00}");
+                        Assert.Greater(Vector2.Distance(at, new Vector2(225f, 205f)), ThumbStick.Reach + 20f, $"the stick on {screen}, for {x:0.00} {y:0.00}");
                     }
         }
     }

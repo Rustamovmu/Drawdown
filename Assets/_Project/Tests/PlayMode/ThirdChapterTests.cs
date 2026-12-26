@@ -49,6 +49,23 @@ namespace Drawdown.Tests
             Assert.AreSame(Boat, Riding, "she does not get in");
         }
 
+        [UnityTest]
+        public IEnumerator FromBehindAllOfTheBoatIsInThePicture()
+        {
+            yield return StraightInto(Afloat);
+            yield return GetIn();
+            yield return Wait(3f);
+            Camera view = Camera.main;
+            Assert.AreEqual(0f, Mathf.DeltaAngle(view.transform.eulerAngles.y, Boat.transform.eulerAngles.y), 12f, "it is not seen from behind");
+            var shell = Boat.GetComponent<BoxCollider>();
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = new Vector3((i & 1) - 0.5f, (i >> 1 & 1) - 0.5f, (i >> 2) - 0.5f);
+                Vector3 at = view.WorldToViewportPoint(Boat.transform.TransformPoint(shell.center + Vector3.Scale(shell.size, corner)));
+                Assert.That(at.y, Is.InRange(0.03f, 0.97f), "it is cut off at the edge of the screen");
+            }
+        }
+
         /// <summary>To this place, the way somebody rows who is careful, and gets free if she is held.</summary>
         IEnumerator RowTo(Vector3 there, float near, float seconds)
         {

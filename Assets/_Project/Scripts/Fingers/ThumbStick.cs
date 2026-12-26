@@ -2,44 +2,87 @@ using UnityEngine;
 
 namespace Drawdown
 {
-    /// <summary>A stick that is wherever the thumb comes down. Pushed well beyond its ring it means running.</summary>
+    /// <summary>
+    /// A stick that stays where it is, as in the shooters people know from their phones. Past its ring she runs, and slid up to the running figure
+    /// and left there for a moment she runs on by herself, until it is touched again.
+    /// </summary>
     public class ThumbStick
     {
         /// <summary>From the middle to the ring, on a screen of 1600 by 900.</summary>
-        public const float Reach = 92f;
-        const float Trembles = 0.1f, RunsFrom = 1.4f, RunsUntil = 1.2f, ComesAlong = 1.7f; // shares of the reach
+        public const float Reach = 130f;
+        const float Trembles = 0.12f, Walks = 0.8f, RunsFrom = 1.08f, RunsUntil = 0.9f, Further = 0.1f, Figure = 1.75f, Corner = 1.7f; // shares of the reach
+        const float Near = 46f, NearEnough = 60f, Rests = 0.25f; // units, and seconds
 
-        public Vector2 Middle { get; private set; }
-        public Vector2 Thumb { get; private set; }
+        bool held, beganThere;
+        float landed, rested;
+
+        /// <summary>Where it is. It never goes there by itself.</summary>
+        public Vector2 Middle { get; set; }
+        /// <summary>How far the knob is pushed: 1 is the ring, and no further.</summary>
+        public Vector2 Knob { get; private set; }
         /// <summary>Which way, and how fast: 1 is as fast as she walks.</summary>
         public Vector2 Way { get; private set; }
         public bool Beyond { get; private set; }
+        /// <summary>She runs although nobody touches it.</summary>
+        public bool RunsOn { get; private set; }
+        /// <summary>The running figure, over the ring.</summary>
+        public Vector2 Sign => Middle + Vector2.up * (Reach * Figure);
+        /// <summary>Whether the running figure is there to be seen.</summary>
+        public bool Offers => RunsOn || Beyond && Knob.y > Mathf.Abs(Knob.x) * 0.6f;
+        /// <summary>If the thumb let go now, she would run on.</summary>
+        public bool WouldRunOn => rested >= Rests;
+
+        /// <summary>Whether a thumb that lands here means the stick.</summary>
+        public bool Takes(Vector2 at) =>
+            at.x <= Middle.x + Reach * Corner && at.y <= Middle.y + Reach * Corner || Offers && Vector2.Distance(at, Sign) <= NearEnough;
 
         public void Down(Vector2 at)
         {
-            Middle = Thumb = at;
-            Way = Vector2.zero;
-            Beyond = false;
+            held = true;
+            RunsOn = Beyond = false;
+            rested = 0f;
+            landed = Vector2.Distance(at, Middle) / Reach;
+            beganThere = OnTheFigure(at);
+            Feel(at);
         }
 
-        public void Drag(Vector2 at)
+        public void Drag(Vector2 at, float seconds)
         {
-            Thumb = at;
-            Vector2 off = at - Middle;
-            float far = off.magnitude / Reach;
-            if (far > ComesAlong)
-            {
-                Middle = at - off.normalized * (Reach * ComesAlong);
-                far = ComesAlong;
-            }
-            Way = far < Trembles ? Vector2.zero : off.normalized * Mathf.InverseLerp(Trembles, 1f, far);
-            Beyond = far > (Beyond ? RunsUntil : RunsFrom);
+            if (!held) return;
+            Feel(at);
+            float far = Vector2.Distance(at, Middle) / Reach;
+            if (far < 1f) landed = 0f;
+            // A thumb that has missed the ring does not mean to run. It has to be pushed.
+            Beyond = far > (Beyond ? RunsUntil : Mathf.Max(RunsFrom, landed + Further));
+            bool there = OnTheFigure(at);
+            if (!there) beganThere = false;
+            rested = there && !beganThere ? rested + seconds : 0f;
         }
 
         public void Up()
         {
-            Way = Vector2.zero;
-            Beyond = false;
+            if (!held) return;
+            held = false;
+            RunsOn = Beyond = WouldRunOn;
+            Way = Knob = RunsOn ? Vector2.up : Vector2.zero;
+            rested = 0f;
         }
+
+        /// <summary>She has something else to do now than to run on.</summary>
+        public void Drop()
+        {
+            if (!RunsOn) return;
+            RunsOn = Beyond = false;
+            Way = Knob = Vector2.zero;
+        }
+
+        void Feel(Vector2 at)
+        {
+            Vector2 off = (at - Middle) / Reach;
+            Knob = Vector2.ClampMagnitude(off, 1f);
+            Way = off.normalized * Mathf.InverseLerp(Trembles, Walks, off.magnitude);
+        }
+
+        bool OnTheFigure(Vector2 at) => Vector2.Distance(at, Sign) <= Near;
     }
 }

@@ -7,7 +7,7 @@ using UnityEngine.InputSystem.Utilities;
 namespace Drawdown
 {
     /// <summary>What a button on the glass does. The number is its place in <see cref="FingerPadState.keys"/>.</summary>
-    public enum FingerKey { Strike, Kick, Jump, Sneak, Run, Aim, Draw, Next, Record, Play, PutDown, Throw, Torch, Use, Map, Stop, Call, Gas, Brake }
+    public enum FingerKey { Strike, Kick, Jump, Sneak, Run, Aim, Draw, Next, Record, Play, PutDown, Throw, Torch, Use, Map, Stop, Call, Gas, Brake, Left, Right }
 
     /// <summary>What the thumbs do right now. To the rest of the game it is a gamepad like any other.</summary>
     public struct FingerPadState : IInputStateTypeInfo

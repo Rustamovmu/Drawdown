@@ -129,7 +129,7 @@ Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
             RecorderSetup.Wire(car, ("seat", seat), ("shelf", shelf), ("steeringWheel", wheel), ("hands", hands), ("beams", beams), ("headlights", Part(it, "Headlights").GetComponent<Renderer>()), ("taillights", Part(it, "Taillights").GetComponent<Renderer>()),
                 ("doors", doors), ("holds", new[] { left, right, feet[0], feet[1] }),
                 ("sound", RecorderSetup.Cue("Engine", "ENGINE", 40f, "Vehicles/EngineTake1", "Vehicles/EngineTake2", "Vehicles/EngineTake3")), ("warning", RecorderSetup.Cue("Horn", "CAR HORN", 55f, "Vehicles/Horn")));
-            Number(car, "cameraDistance", pickup ? 6.9f : 6.4f);
+            Number(car, "cameraDistance", 8.8f); // so far back that its tail lights are in the picture too
 
             var sounds = it.AddComponent<VehicleSounds>();
             RecorderSetup.Wire(sounds, ("engine", Loop("Engine", it.transform, 5f, 70f)), ("road", Loop("Road", it.transform, 4f, 40f)), ("skid", Loop("Skid", it.transform, 5f, 50f)), ("once", RecorderSetup.Source("Doors and horn", it.transform, 5f, 80f, 1f)),

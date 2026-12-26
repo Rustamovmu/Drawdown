@@ -109,7 +109,7 @@ namespace Drawdown.EditorTools
                 ("knocks", Sounds("Boat/Knock", 3)), ("creaks", Sounds("Boat/Creak", 3)),
                 ("sound", RecorderSetup.MadeIn(Town.PellLake, RecorderSetup.Cue("Oars", "OARS", 14f, "Boat/Oars1", "Boat/Oars2", "Boat/Oars3", "Boat/Oars4", "Boat/Oars5"))));
             var data = new SerializedObject(rows);
-            data.FindProperty("cameraDistance").floatValue = 4.6f;
+            data.FindProperty("cameraDistance").floatValue = 5.6f;
             data.ApplyModifiedPropertiesWithoutUndo();
             afloat.GetComponent<BelongsTo>().minds = new Behaviour[] { rows };
 

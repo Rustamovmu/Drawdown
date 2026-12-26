@@ -33,33 +33,42 @@ namespace Drawdown.EditorTools
             Fit(screen.GetComponent<CanvasScaler>());
             var all = Everything(screen.transform, "All of it");
 
-            var lesson = Everything(all.transform, "What the thumbs are for");
-            var overTheStick = RecorderSetup.Panel("Over the stick", lesson.transform, new Vector2(230f, 220f), Vector2.zero);
+            var lesson = RecorderSetup.Panel("What the thumbs are for", all.transform, Vector2.zero, Vector2.zero);
+            lesson.anchorMin = Vector2.zero;
+            lesson.anchorMax = Vector2.one;
+            var overTheStick = RecorderSetup.Panel("Over the stick", lesson, new Vector2(225f, 205f), Vector2.zero);
             overTheStick.anchorMin = overTheStick.anchorMax = Vector2.zero;
+            var walking = ChapterSetup.Faded(overTheStick);
+            var looking = Everything(lesson, "In the middle");
             void Words(Transform on, string words, Vector2 anchor, Vector2 at, float tall)
             {
                 var line = RecorderSetup.Lettering("Words", on, at, new Vector2(420f, tall), RecorderSetup.Bone, 0.5f, 1.05f);
                 line.Words = words;
                 line.rectTransform.anchorMin = line.rectTransform.anchorMax = anchor;
             }
-            Words(overTheStick, "WALK", Vector2.one * 0.5f, new Vector2(0f, 154f), 24f);
-            Words(overTheStick, "PUSH FURTHER TO RUN", Vector2.one * 0.5f, new Vector2(0f, 120f), 15f);
-            Words(lesson.transform, "LOOK ROUND", new Vector2(0.6f, 0.5f), new Vector2(0f, -30f), 24f);
-            var hand = Button(lesson.transform, "Look", FingerSign.Look, new Vector2(0.6f, 0.5f), new Vector2(0f, -100f), 88f, true);
+            Words(overTheStick, "WALK", Vector2.one * 0.5f, new Vector2(0f, ThumbStick.Reach + 58f), 24f);
+            Words(overTheStick, "PUSH FURTHER TO RUN", Vector2.one * 0.5f, new Vector2(0f, ThumbStick.Reach + 25f), 15f);
+            Words(looking.transform, "LOOK ROUND", new Vector2(0.6f, 0.5f), new Vector2(0f, -30f), 24f);
+            var hand = Button(looking.transform, "Look", FingerSign.Look, new Vector2(0.6f, 0.5f), new Vector2(0f, -100f), 88f, true);
             hand.raycastTarget = false;
 
-            var ring = RecorderSetup.Panel("Ring of the stick", all.transform, new Vector2(230f, 220f), Vector2.one * (ThumbStick.Reach * 2f));
-            ring.anchorMin = ring.anchorMax = Vector2.zero;
-            var drawn = ring.gameObject.AddComponent<RingDrawn>();
-            drawn.color = new Color(Pen.r, Pen.g, Pen.b, 0.6f);
-            drawn.raycastTarget = false;
-            var thumb = Button(all.transform, "Thumb", FingerSign.Walk, Vector2.zero, new Vector2(230f, 220f), 92f, false);
+            var place = RecorderSetup.Panel("Ring of the stick", all.transform, new Vector2(225f, 205f), Vector2.one * (ThumbStick.Reach * 2f));
+            place.anchorMin = place.anchorMax = Vector2.zero;
+            var ring = place.gameObject.AddComponent<StickDrawn>();
+            ring.Style(RecorderSetup.Mustard);
+            ring.color = Pen;
+            ring.raycastTarget = false;
+            var runsOn = Button(all.transform, "Runs on", FingerSign.Run, Vector2.zero, Vector2.zero, 84f, false);
+            // A child of what it belongs to: it moves, grows and fades with it.
+            var nextOne = Button(In(game, "In her hand"), "The next one", FingerSign.Change, Vector2.one * 0.5f, new Vector2(-92f, -32f), 60f, false);
+            foreach (SignDrawn one in new[] { runsOn, nextOne }) one.gameObject.SetActive(false);
 
             var buttons = Enum.GetNames(typeof(FingerKey)).Select(name => Button(all.transform, name, FingerSign.Use, Vector2.right, Vector2.zero, 104f, false)).ToArray();
             foreach (SignDrawn one in buttons) one.gameObject.SetActive(false);
 
-            RecorderSetup.Wire(screen.AddComponent<FingerScreen>(), ("canvas", canvas), ("all", all), ("game", game.GetComponent<CanvasGroup>()), ("lesson", lesson), ("wren", wren.GetComponent<PlayerInputReader>()), ("chapter", chapter),
-                ("buttons", buttons), ("ring", ring), ("overTheStick", overTheStick), ("thumb", thumb), ("smallMap", In(game, "Map in the corner").GetComponent<CanvasGroup>()), ("tape", In(game, "Tape").GetComponent<CanvasGroup>()));
+            RecorderSetup.Wire(screen.AddComponent<FingerScreen>(), ("canvas", canvas), ("all", all), ("game", game.GetComponent<CanvasGroup>()), ("walking", walking), ("looking", looking), ("wren", wren.GetComponent<PlayerInputReader>()), ("chapter", chapter),
+                ("buttons", buttons), ("ring", ring), ("overTheStick", overTheStick), ("runsOn", runsOn), ("nextOne", nextOne),
+                ("smallMap", In(game, "Map in the corner").GetComponent<CanvasGroup>()), ("tape", In(game, "Tape").GetComponent<CanvasGroup>()), ("inHerHand", In(game, "In her hand").GetComponent<CanvasGroup>()));
         }
 
         /// <summary>Everything is made for 1600 by 900. A longer screen has more room at the sides, and a squarer one above and below, but never less.</summary>
@@ -98,12 +107,12 @@ namespace Drawdown.EditorTools
             Stands(game, "Tape", new Placed.Spot(1f, 0f, -210f, 150f, 1.22f), new Placed.Spot(1f, 1f, -362f, -98f, 0.95f));
             Stands(game, "Meter", new Placed.Spot(1f, 0f, -144f, 320f, 1.22f), new Placed.Spot(1f, 1f, -226f, -226f, 1f));
             Stands(game, "In her hand", new Placed.Spot(1f, 0f, -210f, 150f, 1.22f), new Placed.Spot(1f, 1f, -362f, -108f, 1.1f));
-            Stands(game, "What she could take", new Placed.Spot(0.5f, 0f, 0f, 240f, 1.35f), new Placed.Spot(1f, 0f, -668f, 150f, 1.5f));
+            Stands(game, "What she could take", new Placed.Spot(0.5f, 0f, 0f, 240f, 1.35f), new Placed.Spot(1f, 0f, -596f, 150f, 1.5f));
             Stands(game, "How to drive", new Placed.Spot(0.5f, 0f, 0f, 92f, 1.3f), new Placed.Spot(0.5f, 0f, 0f, 92f, 1.3f));
             Stands(game, "What people say", new Placed.Spot(0.5f, 0f, 0f, 355f, 1f), new Placed.Spot(0.5f, 1f, 0f, -345f, 1f));
             Stands(story, "Over the air", new Placed.Spot(0.5f, 0f, 0f, 355f, 1f), new Placed.Spot(0.5f, 1f, 0f, -345f, 1f));
             Stands(story, "What she wants to do", new Placed.Spot(0f, 1f, 480f, -74f, 1f), new Placed.Spot(0f, 1f, 770f, -52f, 1f));
-            Stands(story, "Her clock", new Placed.Spot(1f, 1f, -190f, -104f, 1.2f), new Placed.Spot(0f, 1f, 170f, -372f, 1f));
+            Stands(story, "Her clock", new Placed.Spot(1f, 1f, -190f, -104f, 1.2f), new Placed.Spot(0f, 1f, 170f, -355f, 0.9f));
             Stands(story, "Somebody listens", new Placed.Spot(1f, 1f, -140f, -232f, 1.2f), new Placed.Spot(0f, 1f, 430f, -160f, 1f));
             Stands(In(story, "Veil"), "Keys", new Placed.Spot(0.5f, 0.5f, 400f, 40f, 1.2f), new Placed.Spot(0.5f, 0.5f, 400f, 40f, 1.2f));
         }

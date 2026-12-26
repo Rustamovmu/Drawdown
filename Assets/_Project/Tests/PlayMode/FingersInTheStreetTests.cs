@@ -91,6 +91,17 @@ namespace Drawdown.Tests
 
         IEnumerator Touch(FingerKey key) => Touch(Of(key));
 
+        /// <summary>The middle of the stick, and so far beside it in shares of the way to its ring.</summary>
+        Vector2 Stick(float right = 0f, float up = 0f) => (fingers.Stick.Middle + new Vector2(right, up) * ThumbStick.Reach) * fingers.Scale;
+
+        Vector2 RunningFigure => fingers.Stick.Sign * fingers.Scale;
+
+        /// <summary>Whether the rest of the game is told that this one is held down.</summary>
+        static bool Pressed(string control) => ((ButtonControl)InputSystem.GetDevice<FingerPad>()[control]).isPressed;
+
+        /// <summary>Which way the rest of the game is told to go.</summary>
+        static Vector2 Told() => ((Vector2Control)InputSystem.GetDevice<FingerPad>()["move"]).ReadValue();
+
         /// <summary>In the middle of what is written there.</summary>
         static Vector2 Written(string words)
         {
@@ -152,7 +163,7 @@ namespace Drawdown.Tests
             string[] onThePage = list.GetComponentsInChildren<HandLettering>().Select(l => l.Words).ToArray();
             foreach (var (_, does) in SignList.Lines) CollectionAssert.Contains(onThePage, does);
             var known = SignList.Lines.Select(l => l.sign).ToArray();
-            foreach (var sign in new[] { FingerSign.Run, FingerSign.Record, FingerSign.Play, FingerSign.Punch, FingerSign.Shoot, FingerSign.Map }) CollectionAssert.Contains(known, sign);
+            foreach (var sign in new[] { FingerSign.Walk, FingerSign.Run, FingerSign.Record, FingerSign.Play, FingerSign.Punch, FingerSign.Shoot, FingerSign.Map, FingerSign.Change, FingerSign.Throw }) CollectionAssert.Contains(known, sign);
         }
 
         /// <summary>The first thumb on a real phone came down a hair to the left of the word, and nothing happened.</summary>
@@ -170,22 +181,21 @@ namespace Drawdown.Tests
         // ---- the thumbs ----
 
         [UnityTest]
-        public IEnumerator TheLeftThumbWalksAndFurtherOutSheRuns()
+        public IEnumerator TheLeftThumbWalksAndPastTheRingSheRuns()
         {
             yield return Playing();
             float yaw = Yaw, pitch = Camera.main.transform.eulerAngles.x;
-            Vector2 at = Whole * new Vector2(0.15f, 0.3f);
             Vector3 from = wren.transform.position;
-            Down(1, at);
+            Down(1, Stick());
             yield return null;
-            Drag(1, at + Vector2.up * (ThumbStick.Reach * fingers.Scale));
+            Drag(1, Stick(0f, 0.8f));
             yield return Wait(1.2f);
             float walks = wren.Speed;
             Assert.Greater(walks, 0.8f, "she does not walk");
             Assert.Greater(Vector3.Dot(wren.transform.position - from, Camera.main.transform.forward), 0.5f, "not the way she looks");
             Assert.AreEqual(yaw, Yaw, 1f, "the thumb for walking turns the camera");
             Assert.AreEqual(0f, Mathf.DeltaAngle(pitch, Camera.main.transform.eulerAngles.x), 2.5f, "the thumb for walking tilts the camera");
-            Drag(1, at + Vector2.up * (ThumbStick.Reach * 1.6f * fingers.Scale));
+            Drag(1, Stick(0f, 1.2f));
             yield return Wait(1f);
             Assert.Greater(wren.Speed, walks * 1.4f, "she does not run");
             Up(1);
@@ -194,15 +204,47 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheStickStaysInItsPlaceAndTheRestOfTheGlassLooksRound()
+        {
+            yield return Playing();
+            var ring = (RectTransform)GameObject.Find("Ring of the stick").transform;
+            Rect rests = Box(ring);
+            foreach (Vector2 at in new[] { Stick(0.5f, 0.5f), Stick(-0.8f, -0.6f), Stick(1.2f, 0.2f) })
+            {
+                Down(1, at);
+                yield return null;
+                Drag(1, at + new Vector2(60f, 40f) * fingers.Scale);
+                yield return null;
+                yield return null;
+                Assert.AreEqual(rests, Box(ring), "it has moved");
+                Up(1);
+                yield return Wait(0.3f);
+            }
+            float yaw = Yaw;
+            Vector3 stood = wren.transform.position;
+            Vector2 left = Whole * new Vector2(0.3f, 0.62f);
+            Down(1, left);
+            for (int i = 1; i <= 8; i++)
+            {
+                Drag(1, left + Vector2.right * (20f * i * fingers.Scale));
+                yield return null;
+            }
+            Up(1);
+            yield return Wait(0.4f);
+            Assert.Greater(Mathf.DeltaAngle(yaw, Yaw), 15f, "a thumb on the left cannot look round");
+            Assert.Less(Vector3.Distance(stood, wren.transform.position), 0.3f, "she walks although nobody touched the stick");
+        }
+
+        [UnityTest]
         public IEnumerator TheRightThumbLooksRoundAlsoWhileSheWalks()
         {
             yield return Playing();
             float yaw = Yaw;
-            Vector2 left = Whole * new Vector2(0.15f, 0.3f), right = Whole * new Vector2(0.6f, 0.65f);
-            Down(1, left);
+            Vector2 right = Whole * new Vector2(0.6f, 0.65f);
+            Down(1, Stick());
             Down(2, right);
             yield return null;
-            Drag(1, left + Vector2.up * (ThumbStick.Reach * fingers.Scale));
+            Drag(1, Stick(0f, 0.8f));
             for (int i = 1; i <= 10; i++)
             {
                 Drag(2, right + Vector2.right * (20f * i * fingers.Scale));
@@ -219,20 +261,55 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
-        public IEnumerator ATapOnTheRunButtonMakesHerRunUntilSheStops()
+        public IEnumerator SlidUpToTheRunningFigureSheRunsOnUntilTheStickIsTouched()
         {
             yield return Playing();
-            Vector2 at = Whole * new Vector2(0.15f, 0.3f);
-            Down(1, at);
+            Down(1, Stick());
             yield return null;
-            Drag(1, at + Vector2.up * (ThumbStick.Reach * fingers.Scale));
+            Drag(1, Stick(0f, 0.8f));
             yield return Wait(1f);
             float walks = wren.Speed;
-            yield return Touch(FingerKey.Run);
-            yield return Wait(0.9f);
-            Assert.Greater(wren.Speed, walks * 1.4f);
-            Up(1);
+            Drag(1, Stick(0f, 1.2f));
+            yield return Wait(0.2f);
+            Assert.IsTrue(GameObject.Find("Runs on") != null, "nobody shows where to");
+            Drag(1, RunningFigure);
             yield return Wait(0.5f);
+            Up(1);
+            yield return Wait(1.2f);
+            Assert.Greater(wren.Speed, walks * 1.4f, "she has stopped");
+            yield return Touch(Stick());
+            yield return Wait(0.8f);
+            Assert.Less(wren.Speed, 0.1f, "nobody can stop her");
+            Down(1, Stick());
+            yield return null;
+            Drag(1, Stick(0f, 1.2f));
+            yield return Wait(0.3f);
+            Drag(1, RunningFigure);
+            yield return null;
+            Up(1);
+            yield return Wait(0.9f);
+            Assert.Less(wren.Speed, 0.1f, "she runs on although the thumb only slipped");
+        }
+
+        [UnityTest]
+        public IEnumerator SheRunsOnThroughNoList()
+        {
+            yield return Playing();
+            Down(1, Stick());
+            yield return null;
+            Drag(1, Stick(0f, 1.2f));
+            yield return null;
+            Drag(1, RunningFigure);
+            yield return Wait(0.5f);
+            Up(1);
+            yield return Wait(0.3f);
+            Assert.IsTrue(fingers.Stick.RunsOn);
+            yield return Touch(FingerKey.Stop);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Touch(Written("GO ON"));
+            yield return Wait(1f);
+            Assert.IsFalse(fingers.Stick.RunsOn);
+            Assert.Less(wren.Speed, 0.1f, "she runs away as soon as somebody goes on");
         }
 
         // ---- the buttons ----
@@ -244,13 +321,13 @@ namespace Drawdown.Tests
             var fists = wren.GetComponent<Fists>();
             var thrown = new List<Fists.Move>();
             fists.Threw += thrown.Add;
-            yield return Touch(FingerKey.Strike);
-            yield return Wait(0.8f);
-            Assert.AreEqual(1, thrown.Count, "one touch is one punch");
-            Assert.AreNotEqual(Fists.Move.Kick, thrown[0]);
-            yield return Touch(FingerKey.Kick);
-            yield return Wait(1f);
-            Assert.AreEqual(Fists.Move.Kick, thrown.Last());
+            for (int i = 1; i <= 4; i++)
+            {
+                yield return Touch(FingerKey.Strike);
+                yield return Wait(0.7f);
+                Assert.AreEqual(i, thrown.Count, "one touch is one blow");
+            }
+            CollectionAssert.AreEqual(new[] { Fists.Move.Jab, Fists.Move.Cross, Fists.Move.Kick, Fists.Move.Jab }, thrown, "one button for all of it");
             yield return Touch(FingerKey.Sneak);
             yield return Wait(0.3f);
             Assert.AreEqual(Stance.Crouching, wren.Stance);
@@ -296,6 +373,81 @@ namespace Drawdown.Tests
             Assert.AreNotEqual(tape, recorder.Selected, "the cassette can be touched for the next one");
         }
 
+        [UnityTest]
+        public IEnumerator ATapPutsTheRecorderDownAndHoldingThrowsIt()
+        {
+            yield return Playing();
+            var carrier = wren.GetComponent<RecorderCarrier>();
+            FingerSign Shows() => fingers.Plan.Single(b => b.Key == FingerKey.PutDown).Sign;
+            Vector2 at = Of(FingerKey.PutDown);
+            yield return Touch(at);
+            yield return Wait(0.3f);
+            Assert.IsFalse(carrier.Holding || carrier.InFlight, "she still has it");
+            Assert.Less(Vector3.Distance(carrier.Recorder.transform.position, wren.transform.position), 1.5f);
+            Assert.AreEqual(FingerSign.PickUp, Shows());
+            yield return Touch(at);
+            yield return Wait(0.2f);
+            Assert.IsTrue(carrier.Holding, "she does not pick it up");
+            Down(2, at);
+            yield return Wait(0.6f);
+            Assert.IsTrue(carrier.Holding, "it is let go when the thumb lets go");
+            Assert.AreEqual(FingerSign.Throw, Shows(), "nobody can see what will happen");
+            Up(2);
+            yield return Wait(0.5f);
+            Assert.IsTrue(carrier.InFlight, "she does not throw it");
+            yield return Until(() => !carrier.InFlight, 5f, "it never lands");
+            Assert.Greater(Vector3.Distance(carrier.Recorder.transform.position, wren.transform.position), 2.5f, "it fell at her feet");
+        }
+
+        /// <summary>A broad thumb can be two touches, a finger's width apart.</summary>
+        [UnityTest]
+        public IEnumerator ABroadThumbStillDoesOneThing()
+        {
+            yield return Playing();
+            IEnumerator Broad(FingerKey key)
+            {
+                Vector2 at = Of(key), beside = at + new Vector2(24f, 6f) * fingers.Scale;
+                Down(2, at);
+                yield return null;
+                Down(3, beside);
+                yield return null;
+                yield return null;
+                Up(2);
+                yield return null;
+                yield return null;
+                Up(3);
+                yield return null;
+                yield return null;
+            }
+            var carrier = wren.GetComponent<RecorderCarrier>();
+            yield return Broad(FingerKey.PutDown);
+            yield return Wait(0.3f);
+            Assert.IsFalse(carrier.Holding || carrier.InFlight, "put down and picked up again");
+            yield return Broad(FingerKey.PutDown);
+            yield return Wait(0.3f);
+            Assert.IsTrue(carrier.Holding, "picked up and put down again");
+
+            var told = new List<string>();
+            string[] both = { "strike", "kick" };
+            for (int i = 0; i < 3; i++)
+            {
+                var before = both.Select(Pressed).ToArray();
+                IEnumerator broad = Broad(FingerKey.Strike);
+                while (broad.MoveNext())
+                {
+                    yield return broad.Current;
+                    for (int k = 0; k < both.Length; k++)
+                    {
+                        bool now = Pressed(both[k]);
+                        if (now && !before[k]) told.Add(both[k]);
+                        before[k] = now;
+                    }
+                }
+                yield return Wait(0.7f);
+            }
+            CollectionAssert.AreEqual(new[] { "strike", "strike", "kick" }, told);
+        }
+
         static Vector2 Middle(string name)
         {
             var box = (RectTransform)GameObject.Find(name).transform;
@@ -324,10 +476,9 @@ namespace Drawdown.Tests
 
         IEnumerator Walk(int thumb)
         {
-            Vector2 at = Whole * new Vector2(0.15f, 0.3f);
-            Down(thumb, at);
+            Down(thumb, Stick());
             yield return null;
-            Drag(thumb, at + Vector2.up * (ThumbStick.Reach * fingers.Scale));
+            Drag(thumb, Stick(0f, 0.8f));
             yield return Wait(0.3f);
         }
 
@@ -354,7 +505,7 @@ namespace Drawdown.Tests
         {
             yield return Playing();
             Presses presses = Counted();
-            FingerKey[] keys = { FingerKey.Jump, FingerKey.Kick, FingerKey.Sneak, FingerKey.Torch, FingerKey.Draw };
+            FingerKey[] keys = { FingerKey.Jump, FingerKey.Record, FingerKey.Sneak, FingerKey.Torch, FingerKey.Draw };
             Vector2[] at = keys.Select(Of).ToArray();
             for (int i = 0; i < keys.Length; i++)
             {
@@ -413,8 +564,8 @@ namespace Drawdown.Tests
         {
             yield return Playing();
             Presses presses = Counted();
-            FingerKey[] keys = { FingerKey.Jump, FingerKey.Kick, FingerKey.Sneak, FingerKey.Torch };
-            Vector2[] places = keys.Select(Of).Concat(new[] { Whole * new Vector2(0.15f, 0.3f), Whole * new Vector2(0.6f, 0.65f) }).ToArray();
+            FingerKey[] keys = { FingerKey.Jump, FingerKey.Record, FingerKey.Sneak, FingerKey.Torch };
+            Vector2[] places = keys.Select(Of).Concat(new[] { Stick(0.2f, 0.4f), Whole * new Vector2(0.6f, 0.65f) }).ToArray();
             var dice = new System.Random(1987);
             var on = new Dictionary<int, int>();
             var wanted = new int[places.Length];
@@ -455,7 +606,7 @@ namespace Drawdown.Tests
         {
             yield return Playing();
             Presses presses = Counted();
-            FingerKey[] keys = { FingerKey.Torch, FingerKey.Sneak, FingerKey.Kick };
+            FingerKey[] keys = { FingerKey.Torch, FingerKey.Sneak, FingerKey.Record };
             Vector2[] at = keys.Select(Of).ToArray();
             for (int i = 0; i < keys.Length; i++)
             {
@@ -472,20 +623,20 @@ namespace Drawdown.Tests
         {
             yield return Playing();
             Presses presses = Counted();
-            Vector2 at = Of(FingerKey.Kick);
+            Vector2 at = Of(FingerKey.Jump);
             Down(1, at);
             yield return Wait(0.1f);
             Down(2, at + Vector2.one * (12f * fingers.Scale));
             yield return Wait(0.2f);
             Up(1);
             yield return Wait(0.2f);
-            Assert.AreEqual(1, presses[FingerKey.Kick], "one of them still lies there");
+            Assert.AreEqual(1, presses[FingerKey.Jump], "one of them still lies there");
             Up(2);
             yield return Wait(1f);
-            Assert.AreEqual(1, presses[FingerKey.Kick], "both have gone");
+            Assert.AreEqual(1, presses[FingerKey.Jump], "both have gone");
             yield return Touch(at);
             yield return Wait(0.3f);
-            Assert.AreEqual(2, presses[FingerKey.Kick], "and here is the next one");
+            Assert.AreEqual(2, presses[FingerKey.Jump], "and here is the next one");
         }
 
         [UnityTest]
@@ -654,9 +805,68 @@ namespace Drawdown.Tests
             yield return Touch(FingerKey.Aim);
             yield return Wait(0.6f);
             Assert.IsFalse(armed.Aiming);
+            Assert.IsFalse(fingers.Plan.Any(b => b.Key == FingerKey.Record), "nobody has to load after one shot");
+            while (armed.InHand.Loaded > armed.InHand.Can.Holds / 2)
+            {
+                yield return Touch(FingerKey.Strike);
+                yield return Wait(0.5f);
+            }
             yield return Touch(FingerKey.Record);
             Assert.IsTrue(armed.Loading, "nobody can load");
             Assert.AreEqual(TapeRecorder.State.Stopped, recorder.Mode);
+        }
+
+        [UnityTest]
+        public IEnumerator AnEmptyGunLoadsItself()
+        {
+            yield return Playing();
+            var armed = wren.GetComponent<Armed>();
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(0.8f);
+            armed.InHand.Find(0, 20);
+            int spare = armed.InHand.Spare;
+            while (armed.InHand.Loaded > 0) armed.InHand.Spend();
+            yield return Wait(0.6f);
+            Assert.IsTrue(armed.Loading, "she stands there with an empty gun");
+            yield return Until(() => !armed.Loading, 6f, "it never ends");
+            Assert.AreEqual(armed.InHand.Can.Holds, armed.InHand.Loaded);
+            Assert.AreEqual(spare - armed.InHand.Loaded, armed.InHand.Spare);
+            yield return Wait(1f);
+            Assert.IsFalse(armed.Loading, "it goes on loading");
+        }
+
+        [UnityTest]
+        public IEnumerator WithKeysNoGunLoadsItself()
+        {
+            yield return Begin();
+            yield return Wait(1f);
+            yield return Press(Key.X);
+            yield return Wait(0.8f);
+            var armed = wren.GetComponent<Armed>();
+            armed.InHand.Find(0, 20);
+            while (armed.InHand.Loaded > 0) armed.InHand.Spend();
+            yield return Wait(1f);
+            Assert.IsFalse(armed.Loading, "that is for R to do");
+        }
+
+        [UnityTest]
+        public IEnumerator TheWeaponInTheCornerIsTouchedForTheNextOne()
+        {
+            yield return Playing();
+            var armed = wren.GetComponent<Armed>();
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(0.8f);
+            Weapon first = armed.InHand;
+            Assert.Greater(armed.Rack.Count(w => w.Hers), 1);
+            Assert.IsNotNull(GameObject.Find("The next one"), "nobody can see that it can be touched");
+            yield return Touch(Middle("In her hand"));
+            yield return Wait(0.6f);
+            Assert.IsNotNull(armed.InHand);
+            Assert.AreNotEqual(first, armed.InHand);
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(0.5f);
+            Assert.IsNull(armed.InHand, "one touch puts it away");
+            Assert.IsNull(GameObject.Find("The next one"));
         }
 
         class Hand : IHoldsOn
@@ -679,30 +889,170 @@ namespace Drawdown.Tests
             Assert.AreEqual(1, it.Shaken);
         }
 
-        [UnityTest]
-        public IEnumerator InACarTheRightThumbHasThePedalsAndTheLeftOneTheWheel()
+        IEnumerator GetInto(Vehicle one, FingerSign how, string words)
         {
-            yield return Playing();
-            var rider = wren.GetComponent<Rider>();
-            var car = Object.FindObjectsByType<Car>(FindObjectsSortMode.None).OrderBy(c => Vector3.Distance(c.transform.position, wren.transform.position)).First();
-            Put(car.Doors[0].position, 0f);
+            Put(one.Doors[0].position, 0f);
             yield return Wait(0.4f);
-            Assert.AreEqual(FingerSign.GetIn, fingers.Plan.Single(b => b.Key == FingerKey.Use).Sign);
-            Assert.AreEqual("GET IN", Prompt());
+            Assert.AreEqual(how, fingers.Plan.Single(b => b.Key == FingerKey.Use).Sign);
+            Assert.AreEqual(words, Prompt());
             yield return Touch(FingerKey.Use);
             yield return Wait(0.5f);
-            Assert.AreEqual(car, rider.Riding);
-            Down(2, Of(FingerKey.Gas));
+            Assert.AreEqual(one, wren.GetComponent<Rider>().Riding);
+        }
+
+        IEnumerator GetsIntoACarThatFacesHer(Action<Car> found)
+        {
+            yield return Playing();
+            var car = Nearest<Car>();
+            Put(car.Doors[0].position, 0f);
+            wren.GetComponent<PlayerInputReader>().LookAlong(car.transform.eulerAngles.y + 170f);
+            yield return Wait(0.4f);
+            Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(Yaw, car.transform.eulerAngles.y)), 120f, "for this it has to stand the other way round");
+            yield return Touch(FingerKey.Use);
+            Assert.AreEqual(car, wren.GetComponent<Rider>().Riding);
+            found(car);
+        }
+
+        [UnityTest]
+        public IEnumerator TheCameraComesBehindACarBeforeItSetsOff()
+        {
+            Car car = null;
+            yield return GetsIntoACarThatFacesHer(c => car = c);
+            yield return Wait(1.1f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(Yaw, car.transform.eulerAngles.y), 12f, "seen from the front, the arrow to the right turns it to the left");
+        }
+
+        [UnityTest]
+        public IEnumerator WhoeverLooksRoundInACarLooksWhereTheyLike()
+        {
+            Car car = null;
+            yield return GetsIntoACarThatFacesHer(c => car = c);
+            Down(1, Whole * new Vector2(0.5f, 0.6f));
+            yield return null;
+            Drag(1, Whole * new Vector2(0.56f, 0.6f));
+            yield return Wait(0.2f);
+            float looks = Yaw;
+            yield return Wait(1f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(looks, Yaw), 12f, "it is pulled out of their hand");
+            Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(Yaw, car.transform.eulerAngles.y)), 90f, "it went behind the car all the same");
+            Up(1);
+        }
+
+        T Nearest<T>() where T : Vehicle => Object.FindObjectsByType<T>(FindObjectsSortMode.None).OrderBy(c => Vector3.Distance(c.transform.position, wren.transform.position)).First();
+
+        [UnityTest]
+        public IEnumerator InACarTheLeftThumbGoesAndStopsAndTheRightOneSteers()
+        {
+            yield return Playing();
+            var car = Nearest<Car>();
+            yield return GetInto(car, FingerSign.GetIn, "GET IN");
+            Assert.IsNull(GameObject.Find("Ring of the stick"), "a stick and arrows");
+            Down(1, Of(FingerKey.Gas));
             yield return Wait(1.2f);
             Assert.Greater(car.Speed, 1.5f, "the pedal does nothing");
+            float yaw = car.transform.eulerAngles.y;
+            Down(2, Of(FingerKey.Right));
+            yield return Wait(0.7f);
+            Assert.Greater(Mathf.DeltaAngle(yaw, car.transform.eulerAngles.y), 3f, "it does not turn to the right");
+            yaw = car.transform.eulerAngles.y;
+            Drag(2, Of(FingerKey.Left));
+            yield return Wait(1.2f);
+            Assert.Less(Mathf.DeltaAngle(yaw, car.transform.eulerAngles.y), 0f, "a thumb that slides to the other arrow has to be lifted first");
             Up(2);
-            Down(3, Of(FingerKey.Brake));
+            Drag(1, Of(FingerKey.Brake));
             yield return Until(() => car.Speed < 0.6f, 4f, "it does not brake");
-            Up(3);
+            Up(1);
             yield return Wait(0.8f);
             yield return Touch(FingerKey.Use);
             yield return Wait(0.5f);
-            Assert.IsNull(rider.Riding, "she cannot get out");
+            Assert.IsNull(wren.GetComponent<Rider>().Riding, "she cannot get out");
+            Assert.IsNotNull(GameObject.Find("Ring of the stick"), "and now she cannot walk");
+        }
+
+        [UnityTest]
+        public IEnumerator AShortTouchTurnsTheWheelLessThanALongOne()
+        {
+            yield return Playing();
+            yield return GetInto(Nearest<Car>(), FingerSign.GetIn, "GET IN");
+            float Wheel() => Told().x;
+            Down(2, Of(FingerKey.Right));
+            yield return null;
+            yield return null;
+            Assert.That(Wheel(), Is.InRange(0.05f, 0.7f));
+            yield return Wait(0.4f);
+            Assert.AreEqual(1f, Wheel(), 0.01f);
+            Up(2);
+            yield return Wait(0.3f);
+            Assert.AreEqual(0f, Wheel(), 0.01f);
+        }
+
+        [UnityTest]
+        public IEnumerator WhoWantsToGetOutWhileItRollsIsSlowedDownFirst()
+        {
+            yield return Playing();
+            var car = Nearest<Car>();
+            var rider = wren.GetComponent<Rider>();
+            yield return GetInto(car, FingerSign.GetIn, "GET IN");
+            Down(1, Of(FingerKey.Gas));
+            yield return Until(() => car.Speed > 5f, 6f, "it does not go");
+            Up(1);
+            yield return Touch(FingerKey.Use);
+            Assert.AreEqual(car, rider.Riding, "she jumps out of it");
+            yield return Until(() => rider.Riding == null, 5f, "nothing happens");
+            Assert.Less(Mathf.Abs(car.Speed), car.SafeToLeave + 0.1f);
+
+            yield return Wait(0.5f);
+            yield return Touch(FingerKey.Use);
+            yield return Wait(0.4f);
+            Assert.AreEqual(car, rider.Riding);
+            Down(1, Of(FingerKey.Gas));
+            yield return Until(() => car.Speed > 5f, 6f, "it does not go");
+            Up(1);
+            yield return Touch(FingerKey.Use);
+            Down(1, Of(FingerKey.Gas));
+            yield return Wait(1.5f);
+            Up(1);
+            Assert.AreEqual(car, rider.Riding, "she has thought better of it");
+            Assert.Greater(car.Speed, 4f);
+        }
+
+        [UnityTest]
+        public IEnumerator OnABicyclePushingFurtherIsPedallingHard()
+        {
+            yield return Playing();
+            yield return GetInto(Nearest<Bicycle>(), FingerSign.GetIn, "GET ON");
+            Vector2 at = Of(FingerKey.Gas);
+            Down(1, at);
+            yield return Wait(0.2f);
+            Assert.AreEqual(1f, Told().y, 0.01f);
+            Assert.IsFalse(Pressed("run"), "she does not have to be asked for all her strength");
+            Drag(1, at + Vector2.up * (150f * fingers.Scale));
+            yield return Wait(0.1f);
+            Assert.AreEqual(1f, Told().y, 0.01f, "the thumb has slid off");
+            Assert.IsTrue(Pressed("run"));
+            Up(1);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(Pressed("run"));
+        }
+
+        /// <summary>A thumb that lay on an arrow means nothing any more once she stands beside the car.</summary>
+        [UnityTest]
+        public IEnumerator AThumbOnAnArrowDoesNotWalkWhenSheIsOut()
+        {
+            yield return Playing();
+            var car = Nearest<Car>();
+            var rider = wren.GetComponent<Rider>();
+            yield return GetInto(car, FingerSign.GetIn, "GET IN");
+            Down(1, Of(FingerKey.Gas));
+            yield return null;
+            yield return null;
+            rider.Fall();
+            yield return Wait(0.2f);
+            Vector3 stood = wren.transform.position;
+            yield return Wait(0.8f);
+            Assert.Less(Vector3.Distance(stood, wren.transform.position), 0.2f);
+            Up(1);
         }
 
         // ---- lists, answers, the map ----
@@ -783,8 +1133,8 @@ namespace Drawdown.Tests
             Assert.IsFalse(map.IsOpen);
             yield return Wait(0.5f);
             Assert.IsTrue(fingers.Shown);
-            yield return Touch(FingerKey.Map);
-            Assert.IsTrue(map.IsOpen, "and there is a button too");
+            yield return Touch(Middle("Map in the corner"));
+            Assert.IsTrue(map.IsOpen, "and again");
         }
 
         [UnityTest]
@@ -852,6 +1202,9 @@ namespace Drawdown.Tests
             Assert.GreaterOrEqual(all.Length, 9);
             // These are never there at the same time, or belong together.
             var apart = new[] { ("Tape", "In her hand"), ("Meter", "In her hand"), ("What people say", "Over the air") };
+            var onFoot = new FingerPlan.Situation { HasRecorder = true, RecorderNear = true, SomethingOnTape = true, HasWeapon = true, HasTorch = true };
+            var armed = new FingerPlan.Situation { HasWeapon = true, HasTorch = true, InHand = Weapon.Kind.Pistol, NeedsRounds = true };
+            var drives = new FingerPlan.Situation { RecorderNear = true, Stowed = true, SomethingOnTape = true, Plays = true, Riding = true, CanUse = true, HasTorch = true };
             var faults = new List<string>();
             foreach (Vector2 screen in Screens)
             {
@@ -870,7 +1223,13 @@ namespace Drawdown.Tests
                     foreach (var other in all)
                         if (one != other && !apart.Contains((one.name, other.name)) && !apart.Contains((other.name, one.name)))
                             if (string.CompareOrdinal(one.name, other.name) < 0 && box.Overlaps(Of(other))) faults.Add($"{one.name} and {other.name} on {screen}: {box} {Of(other)}");
-                    foreach (var button in fingers.Plan)
+                    if (one.name != "How to drive")
+                    {
+                        Vector2 stick = fingers.Stick.Middle, close = new Vector2(Mathf.Clamp(stick.x, box.xMin, box.xMax), Mathf.Clamp(stick.y, box.yMin, box.yMax)), sign = fingers.Stick.Sign;
+                        if (Vector2.Distance(stick, close) <= ThumbStick.Reach) faults.Add($"{one.name} on the stick on {screen}");
+                        if (new Rect(sign - Vector2.one * 46f, Vector2.one * 92f).Overlaps(box)) faults.Add($"{one.name} on the running figure on {screen}");
+                    }
+                    foreach (var button in (one.name == "In her hand" ? FingerPlan.For(armed) : FingerPlan.For(onFoot).Concat(FingerPlan.For(armed)).Concat(one.name == "What she could take" ? new FingerPlan.Button[0] : FingerPlan.For(drives))))
                     {
                         Vector2 at = button.On(screen), nearest = new Vector2(Mathf.Clamp(at.x, box.xMin, box.xMax), Mathf.Clamp(at.y, box.yMin, box.yMax));
                         if (Vector2.Distance(at, nearest) <= button.Wide * 0.5f) faults.Add($"{one.name} under {button.Key} on {screen}");
@@ -917,25 +1276,51 @@ namespace Drawdown.Tests
                 }
         }
 
+        /// <summary>How strongly this is written, with everything it lies in.</summary>
+        static float Strength(string words) => LettersOf("What the thumbs are for").Single(l => l.Words == words).GetComponentsInParent<CanvasGroup>().Aggregate(1f, (all, one) => all * one.alpha);
+
         [UnityTest]
-        public IEnumerator WhatTheStickIsForIsWrittenOverTheStickWhereverItIs()
+        public IEnumerator EachHintGoesAsSoonAsItHasBeenDone()
+        {
+            yield return Playing();
+            Assert.Greater(Strength("WALK"), 0.95f);
+            Assert.Greater(Strength("LOOK ROUND"), 0.95f);
+            Down(1, Stick());
+            yield return null;
+            Drag(1, Stick(0f, 0.8f));
+            yield return Wait(3.4f);
+            Up(1);
+            yield return Wait(0.3f);
+            Assert.AreEqual(0f, Strength("WALK"), "she has walked, and is still told how");
+            Assert.Greater(Strength("LOOK ROUND"), 0.95f, "she has not looked round yet");
+            Vector2 at = Whole * new Vector2(0.75f, 0.62f);
+            for (int i = 0; i < 6 && Strength("LOOK ROUND") > 0.95f; i++)
+            {
+                Down(2, at);
+                yield return null;
+                for (int k = 1; k <= 8; k++)
+                {
+                    Drag(2, at - new Vector2(k * 0.03f * Whole.x, 0f));
+                    yield return null;
+                }
+                Up(2);
+                yield return Wait(0.2f);
+            }
+            yield return Wait(0.7f);
+            Assert.AreEqual(0f, Strength("LOOK ROUND"), "she has looked round, and is still told how");
+        }
+
+        [UnityTest]
+        public IEnumerator WhatTheStickIsForIsWrittenOverIt()
         {
             yield return Playing();
             var ring = (RectTransform)GameObject.Find("Ring of the stick").transform;
             var words = GameObject.Find("What the thumbs are for").GetComponentsInChildren<HandLettering>().Where(l => l.Words == "WALK" || l.Words.StartsWith("PUSH")).ToArray();
             Assert.AreEqual(2, words.Length);
-            foreach (Vector2 at in new[] { new Vector2(0.15f, 0.2f), new Vector2(0.3f, 0.35f) })
+            foreach (var line in words)
             {
-                Down(1, Whole * at);
-                yield return null;
-                yield return null;
-                foreach (var line in words)
-                {
-                    Assert.AreEqual(Box(ring).center.x, Box(line.rectTransform).center.x, 10f, line.Words);
-                    Assert.That(Box(line.rectTransform).yMin - Box(ring).yMax, Is.InRange(4f, 80f), line.Words);
-                }
-                Up(1);
-                yield return null;
+                Assert.AreEqual(Box(ring).center.x, Box(line.rectTransform).center.x, 10f, line.Words);
+                Assert.That(Box(line.rectTransform).yMin - Box(ring).yMax, Is.InRange(4f, 80f), line.Words);
             }
         }
 
@@ -960,13 +1345,22 @@ namespace Drawdown.Tests
                 Assert.AreEqual(Left("START"), Left("PELL LAKE, OCTOBER 1987"), 25f, "the name of the game stays behind");
                 yield return Touch(Written("SHOOTING RANGE"));
                 yield return Wait(2f);
+                Rect ring = Box(GameObject.Find("Ring of the stick").transform);
+                Assert.Greater(ring.xMin, 135f + 60f, "the stick lies where the glass is round");
+                Assert.Greater(ring.yMin, 48f + 60f);
+                float before = Object.FindFirstObjectByType<Armed>().transform.position.z, x = Object.FindFirstObjectByType<Armed>().transform.position.x;
+                Down(1, Stick(0f, 0.8f));
+                yield return Wait(0.6f);
+                Up(1);
+                Vector3 now = Object.FindFirstObjectByType<Armed>().transform.position;
+                Assert.Greater(new Vector2(now.x - x, now.z - before).magnitude, 0.3f, "it is drawn in one place and felt in another");
                 yield return Touch(FingerKey.Call);
                 yield return new WaitForSecondsRealtime(0.4f);
                 Assert.Greater(Left("THE DROWNED"), 180f);
                 Assert.Greater(Left("WHO SHALL COME?"), 180f);
                 yield return Touch(Written("GO ON"));
                 yield return Wait(0.4f);
-                yield return Touch(FingerKey.Map);
+                yield return Touch(Middle("Map in the corner"));
                 Assert.IsTrue(Object.FindFirstObjectByType<PaperMap>().IsOpen);
                 Assert.Less(Box(GameObject.Find("Put it away").transform).xMax, 1600f - 135f);
             }

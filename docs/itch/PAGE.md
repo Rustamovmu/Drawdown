@@ -62,7 +62,7 @@ R to record (hold it), F to play the tape, G to put the recorder down, Q to thro
 X to draw, right button to aim, left button to shoot or hit, V to kick, H to bind a wound.
 E to talk, take, open and get in, T for the flashlight, M for the map.
 
-On a computer with a touch screen the buttons come with the first touch: left thumb to walk, right thumb to look. SETTINGS has larger writing.
+On a computer with a touch screen the buttons come with the first touch: a stick at the lower left to walk, and past its ring to run, the right thumb to look, and four arrows in a car. SETTINGS has larger writing.
 
 ### Please know before you play
 

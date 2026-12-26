@@ -6,7 +6,7 @@ namespace Drawdown
     public class GoalHud : MonoBehaviour
     {
         const float Shows = 9f, FadePerSecond = 3f, LettersPerSecond = 24f, Edge = 120f, AboveTheTape = 270f, AboveTheMap = 372f, MapWide = 330f, Head = 1.7f;
-        const float Buttons = 580f, UnderTheMap = 220f, Larger = 1.33f;
+        const float Buttons = 620f, Stick = 440f, AboveTheStick = 510f, UnderTheMap = 220f, Larger = 1.33f;
         const int LargeRow = 30;
 
         [SerializeField] CanvasGroup all, mark;
@@ -52,8 +52,8 @@ namespace Drawdown
         {
             Vector2 half = size * 0.5f - Vector2.one * Edge, at = Vector2.Scale(seen, size);
             at.x = Mathf.Clamp(at.x, -half.x, fingers ? size.x * 0.5f - Buttons : half.x);
-            bool left = at.x < MapWide + 40f - size.x * 0.5f;
-            float least = fingers ? Edge : left ? AboveTheMap : AboveTheTape, most = fingers && left ? half.y - UnderTheMap : half.y;
+            bool left = at.x < (fingers ? Stick : MapWide + 40f) - size.x * 0.5f;
+            float least = fingers ? left ? AboveTheStick : Edge : left ? AboveTheMap : AboveTheTape, most = fingers && left ? half.y - UnderTheMap : half.y;
             return new Vector2(at.x, Mathf.Clamp(at.y, least - size.y * 0.5f, most));
         }
 

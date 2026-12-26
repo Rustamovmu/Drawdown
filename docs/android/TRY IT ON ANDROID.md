@@ -45,7 +45,13 @@ The phone may warn that it does not know who made this. That is right: this file
 | Does it stutter on Main Street and in the forest? | These two are the most work |
 | Does the phone get hot after ten minutes? | Then the picture is still too much work |
 | Is the writing large enough? | It can be larger: SETTINGS, WRITING |
-| Do the thumbs find everything? | Stick on the left, looking on the right, buttons at the edge |
+| Do the thumbs find everything? | The stick stays at the lower left, few buttons at the right, everywhere else looks round |
+| Push the stick past its ring, then slide up to the running figure and let go after a moment | She runs, and then she runs on by herself until the stick is touched |
+| Touch the big button three times without a weapon | A left, a right and a kick |
+| Hold the button that puts the recorder down, and let go | The sign changes and she throws it. A short tap only puts it down |
+| Touch the picture of the weapon at the upper right | She takes the next one |
+| Get into a car | Two arrows for each thumb. A thumb may slide from one to the other. The camera comes round behind the car at once. GET OUT works while it rolls: it brakes first |
+| Ride the bicycle and push the thumb up past the arrow | She pedals with all her strength |
 | Walk with the left thumb and touch several buttons with the right one, also at once | Each does its thing once, and then it is quiet |
 | Draw the pistol and touch the big button once | One touch raises it and shoots, nobody has to aim first |
 | Leave the game in the middle of an evening and come back | It has stopped, and nothing is lost. Closed altogether, the title says GO ON |

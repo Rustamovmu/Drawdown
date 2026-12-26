@@ -127,6 +127,21 @@ Somebody in Pell Lake always owned a rifle. Now the rack is there and most of th
 
 From the first evening on Wren has a pistol (Odell lent it to her) and a knife. When she does not hold them, the pistol sits in the back of her waistband and the knife at her left hip. Everything else has to be found. It glints from 30 m.
 
+## Under the thumbs
+
+What people know from the shooters on their phones is right, so it is done their way: a stick that never moves, a large button to strike, few others, and big arrows to drive. Only the drawing is ours.
+
+- **The stick stays where it is.** Whatever lands in its corner is for the stick, everywhere else looks round. Inside the ring she walks, past it she runs. Slid up to the running figure and left there for a moment, she runs on until the stick is touched again.
+- **As few buttons as there can be.** On foot there are nine at most without something to use, with a gun six or seven. A button that would do nothing is not there. Before a new one is added, one that is there has to learn it.
+- **One button, several things.** The large one gives a left, a right and then a kick. The one for the recorder puts it down with a tap and throws it after a long press, and shows which of the two it will be. An empty gun loads itself, and LOAD comes only when it is half empty.
+- **Pictures are buttons.** The small map opens the large one, the weapon in the corner is touched for the next weapon, the tape for the next tape.
+- **Whatever she drives has the same four arrows,** forwards and backwards for the left thumb, left and right for the other. A thumb may slide from one to its partner. On a bicycle and in the boat pushing further up means all her strength, as it does on foot. Rowing with all her strength is loud, so it never happens by itself.
+- **The camera comes round behind whatever she sits in, at once,** and stays so far back that all of it is in the picture (8.8 m for a car, 5.6 m for the boat). Seen from the front, right would be left. Whoever looks round themselves keeps their view.
+- **Getting out while it rolls** slows it down first. Touching an arrow means she has thought better of it.
+- **Nothing narrower than nine millimetres on a phone,** and nothing on anything else, on a long phone, a wide screen and a tablet. `FingersTests` measures it.
+
+`FingerPlan.cs` says which buttons there are and where. Keys and gamepads do what they always did; only the camera behind whatever she sits in is the same for everybody.
+
 ## The map
 
 - One picture for the small map and the whole one: `Art/Map/PellLake.jpg`, 4096 px. `MapArt` draws it anew with every build of the street, from `Land` and from the real walls, so it is never wrong. Never paint on it by hand.

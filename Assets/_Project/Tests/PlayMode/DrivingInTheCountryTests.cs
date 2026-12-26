@@ -152,6 +152,24 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator FromBehindAllOfACarIsInThePicture([Values("Saloon", "Estate", "Pickup")] string name)
+        {
+            var car = Named(name);
+            yield return Enter(car);
+            yield return Wait(3f);
+            Camera view = Camera.main;
+            Assert.AreEqual(0f, Mathf.DeltaAngle(view.transform.eulerAngles.y, car.transform.eulerAngles.y), 12f, "it is not seen from behind");
+            foreach (var shell in car.GetComponentsInChildren<BoxCollider>())
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3((i & 1) - 0.5f, (i >> 1 & 1) - 0.5f, (i >> 2) - 0.5f);
+                    Vector3 at = view.WorldToViewportPoint(shell.transform.TransformPoint(shell.center + Vector3.Scale(shell.size, corner)));
+                    Assert.Greater(at.z, 0f, "the camera is inside it");
+                    Assert.That(at.y, Is.InRange(0.04f, 0.96f), $"{name} is cut off at the edge of the screen");
+                }
+        }
+
+        [UnityTest]
         public IEnumerator TheRecorderRidesBesideHerAndStillWorks()
         {
             var car = Named("Saloon");

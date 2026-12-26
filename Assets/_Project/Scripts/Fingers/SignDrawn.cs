@@ -9,7 +9,8 @@ namespace Drawdown
     {
         const int Steps = 32;
         const float Turn = 384f, Fills = 0.54f, Shakes = 0.16f, Softens = 7f;
-        static readonly Color32 Dark = new Color32(8, 14, 13, 112), Red = new Color32(0xD8, 0x3A, 0x2C, 0xFF);
+        internal static readonly Color32 Dark = new Color32(8, 14, 13, 112);
+        static readonly Color32 Red = new Color32(0xD8, 0x3A, 0x2C, 0xFF);
 
         [SerializeField] FingerSign sign;
         [SerializeField] bool bare;
@@ -70,12 +71,18 @@ namespace Drawdown
                 Ring(mesh, box.center, half - 3f, half * 0.036f + 1.2f, pen);
             }
             float scale = half * 2f * (bare ? 0.94f : Fills) / FingerSigns.Side, thick = Mathf.Max(1.5f, half * 0.043f);
-            Vector2 corner = box.center - Vector2.one * (FingerSigns.Side * 0.5f * scale);
             if (sign == FingerSign.Record)
             {
                 Disc(mesh, box.center, half * (down ? 0.42f : 0.36f), Red);
                 return;
             }
+            Strokes(mesh, sign, box.center, scale * FingerSigns.Side, thick, pen);
+        }
+
+        internal static void Strokes(VertexHelper mesh, FingerSign sign, Vector2 middle, float wide, float thick, Color32 pen)
+        {
+            float scale = wide / FingerSigns.Side;
+            Vector2 corner = middle - Vector2.one * (wide * 0.5f);
             int point = 0;
             foreach (Vector2[] stroke in FingerSigns.StrokesOf(sign))
                 for (int i = 1; i < stroke.Length; i++, point++)
@@ -84,7 +91,7 @@ namespace Drawdown
 
         static Vector2 Shaken(int point) => new Vector2(Mathf.Sin(point * 12.9f), Mathf.Sin(point * 7.7f + 2f)) * Shakes;
 
-        static void Disc(VertexHelper mesh, Vector2 middle, float wide, Color32 colour)
+        internal static void Disc(VertexHelper mesh, Vector2 middle, float wide, Color32 colour)
         {
             var edge = new Color32(colour.r, colour.g, colour.b, 0);
             int first = mesh.currentVertCount;
@@ -103,7 +110,7 @@ namespace Drawdown
             }
         }
 
-        static void Ring(VertexHelper mesh, Vector2 middle, float wide, float pen, Color32 colour)
+        internal static void Ring(VertexHelper mesh, Vector2 middle, float wide, float pen, Color32 colour)
         {
             int first = mesh.currentVertCount;
             for (int i = 0; i <= Steps; i++)
