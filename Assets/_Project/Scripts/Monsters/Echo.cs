@@ -10,7 +10,7 @@ namespace Drawdown
     /// Any noise is an answer: it comes to where that was, backwards, so that from behind it could still be them.
     /// Its own voice, from a tape, makes it stand still and listen. Then it is only a hollow cast, and breaks.
     /// </summary>
-    public class Echo : MonoBehaviour, IHunter, IHoldsOn, ITakesAHit
+    public class Echo : MonoBehaviour, IHunter, IHoldsOn, ITakesAHit, IUnmarked
     {
         public enum Mood { Away, Calling, Coming, Still, Taking, Down, Leaving }
 
@@ -72,6 +72,8 @@ namespace Drawdown
         public event Action Left;
 
         public Mood Now { get; private set; } = Mood.Away;
+        /// <summary>From behind it could still be them, and where it calls from she has to find out herself.</summary>
+        public bool Unmarked => Now == Mood.Away || Now == Mood.Calling || Now == Mood.Coming;
         /// <summary>Which of the voices, and so which of the bodies.</summary>
         public int Wears { get; private set; }
         /// <summary>Something she has said herself, if it calls with that.</summary>

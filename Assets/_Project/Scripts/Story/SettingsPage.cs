@@ -55,9 +55,19 @@ namespace Drawdown
                 new Menu.Row(() => microphone.Row, Ask),
                 new Menu.Row("GO BACK", Close)
             };
-            // A phone has nothing else to play with.
-            if (!Phone.Here) rows.Insert(rows.Count - 2, new Menu.Row(() => "PLAY WITH  " + (Choices.WithFingers ? "FINGERS" : "KEYS"), by => Choices.WithFingers = by > 0));
+            // A phone has nothing else to play with, and only a thumb needs help.
+            if (!Phone.Here) rows.Insert(rows.Count - 2, new Menu.Row(() => PlayWith + (Choices.WithFingers ? "FINGERS" : "KEYS"), PlayWithThem));
+            if (Fingers.On) rows.Insert(3, new Menu.Row(() => "AIM HELP  " + (Choices.HelpWithAim ? "ON" : "OFF"), by => Choices.HelpWithAim = by > 0));
             menu.Open(rows.ToArray());
+        }
+
+        const string PlayWith = "PLAY WITH  ";
+
+        void PlayWithThem(int by)
+        {
+            Choices.WithFingers = by > 0;
+            Show(); // there is more to choose with fingers
+            menu.Select(PlayWith);
         }
 
         void Ask()

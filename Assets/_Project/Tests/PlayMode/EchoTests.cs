@@ -252,6 +252,21 @@ namespace Drawdown.Tests
 
         // ---- its own voice ----
 
+        /// <summary>From behind it could still be them, and the sight of a gun must not know better.</summary>
+        [Test]
+        public void NothingTellsWhatItIsBeforeItStandsStill()
+        {
+            Assert.IsTrue(echo.Unmarked, "it is not even there");
+            UntilItCalls();
+            Assert.IsTrue(echo.Unmarked, "that tells her where it calls from");
+            Comes();
+            Go(1.5f);
+            Assert.IsTrue(echo.Unmarked, "and that it is nobody she knows");
+            Tape(odells, echo.transform.position + Vector3.right * 6f);
+            Assert.AreEqual(Mood.Still, echo.Now);
+            Assert.IsFalse(echo.Unmarked, "now is the time to break it");
+        }
+
         [Test]
         public void ItsOwnVoiceMakesItStandStill()
         {

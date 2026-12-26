@@ -8,7 +8,7 @@ namespace Drawdown
     /// The Lamplighter's mind. It is blind: it goes to where a sound was made, never to where Wren is,
     /// and it cannot tell a sound from a recording of one. Only touching her tells it that she is there.
     /// </summary>
-    public class Lamplighter : MonoBehaviour, ITakesAHit, IHunter
+    public class Lamplighter : MonoBehaviour, ITakesAHit, IHunter, IUnmarked
     {
         public enum Mood { Patrolling, Listening, Investigating, Hunting, Searching, Taking, Reeling, Dark }
 
@@ -178,6 +178,9 @@ namespace Drawdown
         public Vector3 Pushed => pushed;
 
         /// <summary>It cannot be killed. It can be stopped for a moment, and each time for a shorter one.</summary>
+        /// <summary>Without its lamp a bullet does nothing to it.</summary>
+        public bool Unmarked => State == Mood.Dark;
+
         public void Struck(Blow blow)
         {
             if (State == Mood.Taking || State == Mood.Dark) return;

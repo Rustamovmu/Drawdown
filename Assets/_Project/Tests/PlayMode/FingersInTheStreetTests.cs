@@ -816,6 +816,220 @@ namespace Drawdown.Tests
             Assert.AreEqual(TapeRecorder.State.Stopped, recorder.Mode);
         }
 
+        // ---- a thumb aims ----
+
+        class Quarry : MonoBehaviour, ITakesAHit
+        {
+            public int Hits;
+            public void Struck(Blow blow) => Hits++;
+        }
+
+        /// <summary>She turns to where nothing stands for so many metres, and the picture with her.</summary>
+        IEnumerator LooksWhereItIsFree(float away)
+        {
+            Vector3 from = wren.transform.position + Vector3.up * 1.2f;
+            float yaw = Enumerable.Range(0, 36).Select(i => i * 10f).First(y => !Physics.SphereCast(from, 0.9f, Quaternion.Euler(0f, y, 0f) * Vector3.forward, out _, away));
+            Put(wren.transform.position, yaw);
+            wren.GetComponent<PlayerInputReader>().LookAlong(yaw);
+            yield return Wait(1f);
+        }
+
+        /// <summary>It stands so many degrees to the right of the middle of the picture, and so far from her.</summary>
+        void Stand(Quarry it, float right, float away)
+        {
+            Transform eye = Camera.main.transform;
+            Vector3 way = Quaternion.Euler(0f, eye.eulerAngles.y + right, 0f) * Vector3.forward;
+            it.transform.position = new Vector3(eye.position.x, wren.transform.position.y + 0.8f, eye.position.z) + way * (away + 1.5f);
+            Physics.SyncTransforms();
+        }
+
+        Quarry Tall()
+        {
+            var it = new GameObject("Quarry") { layer = Townsperson.Layer };
+            var body = it.AddComponent<CapsuleCollider>();
+            body.radius = 0.35f;
+            body.height = 3.6f; // whether the picture looks up or down a little is not what this is about
+            body.isTrigger = true;
+            return it.AddComponent<Quarry>();
+        }
+
+        [UnityTest]
+        public IEnumerator AThumbThatIsNearlyRightHitsAndTheSightGoesThere()
+        {
+            yield return Playing();
+            var armed = wren.GetComponent<Armed>();
+            yield return LooksWhereItIsFree(14f);
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(1f);
+            Quarry it = Tall();
+            Stand(it, -3.5f, 9f); // to the left: when it goes up the picture comes over her right shoulder
+            yield return Touch(FingerKey.Strike);
+            yield return Wait(0.5f);
+            Assert.AreEqual(1, it.Hits, "a thumb is not as exact as that");
+            Assert.IsTrue(armed.OnTarget, "she looks past it");
+            for (int i = 0; i < 3; i++)
+            {
+                Stand(it, i % 2 == 0 ? -5f : 5f, 9f);
+                yield return Touch(FingerKey.Strike);
+                yield return Wait(0.35f);
+                Assert.AreEqual(i + 2, it.Hits, "it is up already, and this one goes past");
+            }
+            Object.Destroy(it.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator WhoeverPlaysWithKeysAimsAlone()
+        {
+            yield return Begin();
+            yield return Wait(1.6f);
+            var armed = wren.GetComponent<Armed>();
+            yield return LooksWhereItIsFree(14f);
+            yield return Press(Key.X);
+            yield return Wait(1f);
+            int loaded = armed.InHand.Loaded;
+            Quarry it = Tall();
+            Stand(it, -3.5f, 9f); // to the left: when it goes up the picture comes over her right shoulder
+            mouse = InputSystem.AddDevice<Mouse>("Test mouse");
+            InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+            yield return null;
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            yield return Wait(0.6f);
+            Assert.AreEqual(loaded - 1, armed.InHand.Loaded, "the test needs a shot");
+            Assert.AreEqual(0, it.Hits, "somebody aims for her");
+            Object.Destroy(it.gameObject);
+        }
+
+        /// <summary>On a small screen one cannot see whether the four strokes are on it or beside it.</summary>
+        [UnityTest]
+        public IEnumerator TheSightTurnsRedWhenAShotWouldHit()
+        {
+            yield return Playing();
+            var armed = wren.GetComponent<Armed>();
+            var sight = Object.FindFirstObjectByType<AimMark>();
+            Color usual = sight.color;
+            yield return LooksWhereItIsFree(14f);
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(1f);
+            yield return Touch(FingerKey.Aim);
+            yield return Wait(0.8f);
+            Assert.AreEqual(usual, sight.color, "there is nothing");
+            Quarry it = Tall();
+            Stand(it, 0f, 9f);
+            yield return Wait(0.8f);
+            Assert.IsTrue(armed.OnTarget);
+            Assert.Greater(sight.color.r - sight.color.g, 0.35f, "it does not tell");
+            Stand(it, 40f, 9f);
+            yield return Wait(0.8f);
+            Assert.AreEqual(usual.g, sight.color.g, 0.02f, "and it never stops");
+            Object.Destroy(it.gameObject);
+        }
+
+        T Lies<T>(float right, float ahead) where T : Component
+        {
+            var it = new GameObject(typeof(T).Name).AddComponent<T>();
+            it.transform.position = wren.transform.TransformPoint(new Vector3(right, 0.1f, ahead));
+            return it;
+        }
+
+        /// <summary>A button less to look for: what is small she takes in passing. A weapon she has to want.</summary>
+        [UnityTest]
+        public IEnumerator RoundsAndBandagesAreTakenInPassingAndWeaponsAreNot()
+        {
+            yield return Playing();
+            var armed = wren.GetComponent<Armed>();
+            var wounds = wren.GetComponent<Wounds>();
+            yield return LooksWhereItIsFree(8f);
+            wounds.Restore(0, 0);
+            Weapon pistol = armed.Rack.First(w => w.Is == Weapon.Kind.Pistol), rifle = armed.Rack.First(w => w.Is == Weapon.Kind.Rifle);
+            int spare = pistol.Spare;
+            bool asked = false;
+            IEnumerator Passes()
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    yield return null;
+                    asked |= fingers.Plan.Any(b => b.Key == FingerKey.Use);
+                }
+            }
+            var box = Lies<Found>(0.5f, 0.9f);
+            box.Configure(Weapon.Kind.Pistol, 6, true);
+            yield return Passes();
+            Assert.AreEqual(spare + 6, pistol.Spare, "it still lies there");
+            Lies<Bandage>(-0.4f, 0.9f).Configure(wounds);
+            yield return Passes();
+            Assert.AreEqual(1, wounds.Bandages);
+            // On a shelf as high as her shoulder it is no further away than on the floor.
+            Bandage high = Lies<Bandage>(-0.4f, 0.9f);
+            high.transform.position += Vector3.up * 1.2f;
+            high.Configure(wounds);
+            yield return Passes();
+            Assert.AreEqual(2, wounds.Bandages, "it is still on its shelf");
+            Assert.IsFalse(asked, "there was a button for it, for a moment");
+            var gun = Lies<Found>(0f, 0.9f);
+            gun.Configure(Weapon.Kind.Rifle, 5);
+            yield return Passes();
+            Assert.IsFalse(rifle.Hers, "nobody asked for a rifle");
+            Assert.IsTrue(asked, "and now there is no button for it");
+            yield return Touch(FingerKey.Use);
+            Assert.IsTrue(rifle.Hers);
+        }
+
+        /// <summary>It does not matter what else there is to do here, and that has its button all the same.</summary>
+        [UnityTest]
+        public IEnumerator RoundsAreTakenNextToSomethingElseToDo()
+        {
+            yield return Playing();
+            Weapon pistol = wren.GetComponent<Armed>().Rack.First(w => w.Is == Weapon.Kind.Pistol);
+            yield return LooksWhereItIsFree(8f);
+            int spare = pistol.Spare, done = 0;
+            var other = Lies<Usable>(0.3f, 0.8f);
+            other.Words = "LOOK AT IT";
+            other.Used += () => done++;
+            yield return Wait(0.2f);
+            Lies<Found>(-0.4f, 0.8f).Configure(Weapon.Kind.Pistol, 6, true);
+            yield return Wait(0.3f);
+            Assert.AreEqual(spare + 6, pistol.Spare, "it still lies there");
+            Assert.AreEqual(0, done, "nobody has asked for that");
+            yield return Touch(FingerKey.Use);
+            Assert.AreEqual(1, done);
+        }
+
+        [UnityTest]
+        public IEnumerator NothingIsTakenThroughAWallOrFromFarAway()
+        {
+            yield return Playing();
+            var wounds = wren.GetComponent<Wounds>();
+            yield return LooksWhereItIsFree(8f);
+            wounds.Restore(0, 0);
+            Lies<Bandage>(0f, 1.9f).Configure(wounds);
+            yield return Wait(0.4f);
+            Assert.AreEqual(0, wounds.Bandages, "she has long arms");
+            Assert.IsTrue(fingers.Plan.Any(b => b.Key == FingerKey.Use), "but whoever wants it can have it");
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.SetPositionAndRotation(wren.transform.TransformPoint(new Vector3(-0.75f, 1f, 0f)), wren.transform.rotation);
+            wall.transform.localScale = new Vector3(0.1f, 3f, 3f);
+            Lies<Bandage>(-1.2f, 0f).Configure(wounds);
+            yield return Wait(0.4f);
+            Assert.AreEqual(0, wounds.Bandages, "she reaches through a wall");
+            Object.Destroy(wall);
+        }
+
+        [UnityTest]
+        public IEnumerator WithKeysSheTakesNothingWithoutBeingTold()
+        {
+            yield return Begin();
+            yield return Wait(1.6f);
+            Weapon pistol = wren.GetComponent<Armed>().Rack.First(w => w.Is == Weapon.Kind.Pistol);
+            int spare = pistol.Spare;
+            yield return LooksWhereItIsFree(8f);
+            Lies<Found>(0.5f, 0.9f).Configure(Weapon.Kind.Pistol, 6, true);
+            yield return Wait(0.5f);
+            Assert.AreEqual(spare, pistol.Spare);
+            yield return Press(Key.E);
+            Assert.AreEqual(spare + 6, pistol.Spare);
+        }
+
         [UnityTest]
         public IEnumerator AnEmptyGunLoadsItself()
         {

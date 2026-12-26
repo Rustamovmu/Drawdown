@@ -217,10 +217,12 @@ namespace Drawdown.Tests
             for (int i = 1; i <= hits; i++)
             {
                 Assert.IsFalse(one.Dead, "after " + (i - 1));
+                Assert.IsFalse(one.Unmarked);
                 one.Struck(new Blow(Vector3.up, Vector3.forward, Weapon.Of(with).Power, Weapon.Of(with).Swings ? Means.Edge : Means.Shot));
                 if (i < hits) Assert.AreEqual(Animal.Mood.Fleeing, one.State, "it runs, hurt");
             }
             Assert.IsTrue(one.Dead);
+            Assert.IsTrue(one.Unmarked, "nobody needs to shoot at it again");
             Vector3 at = one.transform.position;
             Run(one, 5f);
             Assert.AreEqual(at.x, one.transform.position.x, 1.5f, "it lies where it fell");

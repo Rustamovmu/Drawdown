@@ -357,6 +357,18 @@ namespace Drawdown.Tests
 
         // ---- ending it ----
 
+        /// <summary>It stands in the dark so that she does not see it. The sight of a gun must not find it for her.</summary>
+        [Test]
+        public void OnlyTheLightShowsWhereItStands()
+        {
+            Assert.IsTrue(tenant.Unmarked, "it is not even there");
+            UntilItIsThere();
+            Assert.IsTrue(tenant.Unmarked);
+            Lamp(tenant.transform.position + new Vector3(0.4f, 2.2f, 0.4f));
+            Go(0.5f);
+            Assert.IsFalse(tenant.Unmarked, "in the light everybody sees it");
+        }
+
         [Test]
         public void InTheDarkABlowGoesThroughIt()
         {

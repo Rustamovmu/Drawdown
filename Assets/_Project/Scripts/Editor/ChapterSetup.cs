@@ -523,7 +523,7 @@ namespace Drawdown.EditorTools
             return (Faded(panel), written.Take(3).ToArray());
         }
 
-        internal static Menu List(Transform screen, Transform sounds, string name = "List", int many = 8, float top = -190f, float apart = 45f)
+        internal static Menu List(Transform screen, Transform sounds, string name = "List", int many = 9, float top = -190f, float apart = 45f)
         {
             var panel = Whole(screen, name);
             panel.gameObject.AddComponent<FromTheEdge>();

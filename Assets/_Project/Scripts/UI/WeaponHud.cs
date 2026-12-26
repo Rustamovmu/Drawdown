@@ -6,6 +6,7 @@ namespace Drawdown
     public class WeaponHud : MonoBehaviour
     {
         const float FadePerSecond = 6f, TellsFor = 3f, ExplainsFor = 12f, BeforeTheWords = 80f, RemindsFor = 25f;
+        const float ReddensBy = 20f, Within = 30f; // shares a second; metres: what is further away she has to see herself
 
         [SerializeField] Armed armed;
         [SerializeField] Handy handy;
@@ -15,11 +16,13 @@ namespace Drawdown
         [SerializeField] HandLettering promptKey, promptWords, label, spare;
         [SerializeField] RoundsDrawn rounds;
         [SerializeField] AimMark mark;
+        [SerializeField] Color wouldHit = new Color32(0xE2, 0x4B, 0x33, 0xFF);
         [SerializeField] HandLettering[] keys = new HandLettering[4], hints = new HandLettering[4];
 
         float told = 99f, drawn = 99f, reminded;
         bool everDrawn;
         Rider rider;
+        Color usual;
         string news = "";
 
         /// <summary>What it says in the middle of the screen now.</summary>
@@ -28,6 +31,7 @@ namespace Drawdown
         void Awake()
         {
             rider = armed.GetComponent<Rider>();
+            usual = mark.color;
             armed.Took += found =>
             {
                 news = found.OnlyRounds ? found.Label : found.Label.Substring(4);
@@ -71,6 +75,8 @@ namespace Drawdown
             Fade(hand, weapon != null);
             Fade(aim, armed.Levelled && armed.Raise > 0.6f && !armed.Lowered);
             mark.Gap = Mathf.Lerp(mark.Gap, (weapon != null ? 5f + weapon.Can.Spread * 7f : 6f) + 26f * Mathf.Exp(-armed.SinceShot * 6f), 1f - Mathf.Exp(-22f * dt));
+            bool hits = armed.OnTarget && Vector3.Distance(armed.Mark, armed.transform.position) < Within;
+            mark.color = Color.Lerp(mark.color, hits ? wouldHit : usual, 1f - Mathf.Exp(-ReddensBy * dt));
             if (weapon == null) return;
             label.Words = weapon.Can.Label;
             rounds.Show(weapon.Is, weapon.Loaded, weapon.Can.Holds);

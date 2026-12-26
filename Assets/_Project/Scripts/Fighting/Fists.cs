@@ -44,7 +44,7 @@ namespace Drawdown
         [Tooltip("Where the recorder hangs while she needs both her hands.")]
         [SerializeField] Transform belt;
 
-        readonly Collider[] around = new Collider[24];
+        static readonly Collider[] around = new Collider[24];
         PlayerMotor motor;
         Breath breath;
         Struggle struggle;
@@ -106,7 +106,7 @@ namespace Drawdown
             if (Busy || motor.Airborne || motor.Doing != PlayerMotor.Act.None || motor.Stance == Stance.Crouching) return false;
             if (struggle != null && struggle.Held || rider != null && rider.Riding != null || armed != null && (armed.Swing >= 0f || armed.Loading)) return false;
             if (move == Move.Kick && motor.Limp == 2) return false;
-            Vector3 ahead = Nearest(towards.HasValue ? Quaternion.Euler(0f, towards.Value, 0f) * Vector3.forward : Flat(transform.forward), out bool somebody);
+            Vector3 ahead = Nearest(transform, towards.HasValue ? Quaternion.Euler(0f, towards.Value, 0f) * Vector3.forward : Flat(transform.forward), out bool somebody);
             Reach(move, ahead, out _, out bool friend, out _);
             if (friend) return false;
             now = move;
@@ -161,16 +161,16 @@ namespace Drawdown
         }
 
         /// <summary>Towards the closest thing that could feel it, if that is more or less where she means to strike.</summary>
-        Vector3 Nearest(Vector3 ahead, out bool somebody)
+        internal static Vector3 Nearest(Transform her, Vector3 ahead, out bool somebody)
         {
             somebody = false;
             Vector3 way = ahead;
             float best = Notices * Notices;
-            int count = Physics.OverlapSphereNonAlloc(transform.position + Vector3.up, Notices, around, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            int count = Physics.OverlapSphereNonAlloc(her.position + Vector3.up, Notices, around, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
-                if (around[i].transform.IsChildOf(transform) || around[i].GetComponentInParent<ITakesAHit>() == null) continue;
-                Vector3 there = Vector3.ProjectOnPlane(around[i].bounds.center - transform.position, Vector3.up);
+                if (around[i].transform.IsChildOf(her) || around[i].GetComponentInParent<ITakesAHit>() == null) continue;
+                Vector3 there = Vector3.ProjectOnPlane(around[i].bounds.center - her.position, Vector3.up);
                 if (there.sqrMagnitude >= best || there.sqrMagnitude < 0.01f || Vector3.Angle(ahead, there) > TurnsBy) continue;
                 best = there.sqrMagnitude;
                 way = there.normalized;

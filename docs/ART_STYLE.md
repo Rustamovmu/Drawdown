@@ -119,6 +119,8 @@ Somebody in Pell Lake always owned a rifle. Now the rack is there and most of th
 - **One press is enough.** She raises the gun, shoots, and keeps it up two seconds for the next shot. If she runs, it comes down at once. Aiming first is steadier, but nobody has to, least of all with a thumb.
 - **One touch is one press,** for every button, however many fingers are on the glass. A second finger on a button that is held changes nothing, a tap that is over before the next picture still counts, and nothing goes on by itself. Only whoever fights to get free is heard with every finger.
 - **The knife makes no sound** and wants her close: from behind, while the thing stands still.
+- **A blow finds what is closest.** With a bat, a hatchet or a knife as with her fists: whatever stands within two metres, and not more than sixty-five degrees beside where she looks.
+- **The sight turns red when a shot would hit,** up to thirty metres away. Further off she has to see for herself.
 - **She never points one at a person or a dog.** If somebody stands in the line she lowers it, and a pellet that would hit them goes past.
 - **Her hands are really on it.** Every weapon has a grip and a support, `WeaponPose.cs` says where it is held, and her arms, her chest and her head follow. While she aims her hips turn with her steps and her waist turns back.
 - **The recorder hangs from her belt** as long as both hands are full. She cannot record and shoot at once.
@@ -134,6 +136,9 @@ What people know from the shooters on their phones is right, so it is done their
 - **The stick stays where it is.** Whatever lands in its corner is for the stick, everywhere else looks round. Inside the ring she walks, past it she runs. Slid up to the running figure and left there for a moment, she runs on until the stick is touched again.
 - **As few buttons as there can be.** On foot there are nine at most without something to use, with a gun six or seven. A button that would do nothing is not there. Before a new one is added, one that is there has to learn it.
 - **One button, several things.** The large one gives a left, a right and then a kick. The one for the recorder puts it down with a tap and throws it after a long press, and shows which of the two it will be. An empty gun loads itself, and LOAD comes only when it is half empty.
+- **A thumb is helped to aim.** What is less than five degrees and an arm's length beside the sight draws it there: at once when she shoots, gently while she only aims, and then it goes along with what moves. A thumb that moves away is always stronger, and SETTINGS can turn it off. Whoever plays with a mouse has no such help.
+- **The help knows no more than she does.** It never goes to a person, nor through a wall, nor to anything that is not known yet for what it is: the Echo as long as it could still be somebody, the Tenant in the dark. The red of the sight keeps the same secrets.
+- **Rounds and bandages are taken in passing.** A weapon she has to want.
 - **How far it is stands under her goal,** not at the ring. The ring is often at the end of the road, just where the words of the others stand.
 - **Pictures are buttons.** The small map opens the large one, the weapon in the corner is touched for the next weapon, the tape for the next tape.
 - **Whatever she drives has the same four arrows,** forwards and backwards for the left thumb, left and right for the other. A thumb may slide from one to its partner. On a bicycle and in the boat pushing further up means all her strength, as it does on foot. Rowing with all her strength is loud, so it never happens by itself.

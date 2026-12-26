@@ -176,6 +176,72 @@ namespace Drawdown.Tests
             foreach (Transform one in all) Assert.IsTrue(Rests(one), $"{one.name} at {one.position} hangs in the air");
         }
 
+        /// <summary>Somewhere beside it she can stand, or at least sneak, and nothing is between her and it.</summary>
+        [UnityTest]
+        public IEnumerator HerHandGetsToEverythingThatLiesAbout()
+        {
+            WakeEverything();
+            yield return null;
+            Physics.SyncTransforms();
+            var armed = motor.GetComponent<Armed>();
+            var body = motor.GetComponent<CharacterController>();
+            body.enabled = false;
+            bool Gets(Transform one, float tall)
+            {
+                for (float away = 0.5f; away < 1.35f; away += 0.1f)
+                    for (int turn = 0; turn < 360; turn += 15)
+                    {
+                        Vector3 from = one.position + Quaternion.Euler(0f, turn, 0f) * Vector3.forward * away + Vector3.up * 0.5f;
+                        if (!Physics.Raycast(from, Vector3.down, out RaycastHit floor, 2.4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || floor.normal.y < 0.8f) continue;
+                        Vector3 feet = floor.point + Vector3.up * 0.03f;
+                        if (Physics.CheckCapsule(feet + Vector3.up * 0.4f, feet + Vector3.up * (tall - 0.28f), 0.28f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                        motor.transform.position = feet;
+                        if (!armed.Hidden(one.position)) return true;
+                    }
+                return false;
+            }
+            var never = Finds().Where(one => !Gets(one, 1.65f) && !Gets(one, 1f)).Select(one => $"{one.name} in {one.parent.parent.name} at {one.position}").ToList();
+            Assert.IsEmpty(never, "nobody can ever take\n" + string.Join("\n", never));
+        }
+
+        [UnityTest]
+        public IEnumerator NoInvisibleWallGoesThroughAHouse()
+        {
+            WakeEverything();
+            yield return null;
+            Physics.SyncTransforms();
+            var walls = Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None).Where(c => c.name == "Invisible wall").ToList();
+            Assert.Greater(walls.Count, 4);
+            var through = pieces.GetComponentsInChildren<Renderer>().Where(r => walls.Any(w => w.bounds.Intersects(r.bounds))).Select(r => $"{r.name} at {r.bounds.center}").ToList();
+            Assert.IsEmpty(through, string.Join("\n", through));
+        }
+
+        /// <summary>It is too low to stand up there. That is why nobody has found what is hidden behind the hay.</summary>
+        [UnityTest]
+        public IEnumerator SheCanSneakUpToTheLoftOfTheBarn()
+        {
+            WakeEverything();
+            yield return null;
+            Physics.SyncTransforms();
+            Transform barn = pieces.transform.Find("Barn").Find("FarmBarn"), shells = Finds().First(f => f.name.StartsWith("Box") && Vector3.Distance(f.position, barn.position) < 12f);
+            Put(barn.TransformPoint(new Vector3(5.65f, 0.15f, 3.4f)));
+            IEnumerator Sneaks(Func<Vector3> way, float seconds, Func<bool> there)
+            {
+                for (float t = 0f; t < seconds && !there(); t += Step)
+                {
+                    Vector3 to = way();
+                    motor.Tick(Vector2.up, false, true, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, Step);
+                    if ((int)(t / Step) % 60 == 0) yield return null;
+                }
+            }
+            yield return Sneaks(() => -barn.forward, 9f, () => barn.InverseTransformPoint(motor.transform.position).z < -2f);
+            Assert.Greater(motor.transform.position.y - barn.position.y, 2.6f, $"she is still on the stair at {barn.InverseTransformPoint(motor.transform.position)}: {InTheWay(-barn.forward)}");
+            Vector3 Far() => Vector3.ProjectOnPlane(shells.position - motor.transform.position, Vector3.up);
+            yield return Sneaks(Far, 9f, () => Far().magnitude < 1.2f);
+            Assert.Less(Far().magnitude, 1.6f, "the hay is in her way: " + InTheWay(Far().normalized));
+            Assert.IsFalse(motor.GetComponent<Armed>().Hidden(shells.position));
+        }
+
         static List<Transform> Finds() => Found.All.Select(f => f.transform).Concat(Bandage.All.Select(b => b.transform)).ToList();
 
         static bool Rests(Transform one)

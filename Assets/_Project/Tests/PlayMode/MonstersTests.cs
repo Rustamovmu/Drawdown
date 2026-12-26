@@ -280,8 +280,10 @@ namespace Drawdown.Tests
         {
             var stag = Charged(out int crashes);
             Assert.AreEqual(1, crashes);
+            Assert.IsFalse(stag.Unmarked);
             stag.Struck(new Blow(stag.transform.position + Vector3.up, Vector3.right, 4.4f));
             Assert.IsTrue(stag.Dead);
+            Assert.IsTrue(stag.Unmarked, "nobody needs to shoot at it again");
             Vector3 lies = stag.transform.position;
             Run(stag, 90f);
             Assert.AreEqual(lies, stag.transform.position);
@@ -613,6 +615,7 @@ namespace Drawdown.Tests
             Assert.AreEqual(3, hill.Hurts);
             Assert.AreEqual(1, died);
             Assert.IsTrue(hill.Dead);
+            Assert.IsTrue(hill.Unmarked, "it is a hill now");
             Vector3 lies = hill.transform.position;
             for (int i = 0; i < 20; i++)
             {

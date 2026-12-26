@@ -37,7 +37,7 @@ namespace Drawdown
         bool wantsToAim, means, hurried;
         float ready, pause, loading, swing = -1f;
         bool landed;
-        Vector3 eye, look = Vector3.forward;
+        Vector3 eye, look = Vector3.forward, blow = Vector3.forward;
 
         /// <summary>What she holds, or nothing.</summary>
         public Weapon InHand { get; private set; }
@@ -62,7 +62,7 @@ namespace Drawdown
         public Vector3 Mark { get; private set; }
         public Weapon[] Rack => rack;
 
-        /// <summary>She aims, and in the middle of the picture is something that can be hit.</summary>
+        /// <summary>She aims, and in the middle of the picture is something that can be hit, and is known for what it is.</summary>
         public bool OnTarget { get; private set; }
 
         /// <summary>A shot has left the barrel, or a swing has begun.</summary>
@@ -127,7 +127,7 @@ namespace Drawdown
             bool up = Aiming || Striking;
             float goal = up && !Lowered ? 1f : 0f;
             Raise = Mathf.MoveTowards(Raise, goal, (goal > Raise ? RaisesBy : LowersBy) * deltaTime);
-            motor.Facing = up ? Quaternion.LookRotation(Vector3.ProjectOnPlane(look, Vector3.up)).eulerAngles.y : fists != null ? fists.Faces : null;
+            motor.Facing = up ? Quaternion.LookRotation(swing >= 0f && InHand.Can.Swings ? blow : Flat(look)).eulerAngles.y : fists != null ? fists.Faces : null;
             if (means && !Striking) means = false;
             if (means && CanStrike) Strike();
             if (swing < 0f) return;
@@ -147,17 +147,17 @@ namespace Drawdown
                 Vector3 way = one.transform.position - transform.position;
                 if (way.y > ReachUp || way.y < ReachDown) continue;
                 way.y = 0f;
-                if (way.magnitude >= best || Hidden(one)) continue;
+                if (way.magnitude >= best || Hidden(one.transform.position)) continue;
                 best = way.magnitude;
                 nearest = one;
             }
             return nearest;
         }
 
-        /// <summary>There is a wall between her and it. What it lies on or in does not count.</summary>
-        bool Hidden(Found one)
+        /// <summary>There is a wall between her and what lies there. What it lies on or in does not count.</summary>
+        public bool Hidden(Vector3 thing)
         {
-            Vector3 from = transform.position + Vector3.up * Shoulder, to = one.transform.position + Vector3.up * 0.12f;
+            Vector3 from = transform.position + Vector3.up * Shoulder, to = thing + Vector3.up * 0.12f;
             if (!Physics.Linecast(from, to, out RaycastHit wall, Physics.DefaultRaycastLayers & ~(1 << Townsperson.Layer), QueryTriggerInteraction.Ignore) || wall.transform.IsChildOf(transform)) return false;
             return Vector3.Distance(wall.point, to) > 0.35f;
         }
@@ -251,12 +251,12 @@ namespace Drawdown
             Vector3 from = eye + look * skip;
             bool something = First(from, look, Furthest, out RaycastHit there);
             Mark = something ? there.point : from + look * Furthest;
-            OnTarget = something && Levelled && there.collider.GetComponentInParent<ITakesAHit>() != null;
+            OnTarget = something && Levelled && Marked(there) != null;
             if (!wantsToAim && !Striking) return;
             Vector3 sight = Sight;
             if (InHand.Can.Swings)
             {
-                Lowered = Struck(out ITakesAHit _, out bool friend) && friend;
+                Lowered = Struck(swing < 0f ? Flat(look) : blow, out ITakesAHit _, out bool friend) && friend;
                 return;
             }
             Vector3 way = (Mark - sight).normalized;
@@ -265,9 +265,32 @@ namespace Drawdown
 
         Vector3 Sight => transform.position + Vector3.up * (motor.Stance == Stance.Crouching ? Shoulder - 0.5f : Shoulder);
 
+        static Vector3 Flat(Vector3 way) => Vector3.ProjectOnPlane(way, Vector3.up).normalized;
+
+        /// <summary>Who that is, if it can feel a bullet and is known for what it is.</summary>
+        static ITakesAHit Marked(RaycastHit hit)
+        {
+            var it = hit.collider.GetComponentInParent<ITakesAHit>();
+            return it is IUnmarked { Unmarked: true } ? null : it;
+        }
+
+        /// <summary>Whom a shot would hit that goes this way from the middle of the picture, and where.</summary>
+        public ITakesAHit Meets(Vector3 from, Vector3 way, out Vector3 at)
+        {
+            float skip = Mathf.Max(0f, Vector3.Dot(transform.position + Vector3.up * Shoulder - from, way));
+            bool something = First(from + way * skip, way, Furthest, out RaycastHit hit);
+            at = hit.point;
+            return something ? Marked(hit) : null;
+        }
+
+        /// <summary>Nothing stands between this and the picture, nor between this and her.</summary>
+        public bool CanHit(Vector3 from, Vector3 at, ITakesAHit whom) =>
+            Meets(from, (at - from).normalized, out _) == whom && First(Sight, (at - Sight).normalized, Furthest, out RaycastHit hit) && Marked(hit) == whom;
+
         /// <summary>One press is enough: she shoots or swings, and if it is not up yet, she raises it first. False if nothing will come of it.</summary>
         public bool Trigger()
         {
+            Look(); // where she looks now, and not where she looked in the last picture
             if (InHand == null || !Free || Loading || Lowered) return false;
             if (CanStrike && Levelled) return Strike();
             if (means || swing >= 0f || pause > StrikesWithin * 0.5f) return false;
@@ -287,6 +310,8 @@ namespace Drawdown
                 pause = can.Pause;
                 SinceShot = swing = 0f;
                 landed = false;
+                blow = Fists.Nearest(transform, Flat(look), out _);
+                if (Struck(blow, out _, out bool friend) && friend) blow = Flat(look); // there somebody is in the way
                 Fired?.Invoke(InHand, AnyTake);
                 return true;
             }
@@ -367,12 +392,11 @@ namespace Drawdown
 
         // ---- a bat ----
 
-        /// <summary>What a blow would hit now.</summary>
-        bool Struck(out ITakesAHit thing, out bool friend)
+        /// <summary>What a blow this way would hit now.</summary>
+        bool Struck(Vector3 ahead, out ITakesAHit thing, out bool friend)
         {
             thing = null;
             friend = false;
-            Vector3 ahead = Vector3.ProjectOnPlane(look, Vector3.up).normalized;
             float reach = InHand.Can.Reach;
             int count = Physics.OverlapSphereNonAlloc(transform.position + Vector3.up * BlowFrom + ahead * (reach - BlowWide), BlowWide, around, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             float best = float.MaxValue;
@@ -396,10 +420,10 @@ namespace Drawdown
             landed = true;
             if (InHand == null) return;
             var can = InHand.Can;
-            Vector3 ahead = Vector3.ProjectOnPlane(look, Vector3.up).normalized;
+            Vector3 ahead = blow, up = Quaternion.FromToRotation(Flat(look), blow) * look;
             Vector3 from = transform.position + Vector3.up * BlowFrom;
-            bool somebody = Struck(out ITakesAHit thing, out bool friend) && !friend && thing != null;
-            bool something = First(from, look, can.Reach, out RaycastHit hit) || First(from, Quaternion.AngleAxis(35f, transform.right) * ahead, can.Reach, out hit);
+            bool somebody = Struck(ahead, out ITakesAHit thing, out bool friend) && !friend && thing != null;
+            bool something = First(from, up, can.Reach, out RaycastHit hit) || First(from, Quaternion.AngleAxis(35f, transform.right) * ahead, can.Reach, out hit);
             if (somebody) thing.Struck(new Blow(from + ahead * can.Reach, ahead, can.Power, InHand.With));
             if (!somebody && !something) return;
             if (something && !somebody) hit.collider.GetComponentInParent<IBreaks>()?.Struck(new Blow(hit.point, ahead, can.Power, InHand.With));

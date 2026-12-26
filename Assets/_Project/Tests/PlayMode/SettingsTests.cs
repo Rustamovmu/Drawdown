@@ -22,6 +22,27 @@ namespace Drawdown.Tests
             Assert.AreEqual("SETTINGS", chapter.Menu.WordsOf(chapter.Menu.Selected), "one has to look for the place again");
         }
 
+        /// <summary>A mouse needs no help with aiming, so nobody who plays with keys is asked.</summary>
+        [UnityTest]
+        public IEnumerator WhoeverPlaysWithFingersCanAimAlone()
+        {
+            yield return Choose("SETTINGS");
+            Assert.IsFalse(Rows().Any(r => r.StartsWith("AIM")), "with keys there is no such thing");
+            yield return Choose("GO BACK");
+            Choices.WithFingers = true;
+            yield return Choose("SETTINGS");
+            Assert.IsTrue(AimHelp.Wanted, "it helps until somebody says no");
+            Assert.IsTrue(Object.FindObjectsByType<HandLettering>(FindObjectsSortMode.None).Any(l => l.Words == "GO BACK"), "the list is longer than the page");
+            yield return Choose("AIM HELP  ON");
+            yield return Press(Key.A);
+            Assert.IsFalse(AimHelp.Wanted);
+            Assert.IsTrue(Rows().Contains("AIM HELP  OFF"));
+            Choices.Read();
+            Assert.IsFalse(AimHelp.Wanted, "the next time it helps again");
+            Choices.HelpWithAim = true;
+            Assert.IsTrue(AimHelp.Wanted);
+        }
+
         [UnityTest]
         public IEnumerator SoDoesThePauseAndTimeStandsStillAllTheWhile()
         {

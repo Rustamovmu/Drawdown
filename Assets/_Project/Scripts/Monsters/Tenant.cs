@@ -8,7 +8,7 @@ namespace Drawdown
     /// Somebody lives in the empty houses. Doors she has shut are open again, a board gives under somebody, and then it stands in a dark room.
     /// It moves only where no light falls on it. In the light it is as still as the wall, and only paper: then a blade tears it.
     /// </summary>
-    public class Tenant : MonoBehaviour, IHunter, IHoldsOn, ITakesAHit
+    public class Tenant : MonoBehaviour, IHunter, IHoldsOn, ITakesAHit, IUnmarked
     {
         public enum Mood { Away, Near, Here, Taking, Folded }
 
@@ -53,6 +53,8 @@ namespace Drawdown
         public event Action<Vector3, int> Creaks;
 
         public Mood Now { get; private set; } = Mood.Away;
+        /// <summary>In the dark nobody sees it, and there a bullet goes through it.</summary>
+        public bool Unmarked => !Lit;
         public string[] Lesson => Learned;
         public float HoldsFor => 1.7f;
         public Transform Prey => prey;

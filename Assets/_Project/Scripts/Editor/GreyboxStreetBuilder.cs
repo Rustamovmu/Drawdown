@@ -245,7 +245,11 @@ namespace Drawdown.EditorTools
             const float ends = 532f, begins = Land.DamX + 5f;
             foreach (float z in new[] { Land.DamSouth - 6f, Land.DamNorth + 6f }) Wall(parent, new Vector3((begins + ends) * 0.5f, 0f, z), new Vector3(ends - begins, 90f, 1f));
             Wall(parent, new Vector3(ends, 0f, (Land.DamSouth + Land.DamNorth) * 0.5f), new Vector3(1f, 90f, Land.DamNorth - Land.DamSouth + 12f));
-            Wall(parent, new Vector3(Land.DamX + 4.2f, 0f, (Land.DamSouth + Land.DamNorth) * 0.5f), new Vector3(0.6f, 60f, Land.DamNorth - Land.DamSouth + 12f));
+            // Over the galleries in the dam it begins at the top: they are wider than the dam is there, and nobody falls out of them.
+            const float edge = Land.DamX + 4.2f, half = (Land.DamNorth - Land.DamSouth) * 0.5f + 6f, galleries = 42f, foot = Land.DamCrest - 1f, top = 30f;
+            const float centre = (Land.DamSouth + Land.DamNorth) * 0.5f;
+            Wall(parent, new Vector3(edge, (foot + top) * 0.5f, centre), new Vector3(0.6f, top - foot, galleries * 2f));
+            foreach (float side in new[] { -1f, 1f }) Wall(parent, new Vector3(edge, 0f, centre + side * (half + galleries) * 0.5f), new Vector3(0.6f, top * 2f, half - galleries));
         }
 
         static void BuildLighting(Transform parent)

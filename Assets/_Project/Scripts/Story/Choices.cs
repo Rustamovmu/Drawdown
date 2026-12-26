@@ -31,7 +31,7 @@ namespace Drawdown
 
         public static void Empty(string name)
         {
-            foreach (string what in new[] { "look", "sound", "brightness", "picture", "large", "fingers" }) PlayerPrefs.DeleteKey(name + what);
+            foreach (string what in new[] { "look", "sound", "brightness", "picture", "large", "fingers", "aim" }) PlayerPrefs.DeleteKey(name + what);
         }
 
         /// <summary>Everything as it was the last time.</summary>
@@ -42,6 +42,7 @@ namespace Drawdown
             Brightness = PlayerPrefs.GetInt(drawer + "brightness", Middle);
             Show((Quality)Mathf.Clamp(PlayerPrefs.GetInt(drawer + "picture", (int)(Phone.Here ? Quality.Medium : Quality.High)), 0, 2));
             large = PlayerPrefs.HasKey(drawer + "large") ? PlayerPrefs.GetInt(drawer + "large") == 1 : (bool?)null;
+            AimHelp.Wanted = PlayerPrefs.GetInt(drawer + "aim", 1) == 1;
             if (!Phone.Here) Fingers.Always = PlayerPrefs.GetInt(drawer + "fingers", 0) == 1;
             Fingers.Tell();
         }
@@ -66,6 +67,17 @@ namespace Drawdown
             {
                 PlayerPrefs.SetInt(drawer + "fingers", value ? 1 : 0);
                 Fingers.Always = value;
+            }
+        }
+
+        /// <summary>The sight goes by itself to what a thumb nearly had in it.</summary>
+        public static bool HelpWithAim
+        {
+            get => AimHelp.Wanted;
+            set
+            {
+                PlayerPrefs.SetInt(drawer + "aim", value ? 1 : 0);
+                AimHelp.Wanted = value;
             }
         }
 

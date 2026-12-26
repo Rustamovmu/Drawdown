@@ -48,6 +48,7 @@ namespace Drawdown.Tests
         public IEnumerator TearDown()
         {
             Time.captureDeltaTime = 0f;
+            Fingers.Always = false;
             InputSystem.RemoveDevice(keyboard);
             InputSystem.RemoveDevice(mouse);
             InputSystem.settings.backgroundBehavior = background;
@@ -88,9 +89,8 @@ namespace Drawdown.Tests
         }
 
         /// <summary>Beside a thing, on the floor, where nothing else stands.</summary>
-        bool Beside(Found thing, out Vector3 spot)
+        bool Beside(Vector3 at, out Vector3 spot, float tall = 1.68f)
         {
-            Vector3 at = thing.transform.position;
             for (float away = 0.75f; away < 1.5f; away += 0.15f)
                 for (int turn = 0; turn < 360; turn += 15)
                 {
@@ -98,7 +98,7 @@ namespace Drawdown.Tests
                     if (Physics.CheckSphere(from, 0.1f, ~0, QueryTriggerInteraction.Ignore)) continue;
                     if (!Physics.Raycast(from, Vector3.down, out RaycastHit floor, 2.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || floor.normal.y < 0.8f) continue;
                     spot = floor.point + Vector3.up * 0.03f;
-                    if (Physics.CheckCapsule(spot + Vector3.up * 0.42f, spot + Vector3.up * 1.4f, 0.28f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                    if (Physics.CheckCapsule(spot + Vector3.up * 0.42f, spot + Vector3.up * (tall - 0.28f), 0.28f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
                     return true;
                 }
             spot = default;
@@ -110,13 +110,42 @@ namespace Drawdown.Tests
         IEnumerator TakeIt(Weapon.Kind kind, float x, float z, float within)
         {
             Found it = At(kind, x, z, within);
-            Assert.IsTrue(Beside(it, out Vector3 spot), "nowhere to stand");
+            Assert.IsTrue(Beside(it.transform.position, out Vector3 spot), "nowhere to stand");
             Put(spot, Quaternion.LookRotation(Vector3.ProjectOnPlane(it.transform.position - spot, Vector3.up)).eulerAngles.y);
             yield return Wait(0.3f);
             Assert.AreEqual(it, armed.Near);
             yield return Press(Key.E);
             Assert.AreEqual(kind, armed.InHand.Is);
             yield return Wait(0.6f);
+        }
+
+        /// <summary>Whoever plays with fingers only walks past them.</summary>
+        [UnityTest]
+        public IEnumerator EveryBoxAndBandageInTheTownIsTakenInPassingWithFingers()
+        {
+            Fingers.Always = true;
+            // The houses far away from her sleep, and what lies in them too.
+            var pieces = Object.FindFirstObjectByType<Pieces>();
+            pieces.enabled = false;
+            foreach (Transform one in pieces.GetComponentsInChildren<Transform>(true)) if (one.name == "Inside" || one.name == "Lamps") one.gameObject.SetActive(true);
+            foreach (Transform one in pieces.transform) foreach (Transform part in one) part.gameObject.SetActive(true);
+            yield return null;
+            Physics.SyncTransforms();
+            Component[] small = Found.Everywhere.Where(f => f.OnlyRounds).Cast<Component>().Concat(Bandage.Everywhere).ToArray();
+            Assert.GreaterOrEqual(small.Length, 12);
+            string left = "";
+            foreach (Component one in small)
+            {
+                Vector3 at = one.transform.position;
+                wren.GetComponent<Wounds>().Restore(0, 0);
+                bool stands = Beside(at, out Vector3 spot), sneaks = !stands && Beside(at, out spot, 1f);
+                if (sneaks) yield return Press(Key.C);
+                if (stands || sneaks) Put(spot, 0f);
+                yield return Wait(0.3f);
+                if (sneaks) yield return Press(Key.C);
+                if (one is Found box ? Found.Everywhere.Contains(box) : Bandage.Everywhere.Contains((Bandage)one)) left += $"\n{one.name} {at}{(stands || sneaks ? "" : ", nowhere to stand")}, first comes {(wren.GetComponent<Handy>().Near is { } first ? first.Words : "nothing")}";
+            }
+            Assert.IsTrue(left == "", "still there:" + left);
         }
 
         [UnityTest]
@@ -136,7 +165,7 @@ namespace Drawdown.Tests
                 if (!rests) wrong += name + " hangs in the air. ";
                 float under = Physics.Raycast(bounds.center + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.point.y : -99f;
                 if (one.Is != Weapon.Kind.Hatchet && under > bounds.max.y + 0.01f) wrong += name + " is buried. ";
-                if (!Beside(one, out Vector3 spot))
+                if (!Beside(one.transform.position, out Vector3 spot))
                 {
                     wrong += name + " has nowhere to stand beside it. ";
                     continue;
@@ -153,7 +182,7 @@ namespace Drawdown.Tests
         public IEnumerator SheTakesHoltsRifleAndHoldsItLikeARifle()
         {
             Found rifle = At(Weapon.Kind.Rifle, -116f, -72f, 9f);
-            Assert.IsTrue(Beside(rifle, out Vector3 spot));
+            Assert.IsTrue(Beside(rifle.transform.position, out Vector3 spot));
             Put(spot, Quaternion.LookRotation(Vector3.ProjectOnPlane(rifle.transform.position - spot, Vector3.up)).eulerAngles.y);
             yield return Wait(0.4f);
             Assert.AreEqual("TAKE THE RIFLE", hud.Words);

@@ -170,6 +170,19 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator NobodyFallsOffTheDam()
+        {
+            for (float z = Land.DamSouth - 5f; z < Land.DamNorth + 6f; z += 7.5f)
+            {
+                Put(new Vector3(Land.DamX, Land.DamCrest + 0.4f, z));
+                for (int i = 0; i < 4 * 60; i++) motor.Tick(Vector2.up, true, false, 90f, Step);
+                Assert.Less(motor.transform.position.x, Land.DamX + 5.5f, "over the edge at " + motor.transform.position);
+                Assert.Greater(motor.transform.position.y, Land.DamCrest - 2f, "down into the gorge at " + motor.transform.position);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator SheCannotLeaveTheMap()
         {
             foreach (var (from, yaw) in new[] { (new Vector2(-585f, -96f), -90f), (new Vector2(585f, -92f), 90f), (new Vector2(0f, -555f), 180f), (new Vector2(30f, 615f), 0f), (new Vector2(170f, 110f), 0f) })

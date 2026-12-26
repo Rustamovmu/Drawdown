@@ -9,7 +9,7 @@ namespace Drawdown
     /// walks along the one way that is wide enough for it, strikes where it heard something, listens, and goes back to bed.
     /// When it has struck, its fists are stuck for a moment and its back stands open. Three good hits there, and it is a hill for ever.
     /// </summary>
-    public class MossGiant : MonoBehaviour, ITakesAHit, IHunter, IMortal
+    public class MossGiant : MonoBehaviour, ITakesAHit, IHunter, IMortal, IUnmarked
     {
         public enum Mood { Sleeping, Stirring, Rising, Walking, Smashing, Listening, GoingHome, LyingDown, Open, Dying, Dead }
 
@@ -60,6 +60,7 @@ namespace Drawdown
         }
 
         public bool Dead => State >= Mood.Dying;
+        public bool Unmarked => Dead;
         /// <summary>How many good hits it has had.</summary>
         public int Hurts { get; private set; }
         public event Action<MossGiant> Died;

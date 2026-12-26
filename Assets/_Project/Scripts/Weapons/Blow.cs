@@ -31,6 +31,12 @@ namespace Drawdown
         void Struck(Blow blow);
     }
 
+    /// <summary>The sight of a gun does not go to this, and does not tell that it is there: it is dead, or nobody knows yet what it is.</summary>
+    public interface IUnmarked
+    {
+        bool Unmarked { get; }
+    }
+
     /// <summary>Glass, or a door: it feels nothing, but it gives way.</summary>
     public interface IBreaks
     {

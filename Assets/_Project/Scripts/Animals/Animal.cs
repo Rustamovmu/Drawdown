@@ -8,7 +8,7 @@ namespace Drawdown
     /// A deer or a fox. It eats, wanders a little, and listens. It runs from whatever is loud, from whoever comes too near, and from
     /// everything that hunts, so a wood full of running deer means something. It can be shot, and the shot is heard by the others too.
     /// </summary>
-    public class Animal : MonoBehaviour, ITakesAHit
+    public class Animal : MonoBehaviour, ITakesAHit, IUnmarked
     {
         public enum Kind { Deer, Fox }
         public enum Mood { Feeding, Strolling, Listening, Fleeing, Dead }
@@ -59,6 +59,7 @@ namespace Drawdown
         public Kind Which => kind;
         public Mood State { get; private set; }
         public bool Dead => State == Mood.Dead;
+        public bool Unmarked => Dead;
         public float Speed { get; private set; }
         /// <summary>Where its legs are in their round, 0 to 1.</summary>
         public float Stride { get; private set; }

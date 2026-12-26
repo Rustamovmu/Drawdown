@@ -133,6 +133,18 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void AShotGoesWhereSheLooksNowAndNotWhereSheLookedBefore()
+        {
+            var target = At(new Vector3(3f, 1.3f, 12f));
+            Give(Weapon.Kind.Pistol, 8);
+            Aim(Vector3.forward);
+            Vector3 eye = wren.transform.position + Vector3.up * 1.3f;
+            wren.Point(true, eye, target.transform.position - eye);
+            Assert.IsTrue(wren.Trigger());
+            Assert.AreEqual(1, target.Blows.Count);
+        }
+
+        [Test]
         public void DoesNotShootThroughWalls()
         {
             var target = At(new Vector3(0f, 1.3f, 30f));
@@ -284,6 +296,42 @@ namespace Drawdown.Tests
             Assert.AreEqual(1, near.Blows.Count);
             Assert.IsEmpty(far.Blows);
             Assert.IsEmpty(behind.Blows);
+        }
+
+        /// <summary>As with her fists: nobody has to look straight at what jumps at them.</summary>
+        [Test]
+        public void ABlowGoesToWhatStandsBesideWhereSheLooks([Values(Weapon.Kind.Knife, Weapon.Kind.Bat, Weapon.Kind.Hatchet)] Weapon.Kind with)
+        {
+            var beside = At(new Vector3(0.95f, 1.2f, 0.8f)); // fifty degrees to her right
+            Give(with, 0);
+            Assert.IsTrue(wren.Trigger());
+            Wait(1.6f);
+            Assert.AreEqual(1, beside.Blows.Count, "it stands a step away from her");
+            Assert.Greater(Vector3.Dot(beside.Blows[0].Way, new Vector3(0.95f, 0f, 0.8f).normalized), 0.95f, "and she strikes past it");
+        }
+
+        [Test]
+        public void ButNotToWhatStandsBehindHer()
+        {
+            var behind = At(new Vector3(0.7f, 1.2f, -0.8f));
+            Give(Weapon.Kind.Bat, 0);
+            Assert.IsTrue(wren.Trigger());
+            Wait(1.6f);
+            Assert.IsEmpty(behind.Blows);
+        }
+
+        /// <summary>Whoever stands between her and it is not struck in its place.</summary>
+        [Test]
+        public void SheDoesNotTurnABlowOnSomebodyBesideHer()
+        {
+            At(new Vector3(0.95f, 1.2f, 0.8f));
+            var neighbour = Box(new Vector3(0.75f, 1f, 0.75f), new Vector3(0.4f, 2f, 0.4f));
+            neighbour.AddComponent<Neighbour>();
+            var hurt = neighbour.AddComponent<Target>();
+            Give(Weapon.Kind.Bat, 0);
+            wren.Trigger();
+            Wait(1.6f);
+            Assert.IsEmpty(hurt.Blows);
         }
 
         [Test]

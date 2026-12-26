@@ -17,6 +17,7 @@ namespace Drawdown
 
         const float Tap = 0.25f, HasStopped = 0.15f; // seconds
         const float Steadies = 0.6f; // a thumb is not as exact as a mouse, so it slows down over what she could hit
+        const float Passes = 1.4f; // metres
 
         /// <summary>What the player prefers: 1 is what it was made for.</summary>
         public static float LookSpeed { get; set; } = 1f;
@@ -26,6 +27,7 @@ namespace Drawdown
         RecorderCarrier carrier;
         Rider rider;
         Armed armed;
+        readonly AimHelp help = new AimHelp();
         Transform view;
         InputActionMap map;
         InputAction move, look, run, crouch, interact, jump;
@@ -36,6 +38,18 @@ namespace Drawdown
         Torch torch;
         bool crouching, runsOn, ranOn;
         float pressedFor, stoodFor;
+
+        /// <summary>
+        /// Whoever plays with fingers has a button less to look for: rounds and bandages within her reach she takes in passing.
+        /// A weapon she has to want.
+        /// </summary>
+        public bool TakesInPassing(Component thing)
+        {
+            if (!Fingers.On || armed == null || thing == null) return false;
+            if (thing is Found found) return found.OnlyRounds;
+            Vector3 there = thing.transform.position;
+            return thing.TryGetComponent(out Bandage _) && Vector3.ProjectOnPlane(there - transform.position, Vector3.up).magnitude < Passes && !armed.Hidden(there);
+        }
 
         /// <summary>Puts the camera behind her when she is set down somewhere.</summary>
         public void LookAlong(float yaw)
@@ -125,8 +139,10 @@ namespace Drawdown
                 return;
             }
             if (flashlight.WasPressedThisFrame() && torch != null) torch.Toggle();
+            if (armed != null && TakesInPassing(armed.Near)) armed.Take();
+            bool took = handy != null && TakesInPassing(handy.Near) && handy.Use();
             // The story comes first, and what lies at her feet before the car next to it. If there is nothing at all, she sees to herself.
-            if (interact.WasPressedThisFrame() && !(handy != null && handy.Use()) && !(armed != null && armed.Take()) && !(rider != null && rider.GetInOrOut())) Bind();
+            if (interact.WasPressedThisFrame() && !took && !(handy != null && handy.Use()) && !(armed != null && armed.Take()) && !(rider != null && rider.GetInOrOut())) Bind();
             Vehicle vehicle = rider != null ? rider.Riding : null;
             if (vehicle != null)
             {
@@ -201,10 +217,18 @@ namespace Drawdown
             if (wounds != null) wounds.Bind();
         }
 
+        Transform View
+        {
+            get
+            {
+                if (view == null && Camera.main != null) view = Camera.main.transform;
+                return view;
+            }
+        }
+
         void UseWeapon(bool runs)
         {
-            if (view == null && Camera.main != null) view = Camera.main.transform;
-            if (view != null) armed.Point(aim.IsPressed(), view.position, view.forward, runs);
+            if (View != null) armed.Point(aim.IsPressed(), View.position, help.Way ?? View.forward, runs);
             if (draw.WasPressedThisFrame() || aim.WasPressedThisFrame() && armed.InHand == null) armed.PutAwayOrDraw();
             if (armed.InHand == null) return;
             if (attack.WasPressedThisFrame()) armed.Trigger();
@@ -243,6 +267,7 @@ namespace Drawdown
             else if (armed != null && armed.OnTarget) delta *= Steadies;
             delta *= LookSpeed;
             if (armed != null && armed.Levelled) delta *= whileAiming;
+            if (armed != null && Fingers.On && View != null) delta += help.Pull(armed, View.position, View.forward, delta, attack.WasPressedThisFrame(), Time.deltaTime);
 
             InputAxis yaw = orbit.HorizontalAxis;
             yaw.Value = yaw.ClampValue(yaw.Value + delta.x);

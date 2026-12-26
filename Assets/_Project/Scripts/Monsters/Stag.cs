@@ -8,7 +8,7 @@ namespace Drawdown
     /// headlights that point at it, or the flash of a gun. It warns first. Then it comes, and it cannot turn quickly.
     /// Nothing stops it while it runs, but a tree or a car does, and then it stands there for a moment and can be ended.
     /// </summary>
-    public class Stag : MonoBehaviour, ITakesAHit, IHunter, IMortal
+    public class Stag : MonoBehaviour, ITakesAHit, IHunter, IMortal, IUnmarked
     {
         public enum Mood { Standing, Watching, Warning, Charging, Leaving, Away, Dazed, Dead }
 
@@ -60,6 +60,7 @@ namespace Drawdown
         }
 
         public bool Dead => State == Mood.Dead;
+        public bool Unmarked => Dead;
         public event Action<Stag> Died;
         public Mood State { get; private set; }
         /// <summary>The light it minds.</summary>

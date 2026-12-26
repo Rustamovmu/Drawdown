@@ -133,8 +133,10 @@ namespace Drawdown.Tests
             Sound(bark, new Vector3(0f, 0f, 14f), 160f);
             Run(1f);
             Assert.AreEqual(Lamplighter.Mood.Hunting, it.State);
+            Assert.IsFalse(it.Unmarked);
             it.LampOut();
             Assert.AreEqual(Lamplighter.Mood.Dark, it.State);
+            Assert.IsTrue(it.Unmarked, "without its lamp a bullet does nothing to it");
             wren.position = it.transform.position + it.transform.forward * 1.1f;
             for (int i = 0; i < 18; i++)
             {

@@ -153,7 +153,7 @@ namespace Drawdown
             Weapon weapon = armed.InHand;
             TapeRecorder recorder = carrier.Recorder;
             Vehicle riding = rider.Riding;
-            bool toUse = handy.Near != null || armed.Near != null || wounds.Level > 0 && wounds.Bandages > 0 && wounds.Binding < 0f;
+            bool toUse = handy.Near != null && !wren.TakesInPassing(handy.Near) || armed.Near != null && !wren.TakesInPassing(armed.Near) || wounds.Level > 0 && wounds.Bandages > 0 && wounds.Binding < 0f;
             return new FingerPlan.Situation
             {
                 HasRecorder = carrier.Holding,
