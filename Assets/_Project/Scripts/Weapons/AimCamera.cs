@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Drawdown
 {
-    /// <summary>Comes up over her right shoulder when she aims, and is thrown up a little by every shot.</summary>
+    /// <summary>Comes up over her right shoulder when she aims or shoots, and is thrown up a little by every shot.</summary>
     [RequireComponent(typeof(CinemachineOrbitalFollow), typeof(CinemachineRotationComposer), typeof(CinemachineCamera))]
     [DefaultExecutionOrder(-25)] // before RideCamera takes its distance from it
     public class AimCamera : MonoBehaviour
@@ -41,7 +41,7 @@ namespace Drawdown
 
         void LateUpdate()
         {
-            close = Mathf.Lerp(close, armed.Aiming ? 1f : 0f, 1f - Mathf.Exp(-Settles * Time.deltaTime));
+            close = Mathf.Lerp(close, armed.Levelled ? 1f : 0f, 1f - Mathf.Exp(-Settles * Time.deltaTime));
             if (close < 0.001f) close = 0f;
             Weapon weapon = armed.InHand;
             ride.OnFoot = Mathf.Lerp(walks, Behind, close);

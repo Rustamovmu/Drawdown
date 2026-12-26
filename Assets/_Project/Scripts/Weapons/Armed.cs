@@ -20,6 +20,7 @@ namespace Drawdown
         const float NoticesPeople = 45f;
         const int MostGlass = 3;
         const float StrikesWithin = 0.8f, LetsItDown = 0.3f; // seconds
+        const float StaysUp = 2f;                            // after a shot, for the next one
 
         [SerializeField] Weapon[] rack = new Weapon[0];
         [SerializeField] RecorderCarrier carrier;
@@ -33,7 +34,7 @@ namespace Drawdown
         Weapon last;
         Fists fists;
         Struggle struggle;
-        bool wantsToAim, means;
+        bool wantsToAim, means, hurried;
         float ready, pause, loading, swing = -1f;
         bool landed;
         Vector3 eye, look = Vector3.forward;
@@ -43,8 +44,10 @@ namespace Drawdown
         /// <summary>What she could take from here.</summary>
         public Found Near { get; private set; }
         public bool Aiming => InHand != null && wantsToAim && !Loading;
-        /// <summary>She strikes with it without taking aim first.</summary>
-        bool Striking => InHand != null && ready > 0f;
+        /// <summary>She looks along it, because she takes aim or because one press was enough.</summary>
+        public bool Levelled => Aiming || Striking && !InHand.Can.Swings;
+        /// <summary>She strikes or shoots without taking aim first.</summary>
+        bool Striking => InHand != null && ready > 0f && !Loading;
         /// <summary>Somebody is in the way, so she holds it down.</summary>
         public bool Lowered { get; private set; }
         public bool Loading => loading > 0f;
@@ -93,10 +96,11 @@ namespace Drawdown
 
         void Update() => Tick(Time.deltaTime);
 
-        /// <summary>Whether she means to aim, and where the player looks from and to.</summary>
-        public void Point(bool aim, Vector3 from, Vector3 way)
+        /// <summary>Whether she means to aim, where the player looks from and to, and whether she would rather run.</summary>
+        public void Point(bool aim, Vector3 from, Vector3 way, bool hurries = false)
         {
             wantsToAim = aim;
+            hurried = hurries;
             eye = from;
             if (way != Vector3.zero) look = way.normalized;
         }
@@ -118,18 +122,14 @@ namespace Drawdown
                 }
             }
             ready -= deltaTime;
+            if (means && !Free || hurried && !means && InHand != null && !InHand.Can.Swings) ready = 0f; // with it at her shoulder nobody runs
             Look();
             bool up = Aiming || Striking;
             float goal = up && !Lowered ? 1f : 0f;
             Raise = Mathf.MoveTowards(Raise, goal, (goal > Raise ? RaisesBy : LowersBy) * deltaTime);
             motor.Facing = up ? Quaternion.LookRotation(Vector3.ProjectOnPlane(look, Vector3.up)).eulerAngles.y : fists != null ? fists.Faces : null;
             if (means && !Striking) means = false;
-            if (means && CanStrike)
-            {
-                means = false;
-                ready = InHand.Can.Pause + LetsItDown;
-                Strike();
-            }
+            if (means && CanStrike) Strike();
             if (swing < 0f) return;
             swing += deltaTime;
             if (!landed && swing >= (InHand != null && InHand.Is == Weapon.Kind.Knife ? StabLands : BlowLands)) Land();
@@ -251,7 +251,7 @@ namespace Drawdown
             Vector3 from = eye + look * skip;
             bool something = First(from, look, Furthest, out RaycastHit there);
             Mark = something ? there.point : from + look * Furthest;
-            OnTarget = something && Aiming && there.collider.GetComponentInParent<ITakesAHit>() != null;
+            OnTarget = something && Levelled && there.collider.GetComponentInParent<ITakesAHit>() != null;
             if (!wantsToAim && !Striking) return;
             Vector3 sight = Sight;
             if (InHand.Can.Swings)
@@ -265,22 +265,29 @@ namespace Drawdown
 
         Vector3 Sight => transform.position + Vector3.up * (motor.Stance == Stance.Crouching ? Shoulder - 0.5f : Shoulder);
 
-        /// <summary>Shoots or swings, if she can.</summary>
+        /// <summary>One press is enough: she shoots or swings, and if it is not up yet, she raises it first. False if nothing will come of it.</summary>
         public bool Trigger()
         {
-            if (InHand == null || motor.Doing != PlayerMotor.Act.None || struggle != null && struggle.Held) return false;
+            if (InHand == null || !Free || Loading || Lowered) return false;
+            if (CanStrike && Levelled) return Strike();
+            if (means || swing >= 0f || pause > StrikesWithin * 0.5f) return false;
+            means = true;
+            ready = StrikesWithin;
+            return true;
+        }
+
+        /// <summary>Now. It is up, and nobody stands in the way.</summary>
+        bool Strike()
+        {
+            means = false;
             var can = InHand.Can;
-            if (can.Swings && !Aiming)
-            {
-                if (means || swing >= 0f || pause > StrikesWithin * 0.5f) return false;
-                means = true;
-                ready = StrikesWithin;
-                return true;
-            }
-            if (!Aiming || !CanStrike) return false;
+            if (!Aiming) ready = can.Pause + (can.Swings ? LetsItDown : StaysUp);
             if (can.Swings)
             {
-                Strike();
+                pause = can.Pause;
+                SinceShot = swing = 0f;
+                landed = false;
+                Fired?.Invoke(InHand, AnyTake);
                 return true;
             }
             if (InHand.Loaded == 0)
@@ -328,21 +335,16 @@ namespace Drawdown
             }
         }
 
-        bool CanStrike => !Lowered && !Loading && pause <= 0f && Raise >= Raised;
+        /// <summary>Nothing holds her, and she is on her feet.</summary>
+        bool Free => motor.Doing == PlayerMotor.Act.None && !(struggle != null && struggle.Held);
+        bool CanStrike => Free && !Lowered && !Loading && pause <= 0f && Raise >= Raised;
         int AnyTake => InHand.Report != null && InHand.Report.clips.Length > 0 ? Random.Range(0, InHand.Report.clips.Length) : 0;
-
-        void Strike()
-        {
-            pause = InHand.Can.Pause;
-            SinceShot = swing = 0f;
-            landed = false;
-            Fired?.Invoke(InHand, AnyTake);
-        }
 
         public void Reload()
         {
             if (InHand == null || Loading || swing >= 0f || !InHand.NeedsRounds) return;
             loading = InHand.Can.Loads;
+            ready = 0f;
             Reloading?.Invoke(InHand);
         }
 

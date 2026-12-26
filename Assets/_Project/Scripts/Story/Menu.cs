@@ -63,6 +63,7 @@ namespace Drawdown
         const float Left = 70f, Lowest = -415f, Wide = 560f, Signs = 120f; // the list for a mouse
         const float LargeLowest = -400f, LargeWide = 700f, LargeApart = 70f, LargeSigns = 190f, LargeLetters = 32f, Clear = 18f;
         const int InOneColumn = 9;
+        const float Beside = 20f; // a thumb that comes down just before the first letter still means the word
 
         /// <summary>
         /// Where the rows are, from the middle of the left edge: as far down as they were made for, and higher if there are many of them.
@@ -175,7 +176,7 @@ namespace Drawdown
             at -= new Vector2(panel.rect.xMin, panel.rect.center.y);
             for (int i = 0; i < places.Length && i < rows.Length; i++)
             {
-                if (!places[i].Contains(at)) continue;
+                if (!places[i].Contains(at) && !places[i].Contains(at + Vector2.right * Beside)) continue;
                 float signs = Big ? LargeSigns : Signs, beforeTheEnd = places[i].xMax - at.x;
                 if (beforeTheEnd > signs * 0.5f && beforeTheEnd < signs) by = -1;
                 return i;

@@ -12,7 +12,7 @@ It was built on a Mac, and nobody has started it on Windows yet. Do what `TRY IT
 
 ## Try the Android version first, too
 
-Nobody has started it on a phone yet. `TRY IT ON ANDROID.md`, in the folder `Beside the Android version`, says how to do that on your own phone, with a cable or without. Until that has worked, leave Android out of the page.
+It runs on a Galaxy S22 Ultra, but nobody has played a whole evening on a phone yet. Do that first, and if you can, let somebody with another kind of phone try it too. `TRY IT ON ANDROID.md`, in the folder `Beside the Android version`, says how to put it on a phone, with a cable or without. Until that has worked, leave Android out of the page.
 
 ## Your own key, before the Android version is public
 

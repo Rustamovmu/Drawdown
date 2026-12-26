@@ -40,7 +40,13 @@ namespace Drawdown.EditorTools
             // A map of numbers: a phone's way of packing bright pictures would make colours of them.
             if (assetPath.EndsWith(".exr")) { ForPhones(importer, computer.maxTextureSize, TextureImporterFormat.RGBAHalf); return; }
             // The sky fills half of the screen. Its brightness is packed apart, and Sky.shader puts the two together again.
-            if (assetPath.EndsWith(".hdr")) { if (importer.textureShape == TextureImporterShape.Texture2D) ForPhones(importer, computer.maxTextureSize, TextureImporterFormat.ASTC_5x5); return; }
+            // What panes and puddles show of it is small, and has to be as bright as it is: Unity would cut off everything round the sun, the red first, and gold would turn green.
+            if (assetPath.EndsWith(".hdr"))
+            {
+                bool flat = importer.textureShape == TextureImporterShape.Texture2D;
+                ForPhones(importer, computer.maxTextureSize, flat ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.RGB9E5);
+                return;
+            }
             // Buttons and tapes are small, and so is what is not packed on a computer either: every dot of it counts.
             if (importer.textureType == TextureImporterType.Sprite || computer.textureCompression == TextureImporterCompression.Uncompressed) return;
             if (IsRead(assetPath))

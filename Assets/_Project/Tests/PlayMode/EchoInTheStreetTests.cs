@@ -273,7 +273,11 @@ namespace Drawdown.Tests
             Assert.Greater(pieces.Length, 14, "it does not fall to pieces");
             Assert.AreEqual(before + pieces.Length, Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Length);
             yield return Wait(3f);
-            foreach (var piece in pieces) Assert.That(piece.bounds.center.y - ground, Is.InRange(-0.8f, 0.8f), "a piece has fallen through the road, or hangs in the air");
+            foreach (var piece in pieces)
+            {
+                bool lies = Physics.OverlapBox(piece.bounds.center, piece.bounds.extents + Vector3.one * 0.1f, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore).Any(c => c.GetComponentInParent<Shards>() == null);
+                Assert.That(piece.bounds.center.y - ground, Is.InRange(-0.8f, lies ? 2f : 0.8f), "a piece has fallen through the road, or hangs in the air"); // some land on the car that stands there
+            }
             Assert.IsFalse(Physics.Raycast(pieces[0].bounds.center + Vector3.up, Vector3.down, out RaycastHit floor, 3f) && floor.collider.GetComponentInParent<Shards>() != null, "the others would walk over the pieces");
             yield return Wait(46f);
             Assert.IsNull(Object.FindFirstObjectByType<Shards>(), "they lie there for ever");

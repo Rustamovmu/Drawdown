@@ -69,7 +69,7 @@ namespace Drawdown
 
             Weapon weapon = armed.InHand;
             Fade(hand, weapon != null);
-            Fade(aim, armed.Aiming && armed.Raise > 0.6f && !armed.Lowered);
+            Fade(aim, armed.Levelled && armed.Raise > 0.6f && !armed.Lowered);
             mark.Gap = Mathf.Lerp(mark.Gap, (weapon != null ? 5f + weapon.Can.Spread * 7f : 6f) + 26f * Mathf.Exp(-armed.SinceShot * 6f), 1f - Mathf.Exp(-22f * dt));
             if (weapon == null) return;
             label.Words = weapon.Can.Label;

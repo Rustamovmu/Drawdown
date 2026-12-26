@@ -143,15 +143,86 @@ namespace Drawdown.Tests
             Assert.IsEmpty(target.Blows);
         }
 
+        /// <summary>On a real phone the big button did nothing until one had touched "aim" first.</summary>
         [Test]
-        public void OnlyShootsWhileAiming()
+        public void OnePressIsEnoughToShoot()
         {
             var target = At(new Vector3(0f, 1.3f, 10f));
             Give(Weapon.Kind.Pistol, 8);
-            Wait(1f);
-            Assert.IsFalse(wren.Trigger());
-            Assert.IsEmpty(target.Blows);
+            Assert.IsTrue(wren.Trigger(), "she knows what to do with it");
+            Assert.IsEmpty(target.Blows, "it is still down");
+            Wait(0.5f, false, Vector3.up * 1.3f);
+            Assert.AreEqual(1, target.Blows.Count);
+            Assert.AreEqual(7, wren.InHand.Loaded);
+            Assert.IsTrue(wren.Levelled, "it should stay up for the next one");
+            wren.Trigger();
+            Wait(0.1f, false, Vector3.up * 1.3f);
+            Assert.AreEqual(2, target.Blows.Count);
+            Wait(4f, false, Vector3.up * 1.3f);
+            Assert.AreEqual(6, wren.InHand.Loaded, "it goes off by itself");
+            Assert.IsFalse(wren.Levelled, "she never lets it down");
+            Assert.AreEqual(0f, wren.Raise, 0.01f);
+        }
+
+        [Test]
+        public void APressALittleTooEarlyIsNotLost()
+        {
+            var target = At(new Vector3(0f, 1.3f, 10f));
+            Give(Weapon.Kind.Pistol, 8);
+            Wait(Step, true, Vector3.up * 1.3f, Vector3.forward); // both buttons in the same moment
+            wren.Trigger();
+            Wait(0.5f, true, Vector3.up * 1.3f, Vector3.forward);
+            Assert.AreEqual(1, target.Blows.Count);
+            Assert.AreEqual(7, wren.InHand.Loaded);
+        }
+
+        [Test]
+        public void OnePressIsNoShotAtSomebodyInTheWay()
+        {
+            var neighbour = Box(new Vector3(0f, 1f, 8f), new Vector3(0.6f, 2f, 0.6f)).AddComponent<Neighbour>();
+            Give(Weapon.Kind.Pistol, 8);
+            wren.Trigger();
+            Wait(2f, false, Vector3.up * 1.3f);
             Assert.AreEqual(8, wren.InHand.Loaded);
+            Object.DestroyImmediate(neighbour.gameObject);
+            Physics.SyncTransforms();
+            Wait(2f, false, Vector3.up * 1.3f);
+            Assert.AreEqual(8, wren.InHand.Loaded, "she still wants to, long afterwards");
+        }
+
+        [Test]
+        public void AfterAShotSheCanRunAwayAtOnce()
+        {
+            var motor = wren.GetComponent<PlayerMotor>();
+            Give(Weapon.Kind.Pistol, 8);
+            void Run(float seconds)
+            {
+                for (float t = 0f; t < seconds; t += Step)
+                {
+                    wren.Point(false, wren.transform.position + Vector3.up * 1.3f, Vector3.right, hurries: true);
+                    wren.Tick(Step);
+                    motor.Tick(new Vector2(0f, 1f), true, false, 0f, Step);
+                }
+            }
+            Run(1f);
+            wren.Trigger();
+            Run(1.2f);
+            Assert.AreEqual(7, wren.InHand.Loaded, "she cannot shoot because she runs");
+            Assert.Greater(motor.Speed, 4f, "she stays behind with it at her shoulder");
+        }
+
+        [Test]
+        public void SheLetsItDownToLoadIt()
+        {
+            Give(Weapon.Kind.Pistol, 3, 8);
+            wren.Trigger();
+            Wait(0.4f, false, Vector3.up * 1.3f);
+            wren.Reload();
+            Assert.IsTrue(wren.Loading);
+            Assert.IsFalse(wren.Trigger(), "with the magazine in the other hand");
+            Wait(0.4f, false, Vector3.up * 1.3f);
+            Assert.IsFalse(wren.Levelled);
+            Assert.Less(wren.Raise, 0.05f);
         }
 
         [Test]
@@ -384,6 +455,12 @@ namespace Drawdown.Tests
             for (int i = 0; i < 60; i++) { wren.Tick(Step); motor.Tick(Vector2.zero, false, false, 0f, Step); }
             Aim(Vector3.forward);
             Assert.IsTrue(wren.Trigger());
+            for (int i = 0; i < 90; i++) { wren.Point(false, wren.transform.position + Vector3.up * 1.3f, Vector3.forward); wren.Tick(Step); motor.Tick(Vector2.zero, false, false, 0f, Step); }
+            int loaded = wren.InHand.Loaded;
+            wren.Trigger();
+            Assert.IsTrue(motor.Dodge(Vector2.up, 0f));
+            for (int i = 0; i < 90; i++) { wren.Tick(Step); motor.Tick(Vector2.zero, false, false, 0f, Step); }
+            Assert.AreEqual(loaded, wren.InHand.Loaded, "whoever throws herself aside has changed her mind");
         }
 
         // ---- helpers ----

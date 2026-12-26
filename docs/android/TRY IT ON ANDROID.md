@@ -1,6 +1,6 @@
 # Trying the game on an Android phone
 
-It was built on a Mac, and it has not run on a real phone yet. So the first try is a real test, and whatever goes wrong is worth knowing.
+It was built on a Mac. So far it has run on one real phone, a Galaxy S22 Ultra with Android 16: without an error, and on Medium it could draw at least 65 pictures a second everywhere. Every other kind of phone is still a real test, and whatever goes wrong is worth knowing.
 
 **It needs** Android 10 or newer, a 64-bit phone with Vulkan (nearly every phone since 2018), 4 GB of memory, and about 1 GB of free space for installing.
 
@@ -9,6 +9,9 @@ It was built on a Mac, and it has not run on a real phone yet. So the first try 
 1. On the phone open **Settings, About phone** and tap **Build number** seven times. That turns on a page called *Developer options*.
 2. In **Developer options** turn on **USB debugging**.
 3. Connect the phone to the Mac with a cable that carries data, not only power. The phone asks whether this computer may reach it. Say yes.
+
+   **If it does not ask:** pull the cable out, unlock the phone, stay on its first page, and plug it in again. On a Samsung phone also look at Settings, Security and privacy, *Auto Blocker*: while it is on, it keeps commands from a cable away. Turn it off for the test, and on again afterwards. If the phone still does not ask, tap *Revoke USB debugging authorizations* in Developer options, or restart it.
+
 4. In Terminal, in the project's folder:
 
 ```bash
@@ -27,7 +30,7 @@ Afterwards there is a folder `Checkup` beside the file, with a page of numbers a
 
 ## Without a cable
 
-1. Bring `Drawdown.apk` to the phone, for example with your own cloud folder, and open it there.
+1. Bring `Drawdown.apk` to the phone, for example with your own cloud folder, and open it there. Not on the Mac: a double click there only makes extra files.
 2. The phone says that this app may not install programs. Choose **Settings**, allow it, and go back.
 3. Install, and take the permission away again afterwards.
 
@@ -43,5 +46,7 @@ The phone may warn that it does not know who made this. That is right: this file
 | Does the phone get hot after ten minutes? | Then the picture is still too much work |
 | Is the writing large enough? | It can be larger: SETTINGS, WRITING |
 | Do the thumbs find everything? | Stick on the left, looking on the right, buttons at the edge |
+| Draw the pistol and touch the big button once | One touch raises it and shoots, nobody has to aim first |
+| Leave the game in the middle of an evening and come back | It has stopped, and nothing is lost. Closed altogether, the title says GO ON |
 
 If it stutters, open **SETTINGS** and set **PICTURE** to **LOW**. If it runs well, try **HIGH**.

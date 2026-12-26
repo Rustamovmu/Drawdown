@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Drawdown
 {
@@ -171,10 +173,19 @@ namespace Drawdown
             problems.Add(line.Length > ProblemLength ? line.Substring(0, ProblemLength) : line);
         }
 
-        /// <summary>What the camera sees, without the words that lie over it.</summary>
         void Keep(Camera eye, string name)
         {
-            var sheet = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, RenderTextureFormat.ARGB32);
+            Texture2D seen = See(eye);
+            File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), seen.EncodeToJPG(88));
+            Destroy(seen);
+        }
+
+        /// <summary>What the camera sees, without the words that lie over it.</summary>
+        public static Texture2D See(Camera eye)
+        {
+            // A sheet has hard edges unless one asks for the smooth ones that the screen gets.
+            int smooth = GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipe ? Mathf.Max(pipe.msaaSampleCount, 1) : 1;
+            var sheet = RenderTexture.GetTemporary(Screen.width, Screen.height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, smooth);
             eye.targetTexture = sheet;
             eye.Render();
             eye.targetTexture = null;
@@ -183,8 +194,7 @@ namespace Drawdown
             seen.ReadPixels(new Rect(0, 0, sheet.width, sheet.height), 0, 0);
             RenderTexture.active = null;
             RenderTexture.ReleaseTemporary(sheet);
-            File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), seen.EncodeToJPG(88));
-            Destroy(seen);
+            return seen;
         }
 
         void Computer()

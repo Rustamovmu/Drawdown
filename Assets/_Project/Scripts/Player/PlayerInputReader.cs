@@ -137,7 +137,7 @@ namespace Drawdown
             bool runs = Runs(move.ReadValue<Vector2>());
             Move(runs);
             motor.Tick(move.ReadValue<Vector2>(), runs, crouching, orbit.HorizontalAxis.Value, Time.deltaTime);
-            if (armed != null) UseWeapon();
+            if (armed != null) UseWeapon(runs);
             if (carrier != null) UseRecorder(carrier.Recorder);
         }
 
@@ -201,10 +201,10 @@ namespace Drawdown
             if (wounds != null) wounds.Bind();
         }
 
-        void UseWeapon()
+        void UseWeapon(bool runs)
         {
             if (view == null && Camera.main != null) view = Camera.main.transform;
-            if (view != null) armed.Point(aim.IsPressed(), view.position, view.forward);
+            if (view != null) armed.Point(aim.IsPressed(), view.position, view.forward, runs);
             if (draw.WasPressedThisFrame() || aim.WasPressedThisFrame() && armed.InHand == null) armed.PutAwayOrDraw();
             if (armed.InHand == null) return;
             if (attack.WasPressedThisFrame()) armed.Trigger();
@@ -242,7 +242,7 @@ namespace Drawdown
             if (!(from is FingerPad)) delta *= from is Pointer ? mouseDegreesPerPixel : stickDegreesPerSecond * Time.deltaTime;
             else if (armed != null && armed.OnTarget) delta *= Steadies;
             delta *= LookSpeed;
-            if (armed != null && armed.Aiming) delta *= whileAiming;
+            if (armed != null && armed.Levelled) delta *= whileAiming;
 
             InputAxis yaw = orbit.HorizontalAxis;
             yaw.Value = yaw.ClampValue(yaw.Value + delta.x);

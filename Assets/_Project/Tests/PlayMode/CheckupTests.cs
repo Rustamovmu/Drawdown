@@ -5,6 +5,8 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -46,6 +48,49 @@ namespace Drawdown.Tests
             Assert.AreEqual(Choices.Quality.Medium, Checkup.Advice(9f, 24f, 45f));
             Assert.AreEqual(Choices.Quality.Low, Checkup.Advice(24f, 40f, 70f));
             Assert.AreEqual(Choices.Quality.Low, Checkup.Advice(90f, 140f, 170f), "less than that there is not");
+        }
+
+        /// <summary>From the first real phone came pictures with steps and sparkling lines that were not on its screen.</summary>
+        [UnityTest]
+        public IEnumerator ItsPicturesHaveTheSmoothEdgesOfTheScreen()
+        {
+            var pipe = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            int before = pipe.msaaSampleCount;
+            float fine = pipe.renderScale;
+            var eye = new GameObject("Eye").AddComponent<Camera>();
+            eye.clearFlags = CameraClearFlags.SolidColor;
+            eye.backgroundColor = Color.black;
+            eye.farClipPlane = 10f;
+            eye.transform.position = Vector3.up * 5000f; // nothing else is there
+            var sheet = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            sheet.transform.SetPositionAndRotation(eye.transform.position + Vector3.forward * 3f, Quaternion.Euler(0f, 0f, 10f));
+            var white = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+            sheet.GetComponent<Renderer>().sharedMaterial = white;
+            yield return null;
+            int BetweenBlackAndWhite(int smooth)
+            {
+                pipe.msaaSampleCount = smooth;
+                Texture2D seen = Checkup.See(eye);
+                Color32[] dots = seen.GetPixels32();
+                Object.DestroyImmediate(seen);
+                Assert.Greater(dots.Count(d => d.r > 215), 1000, "the white sheet is not there");
+                return dots.Count(d => d.r > 40 && d.r < 215);
+            }
+            try
+            {
+                pipe.renderScale = 1f;
+                int hard = BetweenBlackAndWhite(1), smooth = BetweenBlackAndWhite(4);
+                Assert.Less(hard, 20, "a hard edge has nothing between black and white");
+                Assert.Greater(smooth, hard + 200, "the screen would show a smooth edge");
+            }
+            finally
+            {
+                pipe.msaaSampleCount = before;
+                pipe.renderScale = fine;
+                Object.DestroyImmediate(eye.gameObject);
+                Object.DestroyImmediate(sheet);
+                Object.DestroyImmediate(white);
+            }
         }
 
         [UnityTest, Timeout(900000)]

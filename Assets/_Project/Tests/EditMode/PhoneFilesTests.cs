@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Rendering;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 
 namespace Drawdown.Tests
@@ -84,6 +85,21 @@ namespace Drawdown.Tests
             string words = System.IO.File.ReadAllText(Art + "PellLake/Shaders/Sky.shader");
             StringAssert.Contains("_Evening_HDR", words);
             StringAssert.Contains("_Night_HDR", words);
+        }
+
+        /// <summary>Round the low sun the sky is many times brighter than a phone's usual way of packing it can say. The red stops first, and gold turns green in every pane and puddle.</summary>
+        [TestCase("EveningReflections")]
+        [TestCase("NightReflections")]
+        public void WhatPanesAndPuddlesShowOfTheSkyIsAsBrightAsTheSky(string name)
+        {
+            string path = Art + "PellLake/Surfaces/" + name + ".hdr";
+            foreach (string phone in new[] { "Android", "iPhone" })
+            {
+                var its = ((TextureImporter)AssetImporter.GetAtPath(path)).GetPlatformTextureSettings(phone);
+                Assert.IsTrue(its.overridden && GraphicsFormatUtility.IsHDRFormat(GraphicsFormatUtility.GetGraphicsFormat((TextureFormat)its.format, false)), phone + " packs it as " + its.format);
+            }
+            var here = AssetDatabase.LoadAssetAtPath<Cubemap>(path);
+            Assert.IsTrue(GraphicsFormatUtility.IsHDRFormat(here.graphicsFormat), "for the machine that is chosen now it is " + here.graphicsFormat);
         }
 
         [Test]

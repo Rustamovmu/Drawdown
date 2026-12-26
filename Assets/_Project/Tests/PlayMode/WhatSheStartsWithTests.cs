@@ -104,12 +104,13 @@ namespace Drawdown.Tests
             yield return Press(Key.X);
             wren.GetComponent<PlayerInputReader>().enabled = false; // the test takes aim
             int shots = 0;
+            armed.Fired += (_, __) => shots++;
             for (int i = 0; i < 30 * 8 && !one.Dead; i++)
             {
                 Vector3 eye = wren.transform.position + Vector3.up * 1.5f;
                 armed.Point(true, eye, one.transform.position + Vector3.up * 1.2f - eye);
                 wren.Tick(Vector2.zero, false, false, 0f, Step);
-                if (armed.Trigger()) shots++;
+                armed.Trigger();
                 yield return null;
             }
             Assert.IsTrue(one.Dead, "it still stands after " + shots + " shots");

@@ -98,6 +98,12 @@ namespace Drawdown.Tests
             return line.rectTransform.TransformPoint(line.rectTransform.rect.center);
         }
 
+        static Vector2 WhereItBegins(string words)
+        {
+            var line = Object.FindObjectsByType<HandLettering>(FindObjectsSortMode.None).First(l => l.Words.StartsWith(words) && l.GetComponentInParent<CanvasGroup>().alpha > 0.9f);
+            return line.rectTransform.TransformPoint(new Vector2(line.rectTransform.rect.xMin, line.rectTransform.rect.center.y));
+        }
+
         /// <summary>Playing, with the buttons on the glass.</summary>
         IEnumerator Playing()
         {
@@ -146,6 +152,18 @@ namespace Drawdown.Tests
             foreach (var (_, does) in SignList.Lines) CollectionAssert.Contains(onThePage, does);
             var known = SignList.Lines.Select(l => l.sign).ToArray();
             foreach (var sign in new[] { FingerSign.Run, FingerSign.Record, FingerSign.Play, FingerSign.Punch, FingerSign.Shoot, FingerSign.Map }) CollectionAssert.Contains(known, sign);
+        }
+
+        /// <summary>The first thumb on a real phone came down a hair to the left of the word, and nothing happened.</summary>
+        [UnityTest]
+        public IEnumerator AThumbJustBesideTheFirstLetterStillMeansTheWord()
+        {
+            yield return Playing();
+            yield return Touch(FingerKey.Stop);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Touch(WhereItBegins("SETTINGS") + Vector2.left * (12f * fingers.Scale));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Written("BRIGHTNESS");
         }
 
         // ---- the thumbs ----
@@ -281,6 +299,65 @@ namespace Drawdown.Tests
         {
             var box = (RectTransform)GameObject.Find(name).transform;
             return box.TransformPoint(box.rect.center);
+        }
+
+        /// <summary>With something coming at her nobody looks for a second button first.</summary>
+        [UnityTest]
+        public IEnumerator OneTouchOnTheBigButtonShoots()
+        {
+            yield return Playing();
+            var armed = wren.GetComponent<Armed>();
+            var cross = Object.FindFirstObjectByType<AimMark>().GetComponentInParent<CanvasGroup>();
+            float Away() => Vector3.Distance(Camera.main.transform.position, wren.transform.position + Vector3.up * 1.4f);
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(1.2f);
+            float before = Away();
+            int loaded = armed.InHand.Loaded;
+            yield return Touch(FingerKey.Strike);
+            yield return Wait(0.5f);
+            Assert.AreEqual(loaded - 1, armed.InHand.Loaded, "nothing happens");
+            Assert.Greater(cross.alpha, 0.9f, "she cannot see where the next one goes");
+            Assert.Less(Away(), before * 0.75f, "and she stands in front of it herself");
+            yield return Touch(FingerKey.Strike);
+            yield return Wait(0.1f);
+            Assert.AreEqual(loaded - 2, armed.InHand.Loaded);
+            yield return Wait(4f);
+            Assert.Less(cross.alpha, 0.1f, "she never lets it down");
+            Assert.AreEqual(before, Away(), 0.3f);
+        }
+
+        /// <summary>The button that shoots is also the one that chooses in a list, and one press is a shot now.</summary>
+        [UnityTest]
+        public IEnumerator TheClickThatClosesAListIsNoShot()
+        {
+            yield return Begin();
+            yield return Wait(1.6f);
+            yield return Press(Key.X);
+            yield return Wait(1f);
+            var armed = wren.GetComponent<Armed>();
+            int loaded = armed.InHand.Loaded;
+            yield return Press(Key.Escape);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsTrue(chapter.Paused);
+            mouse = InputSystem.AddDevice<Mouse>("Test mouse");
+            Vector2 at = Written("GO ON");
+            IEnumerator Click()
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = at });
+                yield return null;
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = at }.WithButton(MouseButton.Left));
+                for (int i = 0; i < 4; i++) yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = at });
+                yield return null;
+            }
+            yield return Click();
+            Assert.IsFalse(chapter.Paused, "the click did not reach the list");
+            yield return Wait(1.2f);
+            Assert.AreEqual(loaded, armed.InHand.Loaded, "going on cost a round");
+            yield return Click();
+            yield return Wait(0.5f);
+            Assert.AreEqual(loaded - 1, armed.InHand.Loaded, "and the next click does nothing");
         }
 
         [UnityTest]

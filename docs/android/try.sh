@@ -15,15 +15,19 @@ if [ "$phones" != 1 ]; then
   exit 1
 fi
 echo "Putting the game on the phone. That takes a minute or two."
-"$adb" install -r "$file"
+put() { "$adb" install -r "$file"; }
+# Some phones let go of the cable for a moment right after somebody has said yes on them.
+put || { echo "The connection broke off. Once more, in a few seconds."; sleep 5; put; }
 if [ "$2" != checkup ]; then
   "$adb" shell am start -n "$game/com.unity3d.player.UnityPlayerActivity" > /dev/null
   echo "It starts now. Have fun."; exit 0
 fi
+there="/sdcard/Android/data/$game/files/Checkup"
 "$adb" shell am force-stop "$game"
+"$adb" shell rm -rf "$there" # what it found out last time, or that would look like news if the game doesn't get far
 "$adb" shell am start -n "$game/com.unity3d.player.UnityPlayerActivity" -e words "-checkup" > /dev/null
 echo "The game looks how quick it is on this phone. Please leave the phone alone until it closes, two or three minutes."
 for i in $(seq 1 120); do sleep 3; "$adb" shell pidof "$game" > /dev/null || break; done
 beside="$(cd "$(dirname "$file")" && pwd)/Checkup"; [ -f "$beside/Drawdown checkup.txt" ] && rm -rf "$beside" # the last one
-"$adb" pull "/sdcard/Android/data/$game/files/Checkup" "$beside" > /dev/null || { echo "It did not get that far. What the phone says about it:"; "$adb" logcat -d -s Unity:E AndroidRuntime:E | tail -30; exit 1; }
+"$adb" pull "$there" "$beside" > /dev/null || { echo "It did not get that far. What the phone says about it:"; "$adb" logcat -d -s Unity:E AndroidRuntime:E | tail -30; exit 1; }
 cat "$beside/Drawdown checkup.txt"
