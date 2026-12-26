@@ -74,8 +74,10 @@ namespace Drawdown.EditorTools
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0f);
             var group = panel.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;
+            var shade = ChapterSetup.Shade(panel);
             var who = RecorderSetup.Lettering("Who", panel, new Vector2(0f, 24f), new Vector2(500f, 15f), RecorderSetup.Mustard, 0.5f, 1.1f);
             var rows = new[] { -8f, -38f, -68f }.Select((y, i) => RecorderSetup.Lettering("Row " + (i + 1), panel, new Vector2(0f, y), new Vector2(1080f, 20f), RecorderSetup.Bone, 0.5f, 0.95f)).ToArray();
+            ChapterSetup.Darken(shade, rows.Prepend(who).ToArray());
             RecorderSetup.Wire(screen.gameObject.AddComponent<SpeechHud>(), ("all", group), ("who", who), ("rows", rows));
         }
 

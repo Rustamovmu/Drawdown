@@ -358,16 +358,15 @@ namespace Drawdown.EditorTools
         static GoalHud Goals(Transform screen, GameObject wren)
         {
             var panel = Corner(screen, "What she wants to do", new Vector2(0f, 1f), new Vector2(480f, -74f), new Vector2(840f, 60f));
-            var shade = RecorderSetup.Panel("Dark behind it", panel, new Vector2(-476f, -4f), new Vector2(952f, 150f)).gameObject.AddComponent<WordShade>();
-            shade.rectTransform.pivot = new Vector2(0f, 0.5f);
-            shade.rectTransform.anchoredPosition = new Vector2(-476f, -4f);
+            var shade = Shade(panel);
             var words = RecorderSetup.Lettering("Goal", panel, new Vector2(0f, 10f), new Vector2(840f, 21f), RecorderSetup.Bone, 0f, 1.0f);
-            shade.Behind(words);
             var below = RecorderSetup.Lettering("Goal, second row", panel, new Vector2(0f, -20f), new Vector2(840f, 21f), RecorderSetup.Bone, 0f, 1.0f);
+            var away = RecorderSetup.Lettering("How far", panel, new Vector2(0f, -20f), new Vector2(840f, 21f), RecorderSetup.Mustard, 0f, 1.0f);
             var key = RecorderSetup.Lettering("Key", panel, new Vector2(-392f, -22f), new Vector2(56f, 13f), RecorderSetup.Mustard, 0f, 1.1f);
             key.Words = "TAB";
             var hint = RecorderSetup.Lettering("Hint", panel, new Vector2(-255f, -22f), new Vector2(200f, 12f), RecorderSetup.Bone, 0f, 0.95f);
             hint.Words = "LOOK IT UP AGAIN";
+            shade.Behind(new[] { words, below, away, key, hint });
             var over = RecorderSetup.Panel("Where that is", screen, Vector2.zero, Vector2.zero);
             over.anchorMin = Vector2.zero;
             over.anchorMax = Vector2.one;
@@ -379,14 +378,23 @@ namespace Drawdown.EditorTools
             var pencil = RecorderSetup.Source("Her pencil", screen.parent, 1f, 10f, 0.32f);
             pencil.spatialBlend = 0f;
             var goal = panel.gameObject.AddComponent<GoalHud>();
-            RecorderSetup.Wire(goal, ("all", Faded(panel)), ("mark", Faded(over)), ("words", words), ("below", below), ("far", far), ("key", key), ("hint", hint), ("ring", ring), ("pencil", pencil), ("wren", wren.transform),
+            RecorderSetup.Wire(goal, ("all", Faded(panel)), ("mark", Faded(over)), ("words", words), ("below", below), ("far", far), ("away", away), ("key", key), ("hint", hint), ("ring", ring), ("pencil", pencil), ("wren", wren.transform),
                 ("writing", Enumerable.Range(1, 3).Select(i => RecorderSetup.Sound("Story/Pencil" + i)).ToArray()));
             return goal;
         }
 
+        /// <summary>Something dark that lies behind words which stand on whatever the picture shows. Made before them, so that it is behind.</summary>
+        internal static WordShade Shade(Transform panel) => RecorderSetup.Panel("Dark behind it", panel, Vector2.zero, Vector2.zero).gameObject.AddComponent<WordShade>();
+
+        const float SpeechEdge = 44f, SpeechDark = 0.66f;
+
+        /// <summary>The same for what is said. That can be anywhere in the picture, so it is thinner.</summary>
+        internal static void Darken(WordShade shade, params HandLettering[] rows) => shade.Behind(rows, SpeechEdge, SpeechDark);
+
         static Talk Words(Transform screen, string name, float up, float tall, float wide, bool waits)
         {
             var panel = Corner(screen, name, new Vector2(0.5f, 0f), new Vector2(0f, up), new Vector2(wide, 110f));
+            WordShade behindWords = Shade(panel), behindAnswers = Shade(panel);
             var who = RecorderSetup.Lettering("Who", panel, new Vector2(0f, 46f), new Vector2(500f, tall * 0.76f), RecorderSetup.Mustard, 0.5f, 1.1f);
             var rows = Enumerable.Range(0, 3).Select(i => RecorderSetup.Lettering("Row " + (i + 1), panel, new Vector2(0f, 12f - i * tall * 1.62f), new Vector2(wide, tall), RecorderSetup.Bone, 0.5f, 0.95f)).ToArray();
             var numbers = new HandLettering[3];
@@ -397,6 +405,8 @@ namespace Drawdown.EditorTools
                 numbers[i] = RecorderSetup.Lettering("Number " + (i + 1), panel, new Vector2(-190f, y), new Vector2(24f, 21f), RecorderSetup.Mustard, 0.5f, 1.15f);
                 choices[i] = RecorderSetup.Lettering("Choice " + (i + 1), panel, new Vector2(100f, y), new Vector2(520f, 21f), RecorderSetup.Bone, 0f, 1f);
             }
+            Darken(behindWords, rows.Prepend(who).ToArray());
+            Darken(behindAnswers, numbers.Concat(choices).ToArray());
             var talk = panel.gameObject.AddComponent<Talk>();
             RecorderSetup.Wire(talk, ("all", Faded(panel)), ("who", who), ("rows", rows), ("numbers", numbers), ("choices", choices));
             if (waits) RecorderSetup.Wire(talk, ("more", RecorderSetup.Lettering("More", panel, new Vector2(0f, -66f), new Vector2(110f, 16f), RecorderSetup.Mustard, 0.5f, 1.15f)));

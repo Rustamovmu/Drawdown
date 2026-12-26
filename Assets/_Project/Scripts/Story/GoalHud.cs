@@ -10,7 +10,7 @@ namespace Drawdown
         const int LargeRow = 30;
 
         [SerializeField] CanvasGroup all, mark;
-        [SerializeField] HandLettering words, below, far, key, hint;
+        [SerializeField] HandLettering words, below, far, away, key, hint;
         [SerializeField] RectTransform ring;
         [SerializeField] AudioSource pencil;
         [SerializeField] AudioClip[] writing = new AudioClip[0];
@@ -71,16 +71,20 @@ namespace Drawdown
 
         void OnDisable() => Fingers.Changed -= Write;
 
-        /// <summary>Large letters need two rows, and fingers no key to look it up: it stands on the map.</summary>
+        /// <summary>
+        /// Large letters need two rows, and fingers no key to look it up: it stands on the map. How far it is stands below then,
+        /// because at the ring, in the middle of the picture, it would lie across what people say.
+        /// </summary>
         void Write()
         {
             string[] rows = Choices.Large ? Lines.Wrap(goal, LargeRow, 2) : new[] { goal };
             words.Words = rows[0];
             below.Words = rows.Length > 1 ? rows[1] : "";
             Vector2 box = Choices.Large ? new Vector2(usual.x, usual.y * Larger) : usual;
-            words.rectTransform.sizeDelta = below.rectTransform.sizeDelta = box;
-            below.rectTransform.anchoredPosition = new Vector2(0f, usualAt - box.y * 1.45f);
-            float down = rows.Length > 1 ? box.y * 1.45f : 0f;
+            words.rectTransform.sizeDelta = below.rectTransform.sizeDelta = away.rectTransform.sizeDelta = box;
+            float row = box.y * 1.45f, down = rows.Length > 1 ? row : 0f;
+            below.rectTransform.anchoredPosition = new Vector2(0f, usualAt - row);
+            away.rectTransform.anchoredPosition = new Vector2(0f, usualAt - row - down);
             foreach (RectTransform one in new[] { key.rectTransform, hint.rectTransform }) one.anchoredPosition = new Vector2(one.anchoredPosition.x, usualAt - 32f - down);
             key.enabled = hint.enabled = !Fingers.On;
         }
@@ -94,6 +98,7 @@ namespace Drawdown
             below.Written = letters - words.Words.Length;
             all.alpha = Mathf.MoveTowards(all.alpha, Shown ? 1f : 0f, FadePerSecond * dt);
             mark.alpha = Mathf.MoveTowards(mark.alpha, Shown && place != null ? 1f : 0f, FadePerSecond * dt);
+            if (place == null) away.Words = "";
             if (place == null || mark.alpha <= 0f) return;
             if (eye == null) eye = Camera.main;
             if (eye == null) return;
@@ -103,7 +108,9 @@ namespace Drawdown
             if (seen.z < 0f) at = new Vector2(at.x > 0f ? -1f : 1f, -0.3f); // behind her: she has to turn round
             ring.anchoredPosition = Within(at, size, Fingers.On);
             float metres = Vector3.Distance(wren.position, place.position);
-            far.Words = metres > 6f ? Mathf.RoundToInt(metres) + " M" : "";
+            string so = metres > 6f ? Mathf.RoundToInt(metres) + " M" : "";
+            far.Words = Fingers.On ? "" : so;
+            away.Words = Fingers.On ? so : "";
         }
     }
 }

@@ -113,7 +113,7 @@ namespace Drawdown.EditorTools
             Stands(story, "Over the air", new Placed.Spot(0.5f, 0f, 0f, 355f, 1f), new Placed.Spot(0.5f, 1f, 0f, -345f, 1f));
             Stands(story, "What she wants to do", new Placed.Spot(0f, 1f, 480f, -74f, 1f), new Placed.Spot(0f, 1f, 770f, -52f, 1f));
             Stands(story, "Her clock", new Placed.Spot(1f, 1f, -190f, -104f, 1.2f), new Placed.Spot(0f, 1f, 170f, -355f, 0.9f));
-            Stands(story, "Somebody listens", new Placed.Spot(1f, 1f, -140f, -232f, 1.2f), new Placed.Spot(0f, 1f, 430f, -160f, 1f));
+            Stands(story, "Somebody listens", new Placed.Spot(1f, 1f, -140f, -232f, 1.2f), new Placed.Spot(0f, 1f, 430f, -176f, 1f));
             Stands(In(story, "Veil"), "Keys", new Placed.Spot(0.5f, 0.5f, 400f, 40f, 1.2f), new Placed.Spot(0.5f, 0.5f, 400f, 40f, 1.2f));
         }
 

@@ -12,6 +12,7 @@ namespace Drawdown
         const int Steps = 7, Points = 2 * Steps + 2;
 
         [SerializeField] HandLettering words;
+        [SerializeField] HandLettering[] rows = new HandLettering[0];
         [SerializeField] float soft = 56f;
 
         /// <param name="edge">How wide the edge is over which it fades.</param>
@@ -21,6 +22,13 @@ namespace Drawdown
             soft = edge;
             raycastTarget = false;
             color = new Color(0.012f, 0.028f, 0.024f, dark);
+        }
+
+        /// <summary>Behind several rows: round all of those that have something to say, wherever they stand. Where nothing is written nothing is dark.</summary>
+        public void Behind(HandLettering[] these, float edge = 56f, float dark = 0.74f)
+        {
+            Behind(these[0], edge, dark);
+            rows = these;
         }
 
         float usual, top;
@@ -40,8 +48,32 @@ namespace Drawdown
         /// <summary>As long as the words are now.</summary>
         public void Fit()
         {
+            if (rows.Length > 0)
+            {
+                Surround();
+                return;
+            }
             float wide = Mathf.Max(words.Width, Shortest) + soft * 2f;
             if (Mathf.Abs(rectTransform.rect.width - wide) > 1f) rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, wide);
+        }
+
+        void Surround()
+        {
+            Vector2 low = Vector2.positiveInfinity, high = Vector2.negativeInfinity;
+            foreach (HandLettering row in rows)
+            {
+                if (!row.enabled || row.Words == "") continue;
+                Rect box = row.rectTransform.rect;
+                Vector2 at = row.rectTransform.localPosition;
+                float begins = at.x + box.xMin + (box.width - row.Width) * row.Align;
+                low = Vector2.Min(low, new Vector2(begins, at.y + box.yMin));
+                high = Vector2.Max(high, new Vector2(begins + row.Width, at.y + box.yMax));
+            }
+            bool nothing = low.x > high.x;
+            Vector2 wide = nothing ? Vector2.zero : high - low + Vector2.one * (soft * 2f), old = rectTransform.rect.size;
+            if (Mathf.Abs(old.x - wide.x) > 1f) rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, wide.x);
+            if (Mathf.Abs(old.y - wide.y) > 1f) rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, wide.y);
+            if (!nothing) rectTransform.localPosition = (low + high) * 0.5f;
         }
 
         protected override void OnPopulateMesh(VertexHelper mesh) => Draw(mesh);

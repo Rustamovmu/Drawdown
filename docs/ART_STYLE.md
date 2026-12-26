@@ -134,6 +134,7 @@ What people know from the shooters on their phones is right, so it is done their
 - **The stick stays where it is.** Whatever lands in its corner is for the stick, everywhere else looks round. Inside the ring she walks, past it she runs. Slid up to the running figure and left there for a moment, she runs on until the stick is touched again.
 - **As few buttons as there can be.** On foot there are nine at most without something to use, with a gun six or seven. A button that would do nothing is not there. Before a new one is added, one that is there has to learn it.
 - **One button, several things.** The large one gives a left, a right and then a kick. The one for the recorder puts it down with a tap and throws it after a long press, and shows which of the two it will be. An empty gun loads itself, and LOAD comes only when it is half empty.
+- **How far it is stands under her goal,** not at the ring. The ring is often at the end of the road, just where the words of the others stand.
 - **Pictures are buttons.** The small map opens the large one, the weapon in the corner is touched for the next weapon, the tape for the next tape.
 - **Whatever she drives has the same four arrows,** forwards and backwards for the left thumb, left and right for the other. A thumb may slide from one to its partner. On a bicycle and in the boat pushing further up means all her strength, as it does on foot. Rowing with all her strength is loud, so it never happens by itself.
 - **The camera comes round behind whatever she sits in, at once,** and stays so far back that all of it is in the picture (8.8 m for a car, 5.6 m for the boat). Seen from the front, right would be left. Whoever looks round themselves keeps their view.
@@ -297,7 +298,7 @@ The air is part of the place. It shows where the sun comes from, how far away so
 - **Every lamp has its share of air:** street lamps, headlights, her flashlight, the Lamplighter's flame, a muzzle flash. Small lights get more of it than they would in truth, or the evening sky would drown them.
 - **Low Town is wetter.** The mist there is green around the lamps and hangs all the way up the street.
 - **It must not hide what hunts her.** A drowned one at 40 m can still be made out as a shape.
-- **Words over mist need something dark behind them,** see `WordShade`.
+- **Words over the picture need something dark behind them,** see `WordShade`: thick behind her goal, a little thinner behind what people say and behind her answers. It is as large as the words are, soft at its edges, and gone when they are.
 
 ### Low, Medium, High
 

@@ -1212,7 +1212,7 @@ namespace Drawdown.Tests
                 {
                     Vector2 wide = ((RectTransform)one.transform).rect.size * one.ForFingers.scale, at = Vector2.Scale(one.ForFingers.anchor, screen) + one.ForFingers.at;
                     if (one.name == "What she could take") return new Rect(at.x - 420f, at.y - 20f, 420f, 40f); // written up to its button
-                    if (one.name == "What she wants to do") return new Rect(at.x - wide.x * 0.5f, at.y - wide.y * 0.5f, 30f * 21f, wide.y); // never more than thirty letters
+                    if (one.name == "What she wants to do") return new Rect(at.x - wide.x * 0.5f, at.y - 88f, 740f, 114f); // two rows of large letters, and below them how far it is
                     if (one.name == "What people say" || one.name == "Over the air") return Said(one, screen);
                     return new Rect(at - wide * 0.5f, wide);
                 }
@@ -1325,6 +1325,82 @@ namespace Drawdown.Tests
         }
 
         /// <summary>As if the glass were cut away so far from the left, from below, from the right and from above.</summary>
+        /// <summary>The place is often straight ahead at the end of a road, and just under that stands what people say.</summary>
+        [UnityTest]
+        public IEnumerator HowFarItIsStandsUnderHerGoalAndNotInThePicture()
+        {
+            yield return Playing();
+            var goal = Object.FindFirstObjectByType<GoalHud>();
+            HandLettering[] Far(string where) => LettersOf(where).Where(l => l.Words.EndsWith(" M")).ToArray();
+            Assert.IsEmpty(Far("Where that is"), "a number across what people say");
+            var far = Far("What she wants to do").Single();
+            Assert.AreEqual(Vector3.Distance(wren.transform.position, goal.Place.position), int.Parse(far.Words.Replace(" M", "")), 1f);
+            foreach (bool large in new[] { true, false })
+            {
+                Choices.Large = large;
+                goal.enabled = false;
+                goal.enabled = true;
+                yield return null;
+                var rows = LettersOf("What she wants to do").Where(l => l != far && l.enabled).ToArray();
+                Assert.AreEqual(large ? 2 : 1, rows.Length);
+                Assert.AreEqual(Box(rows[0]).xMin, Box(far).xMin, 1f);
+                Assert.That(rows.Min(r => Box(r).yMin) - Box(far).yMax, Is.InRange(4f, 24f), "large " + large);
+            }
+            yield return Press(Key.LeftArrow);
+            yield return null;
+            Assert.AreEqual(1, Far("Where that is").Length, "whoever plays with keys sees it at the ring");
+            Assert.IsEmpty(Far("What she wants to do"));
+        }
+
+        /// <summary>White letters are lost over a lit wall or a bright sky, and with thumbs they stand just there.</summary>
+        [UnityTest]
+        public IEnumerator WhatIsSaidHasSomethingDarkBehindIt([Values("What people say", "Over the air")] string panel, [Values(false, true)] bool large)
+        {
+            yield return Playing();
+            Choices.Large = large;
+            Transform all = Object.FindObjectsByType<Placed>(FindObjectsSortMode.None).First(p => p.name == panel).transform;
+            HandLettering[] Said() => all.GetComponentsInChildren<HandLettering>().Where(l => l.Words != "").ToArray();
+            for (int times = 0; times < 3; times++)
+            {
+                string before = string.Join(" ", Said().Select(l => l.Words));
+                if (panel == "What people say") Object.FindFirstObjectByType<SpeechHud>().Show(Person("Odell"), times == 1 ? "THERE'S A STATION ON MY FREQUENCY. IT WENT OFF THE AIR IN 1954, AND NOW IT IS BACK." : "IT'S LATE.");
+                yield return Until(() => Said().Length > 1 && string.Join(" ", Said().Select(l => l.Words)) != before, 12f, "nobody says anything");
+                yield return null;
+                var shade = all.GetComponentInChildren<WordShade>();
+                Assert.IsNotNull(shade, "nothing dark behind it");
+                Rect dark = Box(shade);
+                foreach (var line in Said())
+                {
+                    Assert.Less(shade.transform.GetSiblingIndex(), line.transform.GetSiblingIndex(), "it lies in front of the words");
+                    Rect row = Box(line);
+                    float middle = Box(line.rectTransform).center.x;
+                    Assert.IsTrue(dark.xMin < middle - row.width * 0.5f - 20f && dark.xMax > middle + row.width * 0.5f + 20f && dark.yMin < row.yMin - 10f && dark.yMax > row.yMax + 10f, $"{line.Words} {row}, and dark is {dark}");
+                }
+            }
+        }
+
+        /// <summary>They stand beside his face, and behind that may be a wall in the sun.</summary>
+        [UnityTest]
+        public IEnumerator AnswersHaveSomethingDarkBehindThemForAsLongAsTheyAreThere()
+        {
+            yield return UntilSheIsAsked();
+            var talk = chapter.Face;
+            var shades = talk.GetComponentsInChildren<WordShade>();
+            string[] answers = talk.Choices;
+            Assert.AreEqual(3, answers.Length);
+            foreach (var line in talk.GetComponentsInChildren<HandLettering>().Where(l => answers.Contains(l.Words) || l.name.StartsWith("Row") && l.Words != ""))
+            {
+                Rect row = Box(line);
+                if (line.name.StartsWith("Row")) row.x = Box(line.rectTransform).center.x - row.width * 0.5f; // these stand in the middle
+                Assert.IsTrue(shades.Any(s => Box(s).Contains(row.min - Vector2.one * 10f) && Box(s).Contains(row.max + Vector2.one * 10f) && s.transform.GetSiblingIndex() < line.transform.GetSiblingIndex()), line.Words + " at " + row);
+            }
+            int before = shades.Count(s => Box(s).width > 1f);
+            yield return Touch(Written(answers[1]));
+            yield return Wait(0.2f);
+            Assert.IsFalse(talk.Choosing);
+            Assert.AreEqual(before - 1, shades.Count(s => Box(s).width > 1f), "it is still dark where the answers were");
+        }
+
         static void CutAway(Vector4 corners)
         {
             typeof(FingerScreen).GetField("inset", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, corners);
@@ -1417,8 +1493,8 @@ namespace Drawdown.Tests
             }
         }
 
-        [UnityTest]
-        public IEnumerator LargeAnswersLeaveTheFaceFree()
+        /// <summary>Odell tells her what he has heard, up to where she has to say something herself.</summary>
+        IEnumerator UntilSheIsAsked()
         {
             yield return Playing();
             var talk = chapter.Face;
@@ -1432,6 +1508,14 @@ namespace Drawdown.Tests
                 yield return null;
             }
             yield return Wait(0.6f);
+            Assert.IsTrue(talk.Choosing, "nobody asks her anything");
+        }
+
+        [UnityTest]
+        public IEnumerator LargeAnswersLeaveTheFaceFree()
+        {
+            yield return UntilSheIsAsked();
+            var talk = chapter.Face;
             var head = Person("Odell").GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Head);
             Vector3 face = Camera.main.WorldToScreenPoint(head.position + Vector3.up * 0.08f);
             foreach (string answer in talk.Choices)

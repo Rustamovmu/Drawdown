@@ -43,6 +43,9 @@ namespace Drawdown
 
         int written = int.MaxValue;
 
+        /// <summary>Where the words stand in their box: nothing is at its left edge, one at the right.</summary>
+        public float Align => align;
+
         public void Style(float alignment, float pen)
         {
             align = alignment;

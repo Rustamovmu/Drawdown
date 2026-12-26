@@ -169,6 +169,20 @@ namespace Drawdown.Tests
                 }
         }
 
+        /// <summary>With a pole just behind it the camera comes so close that half of the car is out of the picture.</summary>
+        [UnityTest]
+        public IEnumerator NothingStandsWhereTheCameraWantsToBeBehindACar()
+        {
+            yield return null;
+            var cars = Object.FindObjectsByType<Car>(FindObjectsSortMode.None);
+            Assert.GreaterOrEqual(cars.Length, 12);
+            var faults = new System.Collections.Generic.List<string>();
+            foreach (var car in cars)
+                foreach (var hit in Physics.SphereCastAll(car.Seat.position + Vector3.up, 0.4f, Quaternion.Euler(14f, car.transform.eulerAngles.y, 0f) * Vector3.back, car.CameraDistance, ~(1 << Townsperson.Layer), QueryTriggerInteraction.Ignore))
+                    if (!hit.collider.transform.IsChildOf(car.transform)) faults.Add($"{car.name}: {hit.collider.name}, {hit.distance:0.0} m behind it");
+            Assert.IsEmpty(faults, string.Join("\n", faults));
+        }
+
         [UnityTest]
         public IEnumerator TheRecorderRidesBesideHerAndStillWorks()
         {
