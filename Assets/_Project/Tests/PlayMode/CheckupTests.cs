@@ -48,7 +48,7 @@ namespace Drawdown.Tests
             Assert.AreEqual(Choices.Quality.Low, Checkup.Advice(90f, 140f, 170f), "less than that there is not");
         }
 
-        [UnityTest, Timeout(300000)]
+        [UnityTest, Timeout(900000)]
         public IEnumerator ItGoesRoundTheTownAndWritesDownHowQuickItIs()
         {
             Chapter.Wanted = Director.Wanted = false;
@@ -60,8 +60,8 @@ namespace Drawdown.Tests
             LogAssert.Expect(LogType.Error, new Regex("^a shader is missing"));
             Debug.LogError("a shader is missing in " + home + "/some where\nand a second line");
             bool halfWay = false;
-            float until = Time.realtimeSinceStartup + 240f; // it measures real time, also on a computer that has much else to do
-            while (!checkup.Finished && Time.realtimeSinceStartup < until)
+            // Pictures, not seconds: beside other work the editor can take half a minute to prepare a single one. The round took 410 on a quick computer, and a slow one needs fewer.
+            for (int pictures = 0; !checkup.Finished && pictures < 2000; pictures++)
             {
                 yield return null;
                 if (halfWay || !File.Exists(written)) continue;

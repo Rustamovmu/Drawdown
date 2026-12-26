@@ -40,8 +40,8 @@ namespace Drawdown
         Camera follows;
         float strength;
 
-        /// <summary>How many dots it has for each one on the screen, from side to side.</summary>
-        public static float Fineness { get => fineness; set => fineness = Mathf.Clamp(value, 0.1f, 1f); }
+        /// <summary>How many dots it has for each one on the screen, from side to side. 0: there is no mirror at all.</summary>
+        public static float Fineness { get => fineness; set => fineness = value <= 0f ? 0f : Mathf.Clamp(value, 0.1f, 1f); }
 
         /// <summary>For whoever draws something for every camera: this one needs no shadows and no small plants.</summary>
         public static bool Is(Camera camera) => lens != null && camera == lens;
@@ -104,7 +104,7 @@ namespace Drawdown
         {
             follows = eye;
             bool gone = Application.isPlaying && crossing != null && !crossing.Underway && crossing.Here == Town.LowTown;
-            strength = gone || eye.transform.position.y < lake.Level + 0.05f ? 0f : Mathf.InverseLerp(None, Whole, Nearest(eye, out bool seen)) * (seen ? 1f : 0f);
+            strength = fineness <= 0f || gone || eye.transform.position.y < lake.Level + 0.05f ? 0f : Mathf.InverseLerp(None, Whole, Nearest(eye, out bool seen)) * (seen ? 1f : 0f);
             Shows = strength > 0f;
             if (Shows && lens == null) Make();
             if (lens != null) lens.enabled = Shows && Application.isPlaying;

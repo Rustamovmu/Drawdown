@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-1980267125789622124
+--- !u!114 &-2083016023601841384
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,9 +41,9 @@ MonoBehaviour:
   m_Name: Night
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 1629930942107286203}
-  - {fileID: -1980267125789622124}
---- !u!114 &1629930942107286203
+  - {fileID: 3043993024159284891}
+  - {fileID: -2083016023601841384}
+--- !u!114 &3043993024159284891
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

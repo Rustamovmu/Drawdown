@@ -5,7 +5,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace Drawdown.EditorTools
 {
-    /// <summary>Low and Medium are copies of High with a few numbers changed, so that they can never become another game.</summary>
+    /// <summary>All the others are copies of High with a few numbers changed, so that they can never become another game.</summary>
     public static class QualitySetup
     {
         const string Folder = "Assets/Settings/", High = Folder + "PC_RPAsset.asset", HighRenderer = Folder + "PC_Renderer.asset", PlainRenderer = Folder + "PC_Mirror_Renderer.asset";
@@ -46,8 +46,45 @@ namespace Drawdown.EditorTools
                 pipe.FindProperty("m_SoftShadowQuality").intValue = 1;
                 pipe.FindProperty("m_RendererDataList").GetArrayElementAtIndex(0).objectReferenceValue = plain;
             });
+            ForPhones();
             Levels();
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// A phone has no picture of how far away everything is, no second look at the lake, no shadows of lamps, and shadows of the sun only nearby.
+        /// Because it draws in small tiles, smooth edges cost it little, except in the forest: there everything is an edge. So it never gets more than two dots for one.
+        /// </summary>
+        static void ForPhones()
+        {
+            var renderer = Copy(HighRenderer, Folder + "Phone_Renderer.asset", bare =>
+            {
+                // Taken out, not only switched off: what is not there needs no shaders.
+                foreach (var feature in bare.FindProperty("m_RendererFeatures").Items().Select(p => p.objectReferenceValue).ToArray())
+                    if (feature != null) Object.DestroyImmediate(feature, true);
+                bare.FindProperty("m_RendererFeatures").arraySize = 0;
+                bare.FindProperty("m_RendererFeatureMap").arraySize = 0;
+                bare.FindProperty("m_ShadowTransparentReceive").boolValue = false;
+            });
+            foreach (var (name, lines, smooth, shadows, far) in new[] { ("Low", 540f, 2, 512, 26f), ("Medium", 720f, 2, 1024, 32f), ("High", 1080f, 2, 1024, 38f) })
+                Copy(High, Folder + "Phone_" + name + "_RPAsset.asset", pipe =>
+                {
+                    pipe.FindProperty("m_RendererDataList").arraySize = 1;
+                    pipe.FindProperty("m_RendererDataList").GetArrayElementAtIndex(0).objectReferenceValue = renderer;
+                    pipe.FindProperty("m_RenderScale").floatValue = lines / 1080f; // Choices fits it to the screen
+                    pipe.FindProperty("m_UpscalingFilter").intValue = (int)UpscalingFilterSelection.Linear;
+                    pipe.FindProperty("m_MSAA").intValue = smooth;
+                    pipe.FindProperty("m_MainLightShadowmapResolution").intValue = shadows;
+                    pipe.FindProperty("m_ShadowDistance").floatValue = far;
+                    pipe.FindProperty("m_ShadowCascadeCount").intValue = 1;
+                    pipe.FindProperty("m_SoftShadowQuality").intValue = (int)SoftShadowQuality.Low;
+                    foreach (string no in new[]
+                    {
+                        "m_RequireDepthTexture", "m_RequireOpaqueTexture", "m_AdditionalLightShadowsSupported", "m_SupportsTerrainHoles", "m_EnableLODCrossFade", "m_ReflectionProbeBlending",
+                        "m_ReflectionProbeBoxProjection", "m_ReflectionProbeAtlas", "m_MixedLightingSupported", "m_SupportsLightCookies", "m_SupportsLightLayers", "m_UseAdaptivePerformance",
+                        "m_SupportDataDrivenLensFlare", "m_SupportScreenSpaceLensFlare"
+                    }) pipe.FindProperty(no).boolValue = false;
+                });
         }
 
         static Object Copy(string from, string to, System.Action<SerializedObject> change)
@@ -69,28 +106,43 @@ namespace Drawdown.EditorTools
             return copy;
         }
 
-        /// <summary>Mobile stays what Unity made it, until there is a game for phones. The other three are for computers.</summary>
+        static readonly string[] Phones = { "Android", "iPhone" };
+
+        /// <summary>Three for phones and three for computers. A phone does not get the others. A computer does: there one can try what a phone shows.</summary>
         static void Levels()
         {
             var file = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);
             var levels = file.FindProperty("m_QualitySettings");
-            var made = new[] { ("Low", "PC_Low_RPAsset", 1.3f), ("Medium", "PC_Medium_RPAsset", 2f), ("High", "PC_RPAsset", 2f) };
-            while (levels.arraySize < 1 + made.Length) levels.InsertArrayElementAtIndex(1); // a copy of the one for computers
+            // How far away small things are still drawn, and how many of 1080 lines a model may be wrong by before it has to be a finer one.
+            var made = new[]
+            {
+                ("Phone Low", "Phone_Low_RPAsset", 0.8f, 4f), ("Phone Medium", "Phone_Medium_RPAsset", 1.1f, 3f), ("Phone High", "Phone_High_RPAsset", 1.6f, 1.5f), // Choices fits these to the screen
+                ("Low", "PC_Low_RPAsset", 1.3f, 1f), ("Medium", "PC_Medium_RPAsset", 2f, 1f), ("High", "PC_RPAsset", 2f, 1f)
+            };
+            while (levels.arraySize < made.Length) levels.InsertArrayElementAtIndex(levels.arraySize - 1); // a copy of the one for computers
             for (int i = 0; i < made.Length; i++)
             {
-                var level = levels.GetArrayElementAtIndex(1 + i);
+                bool phone = made[i].Item1.StartsWith("Phone ");
+                var level = levels.GetArrayElementAtIndex(i);
                 level.FindPropertyRelative("name").stringValue = made[i].Item1;
                 level.FindPropertyRelative("customRenderPipeline").objectReferenceValue = AssetDatabase.LoadMainAssetAtPath(Folder + made[i].Item2 + ".asset");
                 level.FindPropertyRelative("lodBias").floatValue = made[i].Item3;
-                level.FindPropertyRelative("globalTextureMipmapLimit").intValue = i == 0 ? 1 : 0; // half as wide and half as high
-                level.FindPropertyRelative("vSyncCount").intValue = 1; // more pictures than the screen can show only make the computer hot
+                level.FindPropertyRelative("meshLodThreshold").floatValue = made[i].Item4;
+                level.FindPropertyRelative("globalTextureMipmapLimit").intValue = made[i].Item1 == "Low" ? 1 : 0; // half as wide and half as high. A phone's are already
+                level.FindPropertyRelative("vSyncCount").intValue = phone ? 0 : 1; // more pictures than the screen can show only make the computer hot. A phone is told how many
+                level.FindPropertyRelative("skinWeights").intValue = 4;
+                level.FindPropertyRelative("anisotropicTextures").intValue = phone ? 1 : 2;
+                var not = level.FindPropertyRelative("excludedTargetPlatforms");
+                not.arraySize = phone ? 0 : Phones.Length;
+                for (int k = 0; k < not.arraySize; k++) not.GetArrayElementAtIndex(k).stringValue = Phones[k];
             }
-            file.FindProperty("m_CurrentQuality").intValue = made.Length;
+            int Of(string name) => System.Array.FindIndex(made, m => m.Item1 == name);
+            file.FindProperty("m_CurrentQuality").intValue = Of("High");
             var first = file.FindProperty("m_PerPlatformDefaultQuality");
             for (int i = 0; i < first.arraySize; i++)
             {
                 var platform = first.GetArrayElementAtIndex(i);
-                if (platform.FindPropertyRelative("first").stringValue == "Standalone") platform.FindPropertyRelative("second").intValue = made.Length;
+                platform.FindPropertyRelative("second").intValue = Of(Phones.Contains(platform.FindPropertyRelative("first").stringValue) ? "Phone Medium" : "High");
             }
             file.ApplyModifiedPropertiesWithoutUndo();
         }

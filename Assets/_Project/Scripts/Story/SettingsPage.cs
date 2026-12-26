@@ -9,7 +9,7 @@ namespace Drawdown
     /// <summary>The list with the settings, for the title and for the pause. It also notices when the computer cannot keep up.</summary>
     public class SettingsPage : MonoBehaviour
     {
-        const float JudgesAfter = 4f, SlowerThan = 1f / 40f; // seconds of play, and seconds for one picture
+        const float JudgesAfter = 4f;    // seconds of play
         const float NotAPicture = 0.4f; // so long takes only a place that is being loaded
 
         [SerializeField] Menu menu;
@@ -56,7 +56,7 @@ namespace Drawdown
                 new Menu.Row("GO BACK", Close)
             };
             // A phone has nothing else to play with.
-            if (!Fingers.Phone) rows.Insert(rows.Count - 2, new Menu.Row(() => "PLAY WITH  " + (Choices.WithFingers ? "FINGERS" : "KEYS"), by => Choices.WithFingers = by > 0));
+            if (!Phone.Here) rows.Insert(rows.Count - 2, new Menu.Row(() => "PLAY WITH  " + (Choices.WithFingers ? "FINGERS" : "KEYS"), by => Choices.WithFingers = by > 0));
             menu.Open(rows.ToArray());
         }
 
@@ -82,6 +82,7 @@ namespace Drawdown
         {
             if (lines != Screen.height) Choices.Fit(); // another window, another screen
             lines = Screen.height;
+            Phone.StaysAwake = Phone.Here && Time.timeScale > 0f;
             if (!Application.isBatchMode && Application.isFocused && Time.timeScale > 0f) Judge(Time.unscaledDeltaTime);
         }
 
@@ -92,7 +93,7 @@ namespace Drawdown
             seconds += took;
             pictures++;
             if (seconds < JudgesAfter) return;
-            if (seconds / pictures > SlowerThan) Choices.Simpler();
+            if (seconds / pictures > Choices.TooSlow) Choices.Simpler();
             seconds = 0f;
             pictures = 0;
         }

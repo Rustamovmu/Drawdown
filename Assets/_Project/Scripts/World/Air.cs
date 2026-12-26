@@ -33,6 +33,7 @@ namespace Drawdown
 
         static int steps = 28;
         int stepsShown = -1;
+        Vector4 haze, mist;
 
         /// <summary>How finely the air is drawn. Nothing at all is 0.</summary>
         public static int Steps { get => steps; set => steps = Mathf.Clamp(value, 0, 64); }
@@ -46,6 +47,14 @@ namespace Drawdown
         /// <summary>What the map says about a place: how high the ground is, how much mist lies there, how many trees are in the way of the sun, and whether it is lake.</summary>
         public Color At(float x, float z) => map.GetPixelBilinear((x - Covers.x) / Covers.width, (z - Covers.y) / Covers.height);
 
+        /// <summary>How thick the air is in one place, without the drifting. The shaders of a phone work it out like this, too (Phone.hlsl).</summary>
+        public float Thick(Vector3 at)
+        {
+            Color land = At(at.x, at.z);
+            float up = Mathf.Max(at.y - Mathf.Max(land.r, Mathf.Lerp(land.r, haze.w, land.a)), 0f);
+            return haze.x * Mathf.Exp(-up * haze.y) * (1f + mist.w * land.b) + mist.x * land.g * 0.62f * Mathf.Exp(-up / Mathf.Max(mist.y, 0.01f));
+        }
+
         void OnEnable() => Show();
 
         void LateUpdate() => Show();
@@ -57,8 +66,10 @@ namespace Drawdown
             Weather a = pellLake, b = lowTown;
             Shader.SetGlobalTexture(Map, map);
             Shader.SetGlobalVector(Area, new Vector4(Covers.x, Covers.y, 1f / Covers.width, 1f / Covers.height));
-            Shader.SetGlobalVector(Haze, new Vector4(Mathf.Lerp(a.haze, b.haze, share), Mathf.Lerp(a.thins, b.thins, share), SunShadowsEnd, lake != null ? lake.Level : Land.WaterY));
-            Shader.SetGlobalVector(Mist, new Vector4(Mathf.Lerp(a.mist, b.mist, share), Mathf.Lerp(a.deep, b.deep, share), Mathf.Lerp(a.drift, b.drift, share), Mathf.Lerp(a.woods, b.woods, share)));
+            haze = new Vector4(Mathf.Lerp(a.haze, b.haze, share), Mathf.Lerp(a.thins, b.thins, share), SunShadowsEnd, lake != null ? lake.Level : Land.WaterY);
+            mist = new Vector4(Mathf.Lerp(a.mist, b.mist, share), Mathf.Lerp(a.deep, b.deep, share), Mathf.Lerp(a.drift, b.drift, share), Mathf.Lerp(a.woods, b.woods, share));
+            Shader.SetGlobalVector(Haze, haze);
+            Shader.SetGlobalVector(Mist, mist);
             Shader.SetGlobalVector(Colour, RenderSettings.fogColor.linear * Mathf.Lerp(a.glow, b.glow, share));
             if (!Application.isPlaying || stepsShown == steps || !volume.profile.TryGet(out VolumetricFogVolumeComponent fog)) return;
             stepsShown = steps;

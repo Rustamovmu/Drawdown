@@ -2,11 +2,14 @@
 
     blender -b --factory-startup ArtSource/Blender/TapeRecorder.blend -P ArtSource/Icon/icon.py -- <folder>
     python3 ArtSource/Icon/icon.py <folder> Assets/_Project/Art/UI/Icon.png
+
+It also writes IconGround.png and IconFront.png beside it, for phones: every maker cuts another shape out of the two.
 """
 import math
 import sys
 
 SIZE = 1024
+LAYER, SAFE = 432, 66 / 108  # Android's layers, and how much of them is seen in every shape
 
 
 def render(folder):
@@ -61,12 +64,29 @@ def put_together(folder, out):
     recorder = Image.open(folder + '/recorder.png').convert('RGBA')
     shadow = Image.new('RGBA', recorder.size, (0, 6, 8, 0))
     shadow.putalpha(recorder.getchannel('A').filter(ImageFilter.GaussianBlur(26)).point(lambda a: int(a * 0.75)))
+    ground = sheet.copy()
     sheet.alpha_composite(shadow, (0, 24))
     sheet.alpha_composite(recorder)
+    layers(ground, shadow, recorder, out)
     big = Image.new('L', (SIZE * 2, SIZE * 2), 0)
     ImageDraw.Draw(big).rounded_rectangle((64, 64, SIZE * 2 - 64, SIZE * 2 - 64), 400, fill=255)
     sheet.putalpha(big.resize((SIZE, SIZE), Image.LANCZOS))
     sheet.save(out)
+
+
+def layers(ground, shadow, recorder, out):
+    import numpy
+    from PIL import Image
+    solid = numpy.argwhere(numpy.asarray(recorder.getchannel('A')) > 128)[:, ::-1]
+    middle = (solid.min(0) + solid.max(0)) / 2
+    share = SAFE * LAYER / (2 * numpy.linalg.norm(solid - middle, axis=1).max())  # the furthest corner still fits into the circle
+    size = round(SIZE * share)
+    at = [round(LAYER / 2 - m * share) for m in middle]
+    front = Image.new('RGBA', (LAYER, LAYER), (0, 6, 8, 0))
+    front.alpha_composite(shadow.resize((size, size), Image.LANCZOS), (at[0], at[1] + round(24 * share)))
+    front.alpha_composite(recorder.resize((size, size), Image.LANCZOS), tuple(at))
+    front.save(out.replace('.png', 'Front.png'))
+    ground.convert('RGB').resize((LAYER, LAYER), Image.LANCZOS).save(out.replace('.png', 'Ground.png'))
 
 
 if __name__ == '__main__':

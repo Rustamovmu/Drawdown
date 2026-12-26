@@ -42,7 +42,6 @@ namespace Drawdown
         public static bool Real => last != TheMouse;
         /// <summary>One came down in this frame, on a screen that was ready for it.</summary>
         public static bool Tapped => tappedIn == Time.frameCount;
-        public static bool Phone => Application.isMobilePlatform;
 
         /// <summary>The player says so, for instance to try it with the mouse.</summary>
         public static bool Always
@@ -56,14 +55,15 @@ namespace Drawdown
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Forget()
+        /// <summary>As if the game had just been started.</summary>
+        public static void Forget()
         {
             now.Clear();
             Changed = null;
-            always = false;
+            always = Phone.Here && !Application.isMobilePlatform; // a computer that pretends: its mouse is the finger
             tappedIn = last = gone = 0;
             touchedAt = -99f;
-            On = glass = Phone;
+            On = glass = Phone.Here;
         }
 
         public static void Tell() => Changed?.Invoke();
@@ -146,7 +146,7 @@ namespace Drawdown
                 if (pad.leftStick.ReadValue().magnitude > Pushed || pad.rightStick.ReadValue().magnitude > Pushed) return true;
                 foreach (InputControl one in pad.allControls) if (one is ButtonControl button && !one.synthetic && button.wasPressedThisFrame) return true;
             }
-            if (Phone) return false; // there the way back is a key too
+            if (Phone.Here) return false; // there the way back is a key too
             if (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame) return true;
             Mouse mouse = Mouse.current;
             return mouse != null && Time.unscaledTime - touchedAt > NotAtOnce && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame || mouse.delta.ReadValue().magnitude > MouseMoves);

@@ -10,6 +10,19 @@ The Echo speaks two sentences of "The Listeners" by Walter de la Mare. He died i
 
 It was built on a Mac, and nobody has started it on Windows yet. Do what `TRY IT ON WINDOWS.md` says, on your own Windows computer or a friend's. Until that has worked, put only the Mac version on the page and leave the part about Windows out of the install instructions.
 
+## Try the Android version first, too
+
+Nobody has started it on a phone yet. `TRY IT ON ANDROID.md`, in the folder `Beside the Android version`, says how to do that on your own phone, with a cable or without. Until that has worked, leave Android out of the page.
+
+## Your own key, before the Android version is public
+
+The file is signed only for trying things out. A phone puts a new version over an old one only when both are signed with the same key. So before anybody else gets it, make your own:
+
+1. In Unity open Edit, Project Settings, Player, the Android tab, Publishing Settings, Keystore Manager, and create a new keystore.
+2. Choose the password yourself and tell nobody. Keep the key file outside the project's folder, and never put it on GitHub.
+3. Keep a copy of the file and the password in a second safe place. Without them the game can never be updated.
+4. Choose Drawdown, Build Android App again. That file is the one for the page.
+
 ## 1. The trailer
 
 1. Sign in to YouTube, choose Create, Upload video, and take `Drawdown trailer.mp4`.
@@ -25,7 +38,7 @@ It was built on a Mac, and nobody has started it on Windows yet. Do what `TRY IT
 3. Upload `cover.png` as the cover image.
 4. Paste the YouTube link under "Gameplay video or trailer".
 5. Upload the pictures from `screenshots` in the order of their numbers.
-6. Under Uploads, add `Drawdown Mac.zip` and tick macOS. When the Windows version has been tried, add `Drawdown Windows.zip` and tick Windows. Each has about 550 MB; the browser takes files up to 1 GB.
+6. Under Uploads, add `Drawdown Mac.zip` and tick macOS. When the Windows version has been tried, add `Drawdown Windows.zip` and tick Windows. Each has about 550 MB; the browser takes files up to 1 GB. When the Android version has been tried on a phone, add `Drawdown Android.apk` and tick Android.
 
 ## 3. The question about AI
 

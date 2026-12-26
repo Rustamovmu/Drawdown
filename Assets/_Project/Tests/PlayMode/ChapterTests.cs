@@ -320,9 +320,12 @@ namespace Drawdown.Tests
             Assert.Less(Vector3.Angle(Flattened(Camera.main.transform.forward), wren.transform.forward), 30f, "she walks towards the camera");
         }
 
+        /// <summary>The title goes up when the list below it is long. What lies dark behind both of them still has to reach down to the last row.</summary>
         [UnityTest]
-        public IEnumerator TheTitleCanBeReadAgainstTheBrightMist()
+        public IEnumerator TheTitleCanBeReadAgainstTheBrightMist([Values("START", "SETTINGS")] string page, [Values(false, true)] bool large)
         {
+            Choices.Large = large;
+            if (page != "START") yield return Choose(page);
             yield return Wait(0.5f);
             var shade = Object.FindObjectsByType<WordShade>(FindObjectsSortMode.None).Single(s => s.transform.parent.name == "Title").rectTransform;
             var corners = new Vector3[4];

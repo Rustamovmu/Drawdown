@@ -21,7 +21,15 @@ namespace Drawdown.Tests
         public bool There { get; set; } = true;
 
         public int Rate => 16000;
-        public void Ask(Action<bool> answer) => answer(Agrees);
+        /// <summary>On a phone the answer comes when somebody has tapped on it.</summary>
+        public bool AnswersLater;
+        public Action<bool> Answer { get; private set; }
+
+        public void Ask(Action<bool> answer)
+        {
+            Answer = answer;
+            if (!AnswersLater) answer(Agrees);
+        }
 
         public bool Open()
         {

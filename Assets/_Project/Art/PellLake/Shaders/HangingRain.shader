@@ -25,6 +25,7 @@ Shader "Drawdown/HangingRain"
             #pragma fragment Frag
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ DRAWDOWN_PHONE
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -50,7 +51,26 @@ Shader "Drawdown/HangingRain"
                 float3 positionWS : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 half2 fogAndFade : TEXCOORD2;
+                #if defined(DRAWDOWN_PHONE)
+                half4 lit : TEXCOORD3;
+                #endif
             };
+
+            // Water shows what is behind it, so a drop lights up most when the lamp is on its far side.
+            half3 Shines(InputData inputData, half3 normal, half3 view)
+            {
+                half3 light = SampleSH(normal) * 0.9;
+                Light sun = GetMainLight();
+                light += sun.color * (0.25 + 0.75 * pow(saturate(dot(view, -sun.direction)), 4.0)) * 0.35;
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    LIGHT_LOOP_BEGIN(pixelLightCount)
+                        Light lamp = GetAdditionalLight(lightIndex, inputData.positionWS);
+                        light += min(lamp.color * (lamp.distanceAttenuation * (0.35 + 1.4 * pow(saturate(dot(view, -lamp.direction)), 3.0) + 0.5 * saturate(dot(normal, lamp.direction)))), 2000.0); // no more than a phone can count (Phone.hlsl)
+                    LIGHT_LOOP_END
+                #endif
+                return light * (0.35 + 0.65 * pow(1.0 - saturate(dot(normal, view)), 2.0));
+            }
 
             Varyings Vert(Attributes input)
             {
@@ -79,32 +99,29 @@ Shader "Drawdown/HangingRain"
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = input.normalOS;
                 output.fogAndFade = half2(ComputeFogFactor(output.positionCS.z), fade);
+                #if defined(DRAWDOWN_PHONE)
+                    // A drop is a few dots wide. It is enough to ask at its corners.
+                    InputData inputData = (InputData)0;
+                    inputData.positionWS = output.positionWS;
+                    float4 screen = ComputeScreenPos(output.positionCS);
+                    inputData.normalizedScreenSpaceUV = saturate(screen.xy / max(screen.w, 0.001));
+                    half3 colour = fade > 0.0 ? _Water.rgb * Shines(inputData, input.normalOS, GetWorldSpaceNormalizeViewDir(output.positionWS)) : 0.0;
+                    output.lit = half4(MixFog(colour, output.fogAndFade.x), _Clear) * fade;
+                #endif
                 return output;
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
-                InputData inputData = (InputData)0;
-                inputData.positionWS = input.positionWS;
-                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
-                half3 normal = normalize(input.normalWS);
-                half3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
-
-                // Water shows what is behind it, so a drop lights up most when the lamp is on its far side.
-                half3 light = SampleSH(normal) * 0.9;
-                Light sun = GetMainLight();
-                light += sun.color * (0.25 + 0.75 * pow(saturate(dot(view, -sun.direction)), 4.0)) * 0.35;
-                #if defined(_ADDITIONAL_LIGHTS)
-                    uint pixelLightCount = GetAdditionalLightsCount();
-                    LIGHT_LOOP_BEGIN(pixelLightCount)
-                        Light lamp = GetAdditionalLight(lightIndex, input.positionWS);
-                        light += lamp.color * lamp.distanceAttenuation * (0.35 + 1.4 * pow(saturate(dot(view, -lamp.direction)), 3.0) + 0.5 * saturate(dot(normal, lamp.direction)));
-                    LIGHT_LOOP_END
+                #if defined(DRAWDOWN_PHONE)
+                    return input.lit;
+                #else
+                    InputData inputData = (InputData)0;
+                    inputData.positionWS = input.positionWS;
+                    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                    half3 colour = _Water.rgb * Shines(inputData, normalize(input.normalWS), GetWorldSpaceNormalizeViewDir(input.positionWS));
+                    return half4(MixFog(colour, input.fogAndFade.x), _Clear) * input.fogAndFade.y;
                 #endif
-                half rim = 0.35 + 0.65 * pow(1.0 - saturate(dot(normal, view)), 2.0);
-                half3 colour = _Water.rgb * light * rim;
-                colour = MixFog(colour, input.fogAndFade.x);
-                return half4(colour, _Clear) * input.fogAndFade.y;
             }
             ENDHLSL
         }

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Drawdown
 {
@@ -16,6 +17,11 @@ namespace Drawdown
         const float Wakes = 0.4f;                               // metres a second, when it shows for the first time
         const float EndOfTheWorld = 190f;
         const float LowTownAir = 1.5f;                          // sound travels strangely there
+
+        /// <summary>For the shaders of a phone: no wall is cut anywhere now, so none of them has to ask at every dot which town it is in.</summary>
+        public const string Whole = "DRAWDOWN_WHOLE";
+        const int BothWays = 3;                                 // pictures: a phone stops for a moment whenever it draws in a new way. So it uses both once while the game opens, and not when she steps up to the thin place
+        const float SeesTheCut = 12f;                           // metres: from further away nobody sees whether somebody who stands in the small hole is cut
 
         static readonly int ThinPlace = Shader.PropertyToID("_ThinPlace");
         static readonly int ThinEdge = Shader.PropertyToID("_ThinEdge");
@@ -46,6 +52,9 @@ namespace Drawdown
         }
 
         bool sleeping;
+        GlobalKeyword whole;
+        int pictures;
+        Camera eye;
 
         /// <summary>How far the other town reaches, in metres from this spot.</summary>
         public float Front { get; private set; } = RestingRadius;
@@ -68,6 +77,7 @@ namespace Drawdown
 
         void Awake()
         {
+            whole = GlobalKeyword.Create(Whole);
             WorldSound.Made += Hear;
             WorldSound.Air = 1f;
             Show();
@@ -78,9 +88,14 @@ namespace Drawdown
             WorldSound.Made -= Hear;
             WorldSound.Air = 1f;
             Shader.SetGlobalVector(ThinEdge, Vector4.zero); // so the editor shows today's street again
+            Shader.SetKeyword(whole, false);
         }
 
-        void Update() => Tick(Time.deltaTime);
+        void Update()
+        {
+            pictures++;
+            Tick(Time.deltaTime);
+        }
 
         public void Tick(float deltaTime)
         {
@@ -142,6 +157,14 @@ namespace Drawdown
             Shader.SetGlobalVector(ThinPlace, new Vector4(at.x, at.y, at.z, Front));
             Shader.SetGlobalVector(ThinEdge, new Vector4((float)outside, wild, bright, LowTownShare));
             Shader.SetGlobalVector(WrenAt, new Vector4(Eyes.x, Eyes.y, Eyes.z, 1f));
+            if (Application.isPlaying) Shader.SetKeyword(whole, Phone.Here && pictures > BothWays && !Underway && outside == Town.PellLake && (Front <= 0f || !CanBeSeen()));
+        }
+
+        /// <summary>What counts is the camera: on the title page it is not where she is.</summary>
+        bool CanBeSeen()
+        {
+            if (eye == null) eye = Camera.main;
+            return Away(eye != null ? eye.transform.position : Eyes) < SeesTheCut;
         }
 
         /// <summary>For looking at one town while the game is not running.</summary>

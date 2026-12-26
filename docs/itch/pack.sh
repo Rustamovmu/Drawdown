@@ -1,6 +1,6 @@
 #!/bin/bash
-# pack.sh <Drawdown.app, or the folder with Drawdown.exe> <folder>
-# Makes "Drawdown Mac.zip" or "Drawdown Windows.zip" for itch.io: the game, how to open it, and whose work is in it.
+# pack.sh <Drawdown.app, the folder with Drawdown.exe, or Drawdown.apk> <folder>
+# Makes "Drawdown Mac.zip", "Drawdown Windows.zip" or "Drawdown Android.apk" for itch.io: the game, how to open it, and whose work is in it.
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"; game="${1%/}"; mkdir -p "$2"; out="$(cd "$2" && pwd)"
 box="$(mktemp -d)"; trap 'rm -rf "$box"' EXIT; mkdir "$box/Drawdown"
@@ -23,7 +23,14 @@ elif [ -f "$game/Drawdown.exe" ]; then
   mkdir -p "$out/For whoever tries it on Windows"
   windows < "$here/Check this computer.bat" > "$out/For whoever tries it on Windows/Check this computer.bat"
   cp "$here/TRY IT ON WINDOWS.md" "$out/For whoever tries it on Windows/"
+elif [ "${game%.apk}" != "$game" ] && [ -f "$game" ]; then
+  # A phone opens the file itself and nothing around it, so what there is to read lies beside it.
+  zip="$out/Drawdown Android.apk"; cp "$game" "$zip"
+  beside="$out/Beside the Android version"; mkdir -p "$beside"
+  cp "$root/docs/android/Read me, Android.txt" "$beside/READ ME FIRST.txt"
+  licences > "$beside/LICENSES.txt"
+  cp "$root/docs/android/TRY IT ON ANDROID.md" "$beside/"
 else
-  echo "There is no Drawdown.app and no Drawdown.exe in $1"; exit 1
+  echo "There is no Drawdown.app, no Drawdown.exe and no .apk in $1"; exit 1
 fi
 du -m "$zip"

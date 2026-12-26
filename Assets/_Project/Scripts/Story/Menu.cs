@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace Drawdown
@@ -105,7 +106,10 @@ namespace Drawdown
                 Put(less[i], place.xMax - signs * 0.76f, place.center.y, tall, tall);
                 Put(more[i], place.xMax - signs * 0.26f, place.center.y, tall, tall);
             }
-            if (above != null) above.anchoredPosition = new Vector2(above.anchoredPosition.x, places[0].center.y - top + (Big ? Clear : 0f));
+            if (above == null) return;
+            float up = places[0].center.y - top + (Big ? Clear : 0f);
+            above.anchoredPosition = new Vector2(above.anchoredPosition.x, up);
+            foreach (WordShade dark in above.GetComponentsInChildren<WordShade>(true)) dark.ReachDownTo(places.Min(p => p.center.y) - up);
         }
 
         static void Put(HandLettering words, float x, float y, float wide, float tall)

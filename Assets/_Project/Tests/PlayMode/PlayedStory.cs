@@ -178,6 +178,17 @@ namespace Drawdown.Tests
 
         protected void LetGo() => InputSystem.QueueStateEvent(keyboard, new KeyboardState());
 
+        /// <summary>What there is to choose from.</summary>
+        protected string[] Rows() => Enumerable.Range(0, chapter.Menu.Count).Select(chapter.Menu.WordsOf).ToArray();
+
+        protected IEnumerator Choose(string words)
+        {
+            int row = Array.IndexOf(Rows(), words);
+            Assert.GreaterOrEqual(row, 0, "there is no " + words + " in " + string.Join(", ", Rows()));
+            for (int i = 0; i < 12 && chapter.Menu.Selected != row; i++) yield return Press(Key.S);
+            yield return Press(Key.E);
+        }
+
         protected IEnumerator Press(Key key)
         {
             Hold(key);

@@ -43,14 +43,14 @@ namespace Drawdown.Tests
             NightShift.Next = 0;
         }
 
-        IEnumerator Choose(string row)
+        new IEnumerator Choose(string row)
         {
             int at = Enumerable.Range(0, chapter.Menu.Count).First(i => chapter.Menu.WordsOf(i).StartsWith(row));
             while (chapter.Menu.Selected != at) yield return Press(Key.DownArrow);
             yield return Press(Key.Enter);
         }
 
-        IEnumerable<string> Rows => Enumerable.Range(0, chapter.Menu.Count).Select(i => chapter.Menu.WordsOf(i));
+        new IEnumerable<string> Rows => Enumerable.Range(0, chapter.Menu.Count).Select(i => chapter.Menu.WordsOf(i));
 
         IEnumerator StandBefore(KeyPost post)
         {

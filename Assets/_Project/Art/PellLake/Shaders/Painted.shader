@@ -40,6 +40,8 @@ Shader "Drawdown/Painted"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_instancing
+            #pragma multi_compile _ DRAWDOWN_PHONE
+            #pragma multi_compile_fragment _ DRAWDOWN_WHOLE
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "TwoTowns.hlsl"
@@ -92,6 +94,81 @@ Shader "Drawdown/Painted"
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
+            #if defined(DRAWDOWN_PHONE)
+            #include "Phone.hlsl"
+
+            struct Seen
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                half3 normalWS : TEXCOORD1;
+                half3 paint : TEXCOORD2;
+                float4 uv : TEXCOORD3; // the picture, and the patches in the paint
+                half4 air : TEXCOORD4;
+                nointerpolation half2 made : TEXCOORD5; // and whether it hangs in front of a pane that is lit
+            };
+
+            // How smooth each of the fifteen scanned surfaces is, all in all.
+            static const half Even[16] = { 0.35, 0.08, 0.08, 0.17, 0.28, 0.15, 0.38, 0.44, 0.31, 0.36, 0.37, 0.36, 0.06, 0.16, 0.05, 0 };
+
+            Seen Vert(Attributes input)
+            {
+                Seen output = (Seen)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(output.positionWS);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.paint = lerp(1.0, SRGBToLinear(input.colour.rgb), _Paint) * _Tint.rgb;
+                float3 p = input.positionOS.xyz * _BrushScale;
+                output.uv = float4(TRANSFORM_TEX(input.uv, _BaseMap), p.x + p.z, p.y);
+                output.air = PhoneAir(output.positionWS, output.positionCS.w);
+                half made = round(input.colour.a * 15.0), more = input.colour.a * 15.0 - made;
+                output.made = half2(made, abs(more) > 0.2 ? sign(more) : 0.0);
+                return output;
+            }
+
+            half4 Frag(Seen input) : SV_Target
+            {
+                float edge = KeepToItsTown(input.positionWS);
+                float3 view = _WorldSpaceCameraPos - input.positionWS;
+                float away = length(view);
+                view /= away;
+                half made = input.made.x, scanned = made < 14.5 ? _Scan : 0.0, bumpy = WithBumps(away) * scanned * _Bumps;
+
+                half4 patches = Patches(input.uv.zw);
+                half3 albedo = input.paint * (1.0 + _Brush * (patches.b + patches.r - 1.0)) * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv.xy).rgb;
+                half3 scan = SAMPLE_TEXTURE2D_ARRAY(_SurfaceColour, sampler_SurfaceColour, input.uv.xy, min(made, 14.0)).rgb * 4.0;
+                albedo *= lerp(1.0, scan, scanned);
+                half smoothness = scanned > 0.0 ? Even[(int)made] + _Smoothness * 0.5 : _Smoothness;
+                half3 normal = normalize(input.normalWS);
+                float3 px = ddx(input.positionWS), py = ddy(input.positionWS);
+                float2 ux = ddx(input.uv.xy), uy = ddy(input.uv.xy);
+                [branch]
+                if (bumpy > 0.0)
+                {
+                    half3 bump = SAMPLE_TEXTURE2D_ARRAY_GRAD(_SurfaceNormal, sampler_SurfaceNormal, input.uv.xy, made, ux, uy).rgb * 2.0 - 1.0;
+                    bump.xy *= bumpy;
+                    normal = BumpedFrom(bump, normal, px, py, ux, uy);
+                }
+
+                InputData lighting = (InputData)0;
+                lighting.positionWS = input.positionWS;
+                lighting.normalWS = normal;
+                lighting.viewDirectionWS = view;
+                lighting.bakedGI = SampleSH(normal);
+                lighting.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                half3 sun, colour = PhoneLight(lighting, albedo, smoothness, 0.0, lerp(1.0, saturate(0.5 + 0.4 * scan.g), scanned), sun) + _Emission.rgb + EdgeLight(edge, input.positionWS);
+                if (_Through > 0.0 && abs(made - 8.0) < 0.5)
+                {
+                    // Cloth: some of the evening comes through it, and all of a lit room.
+                    half3 dye = albedo * lerp(1.0, albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.001), 0.6);
+                    colour += (SampleSH(-normal) * 0.4 + sun * saturate(-dot(normal, _MainLightPosition.xyz))) * dye * _Through;
+                    if (abs(input.made.y) > 0.5) colour += albedo * (input.made.y > 0.0 ? half3(2.2, 0.95, 0.30) : half3(0.35, 1.7, 0.85)) * _Through;
+                }
+                if (_Rim > 0.0) colour += EdgeOf(normal, view, sun) * _Rim * 0.5;
+                return half4(colour * input.air.a + input.air.rgb, 1);
+            }
+            #else
             Varyings Vert(Attributes input)
             {
                 Varyings output = (Varyings)0;
@@ -165,6 +242,7 @@ Shader "Drawdown/Painted"
                 colour.rgb = MixFog(colour.rgb, lighting.fogCoord);
                 return half4(colour.rgb, 1);
             }
+            #endif
             ENDHLSL
         }
 
@@ -178,6 +256,7 @@ Shader "Drawdown/Painted"
             #pragma fragment Frag
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma multi_compile_instancing
+            #pragma multi_compile_fragment _ DRAWDOWN_WHOLE
             #define DRAWDOWN_SHADOWS
             #include "TwoTownsPasses.hlsl"
             ENDHLSL
@@ -192,6 +271,7 @@ Shader "Drawdown/Painted"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile_fragment _ DRAWDOWN_WHOLE
             #include "TwoTownsPasses.hlsl"
             ENDHLSL
         }
@@ -204,6 +284,7 @@ Shader "Drawdown/Painted"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile_fragment _ DRAWDOWN_WHOLE
             #define DRAWDOWN_NORMALS
             #include "TwoTownsPasses.hlsl"
             ENDHLSL

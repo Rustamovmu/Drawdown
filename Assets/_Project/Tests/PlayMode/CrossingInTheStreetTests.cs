@@ -64,6 +64,14 @@ namespace Drawdown.Tests
 
         void Count(Scene scene, LoadSceneMode mode) => scenesLoaded++;
 
+        /// <summary>A computer has only one way to draw a wall, and that one asks everywhere.</summary>
+        [UnityTest]
+        public IEnumerator OnAComputerEverythingIsCutWhereItShould()
+        {
+            yield return null;
+            Assert.IsFalse(Shader.IsKeywordEnabled(Crossing.Whole));
+        }
+
         [UnityTest]
         public IEnumerator SheRecordsTheBellAndCrossesOverAndComesHomeAgain()
         {

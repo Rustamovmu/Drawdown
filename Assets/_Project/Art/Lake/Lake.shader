@@ -23,7 +23,7 @@ Shader "Drawdown/Lake"
         {
             Name "Forward"
             Tags { "LightMode" = "UniversalForward" }
-            Blend One Zero
+            Blend One OneMinusSrcAlpha // a computer puts what lies under the water in by itself, and leaves nothing for this
             ZWrite On
             Cull Off
 
@@ -33,6 +33,7 @@ Shader "Drawdown/Lake"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ DRAWDOWN_PHONE
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
@@ -47,6 +48,81 @@ Shader "Drawdown/Lake"
             TEXTURE2D_ARRAY(_NetsMap);
             SAMPLER(sampler_NetsMap);
 
+            #if defined(DRAWDOWN_PHONE)
+            #include "Assets/_Project/Art/PellLake/Shaders/Phone.hlsl"
+
+            struct Seen
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float ground : TEXCOORD1; // how high the ground is here. Lake.cs has asked for it, because a phone has no picture of the depth
+                nointerpolation float4 eye : TEXCOORD2;
+            };
+
+            Seen Vert(float4 positionOS : POSITION, float2 ground : TEXCOORD0)
+            {
+                Seen output;
+                output.positionWS = TransformObjectToWorld(positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(output.positionWS);
+                output.ground = ground.x;
+                output.eye = AirAroundTheEye();
+                return output;
+            }
+
+            half4 Frag(Seen input) : SV_Target
+            {
+                float edge = KeepToItsTown(input.positionWS);
+                float3 view = _WorldSpaceCameraPos - input.positionWS;
+                float away = length(view), t = _Time.y;
+                view /= away;
+                float2 at = input.positionWS.xz;
+
+                half2 a = SAMPLE_TEXTURE2D(_WavesMap, sampler_WavesMap, at * 0.052 + t * float2(0.0065, 0.0042)).rg * 2.0 - 1.0;
+                half2 b = SAMPLE_TEXTURE2D(_RipplesMap, sampler_RipplesMap, at * 0.147 + t * float2(-0.012, 0.0095)).rg * 2.0 - 1.0;
+                half wind = 0.14 + 1.05 * smoothstep(0.38, 0.78, Patches(at * 0.03 + t * 0.03).b), foam = Patches(at * 6.0 + t * 0.25).b;
+                half2 slope = (a + b) * wind * _Bumps * lerp(0.35, 1.0, saturate(30.0 / (away + 1.0)));
+                half3 normal = normalize(half3(slope.x, 1.6, slope.y));
+
+                float deep = input.positionWS.y - input.ground;      // straight down
+                float behind = max(deep, 0.0) / max(abs(view.y), 0.12); // along the way one looks
+                half thick = 1.0 - exp(-behind * 0.55);
+                half3 night = SampleSH(half3(0, 1, 0)), body = lerp(_Tint.rgb, _LowTint.rgb, thick) * night * thick;
+
+                half mirror = 0.02 + 0.98 * pow(1.0 - saturate(dot(normal, view)), 5.0);
+                half3 bounced = reflect(-view, normal);
+                bounced.y = abs(bounced.y);
+                half3 sky = SkyThatWay(bounced, 0.12);
+                // Round the lake stands the forest. Low over the water one sees its dark line, with a ragged edge.
+                half treetops = 0.085 + 0.05 * Patches(float2(atan2(bounced.x, bounced.z) * 26.0, 3.0)).a;
+                sky = lerp(night * half3(0.055, 0.060, 0.050), sky, smoothstep(treetops - 0.02, treetops + 0.02, bounced.y));
+                sky = lerp(_AirColour.rgb, sky, exp(-_AirMist.x * _AirMist.y * 0.62 / max(bounced.y, 0.02))); // and the mist lies before them
+
+                InputData inputData = (InputData)0; // the loop over the lights asks for this one by name
+                inputData.positionWS = input.positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                half gloss = exp2(10.0 * _Smoothness + 1.0);
+                Light moon = GetMainLight();
+                half3 shine = moon.color * pow(saturate(dot(normal, normalize(moon.direction + view))), gloss * 0.35) * 2.2;
+                #if defined(_ADDITIONAL_LIGHTS)
+                    half3 across = normalize(half3(normal.x * 0.45, normal.y, normal.z * 0.45)); // a lamp over water is a long streak, not a spot
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    LIGHT_LOOP_BEGIN(pixelLightCount)
+                        Light lamp = GetAdditionalLight(lightIndex, input.positionWS);
+                        float3 reaches = lamp.color * lamp.distanceAttenuation; // the lake rises up to some of them
+                        shine += min(reaches * (pow(saturate(dot(across, normalize(lamp.direction + view))), gloss * 0.12) * 1.4), Dazzling);
+                        body += min(reaches * ((0.3 + 0.7 * abs(lamp.direction.y)) * 0.35 * thick) * _Tint.rgb, Dazzling);
+                    LIGHT_LOOP_END
+                #endif
+
+                half rim = saturate(1.0 - deep / 0.16) * smoothstep(0.35, 0.75, foam);
+                half3 colour = body * (1.0 - mirror) + sky * mirror + shine + rim * night * 0.35;
+                half4 air = PhoneAirOnGround(-view, away, input.positionCS.w, input.eye);
+                // What lies under it is already drawn. So much of that is gone:
+                half gone = 1.0 - exp(-behind * 0.75) * (1.0 - mirror);
+                half wet = smoothstep(0.0, 0.1, deep - 0.035 * foam); // it ends where the ground comes up through it, and never along a straight line
+                return half4((colour * air.a + air.rgb * gone) * wet + EdgeLight(edge, input.positionWS), gone * wet);
+            }
+            #else
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -176,6 +252,7 @@ Shader "Drawdown/Lake"
                 colour += EdgeLight(edge, input.positionWS);
                 return half4(colour, 1);
             }
+            #endif
             ENDHLSL
         }
     }

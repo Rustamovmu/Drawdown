@@ -8,6 +8,7 @@ namespace Drawdown
     public class WordShade : MaskableGraphic
     {
         const float Shortest = 300f; // on a screen that is 1600 wide
+        const float Further = 210f;  // it ends so far below the last row, and is still dark behind it
         const int Steps = 7, Points = 2 * Steps + 2;
 
         [SerializeField] HandLettering words;
@@ -22,7 +23,19 @@ namespace Drawdown
             color = new Color(0.012f, 0.028f, 0.024f, dark);
         }
 
+        float usual, top;
+
         void LateUpdate() => Fit();
+
+        /// <summary>Where the last row stands of what is written below the words. However far that is, it gets something dark behind it as well.</summary>
+        public void ReachDownTo(float row)
+        {
+            RectTransform box = rectTransform;
+            if (usual <= 0f) (usual, top) = (box.rect.height, box.anchoredPosition.y + box.rect.height * 0.5f);
+            float tall = Mathf.Max(usual, top - row + Further);
+            box.sizeDelta = new Vector2(box.sizeDelta.x, tall);
+            box.anchoredPosition = new Vector2(box.anchoredPosition.x, top - tall * 0.5f);
+        }
 
         /// <summary>As long as the words are now.</summary>
         public void Fit()

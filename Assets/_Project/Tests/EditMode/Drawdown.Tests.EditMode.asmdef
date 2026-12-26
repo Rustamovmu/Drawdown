@@ -3,6 +3,7 @@
     "rootNamespace": "Drawdown",
     "references": [
         "Drawdown.Runtime",
+        "Drawdown.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "YarnSpinner.Unity",

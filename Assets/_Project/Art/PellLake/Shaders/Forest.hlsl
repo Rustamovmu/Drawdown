@@ -27,6 +27,9 @@ struct Varyings
     float2 uv : TEXCOORD2;
     nointerpolation half layer : TEXCOORD3;
     half2 light : TEXCOORD4;            // soft shadow, fog
+    #if defined(DRAWDOWN_PHONE)
+    half4 air : TEXCOORD6;
+    #endif
     nointerpolation float4 root : TEXCOORD5; // where it stands, and a number of its own
 };
 
@@ -42,7 +45,11 @@ bool IsLeaf(half layer) { return layer > 0.5 && layer < 6.5 || layer > 11.5; }
 float3 Wind(float3 positionWS, float3 root, half sway, half rhythm)
 {
     float t = _Time.y;
-    float gust = 0.35 + 0.65 * smoothstep(0.3, 0.8, Noise(float3(root.xz * 0.03 + t * 0.12, 1.0)));
+    #if defined(DRAWDOWN_PHONE)
+        float gust = 0.35 + 0.65 * smoothstep(0.3, 0.8, PatchesHere(root.xz * 0.03 + t * 0.12).r);
+    #else
+        float gust = 0.35 + 0.65 * smoothstep(0.3, 0.8, Noise(float3(root.xz * 0.03 + t * 0.12, 1.0)));
+    #endif
     float slow = sin(t * 0.9 + root.x * 0.13 + root.z * 0.17), quick = sin(t * (2.6 + rhythm) + rhythm * 6.28 + positionWS.y * 0.4);
     return float3(slow * 0.10 + quick * 0.05, quick * 0.03, slow * 0.04 + quick * 0.04) * sway * gust;
 }
@@ -69,6 +76,9 @@ Varyings Vert(Attributes input)
         output.positionCS = TransformWorldToHClip(output.positionWS);
     #endif
     output.light = half2(input.colour.r, ComputeFogFactor(output.positionCS.z));
+    #if defined(DRAWDOWN_PHONE)
+        output.air = PhoneAir(output.positionWS, output.positionCS.w);
+    #endif
     return output;
 }
 

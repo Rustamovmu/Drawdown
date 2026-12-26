@@ -40,6 +40,7 @@ Shader "Drawdown/Ground"
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma multi_compile_instancing
+            #pragma multi_compile _ DRAWDOWN_PHONE
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "TwoTowns.hlsl"
@@ -65,8 +66,15 @@ Shader "Drawdown/Ground"
                 half fog : TEXCOORD2;
                 float2 spot : TEXCOORD3;
                 half3 kinds : TEXCOORD4; // mud, gravel, forest floor
+                #if defined(DRAWDOWN_PHONE)
+                nointerpolation float4 eye : TEXCOORD5;
+                #endif
                 UNITY_VERTEX_OUTPUT_STEREO
             };
+
+            #if defined(DRAWDOWN_PHONE)
+            #include "Phone.hlsl"
+            #endif
 
             Varyings Vert(Attributes input)
             {
@@ -79,6 +87,9 @@ Shader "Drawdown/Ground"
                 output.fog = ComputeFogFactor(output.positionCS.z);
                 output.spot = _Land > 1.5 ? input.along.yx : input.positionOS.xz * 2.0; // -1 to 1 across the slab, or across the road and in metres
                 output.kinds = input.kinds.rgb;
+                #if defined(DRAWDOWN_PHONE)
+                output.eye = AirAroundTheEye();
+                #endif
                 return output;
             }
 
@@ -114,6 +125,142 @@ Shader "Drawdown/Ground"
                 return above * grazing * smoothness * smoothness * smoothness;
             }
 
+            #if defined(DRAWDOWN_PHONE)
+            /// A stone as above. How steep it is follows from its shape, instead of from two more looks.
+            float StoneAndSlope(float2 at, out float which, out float2 slope)
+            {
+                float2 cell = at / _Stones.xy;
+                cell.x += frac(floor(cell.y) * 0.5) + 0.12 * Hash(float3(floor(cell.y) * 3.1, 0, 0));
+                float2 side = frac(cell) - 0.5, f = abs(side) * 2.0;
+                which = Hash(float3(floor(cell), 3.7) * 1.37 + 0.31);
+                float sharp = 2.0 + 5.0 * _Stones.w, tall = 0.75 + 0.25 * which;
+                float2 steep = pow(f, sharp - 1.0), high = 1.0 - steep * f;
+                slope = -sharp * steep * sign(side) * 2.0 / _Stones.xy * high.yx * tall;
+                return high.x * high.y * tall;
+            }
+
+            void DrownedOnAPhone(float2 at, half4 wide, half4 fine, float far, inout half3 normal, inout half3 albedo, inout half smoothness)
+            {
+                half wear = wide.b * 0.5 + fine.b * 0.5;
+                albedo = _LowTint.rgb * (0.65 + 0.7 * wear);
+                smoothness = _LowSmoothness * (0.8 + 0.3 * wear);
+                half pool = smoothstep(0.60, 0.68, wide.g * 0.68 + fine.r * 0.32);
+                if (_Stones.z > 0.0)
+                {
+                    float seen = saturate(1.4 - max(far, 0.0001) / _Stones.y * 1.6), which;
+                    float2 slope;
+                    float here = StoneAndSlope(at, which, slope);
+                    normal = normalize(normal + float3(-slope.x, 0, -slope.y) * (0.016 * _Stones.z * seen * (1.0 - pool) * 3.4) + float3(which - 0.5, 0, frac(which * 7.0) - 0.5) * (0.10 * seen * _Stones.z * (1.0 - pool)));
+                    albedo *= lerp(0.8, lerp(0.22, 0.75 + 0.5 * which, smoothstep(0.05, 0.4, here)), seen);
+                    smoothness *= lerp(0.85, lerp(0.7, 1.0, here), seen);
+                }
+                albedo *= 1.0 - 0.55 * pool;
+                smoothness = lerp(smoothness, 0.93, pool);
+                half near = saturate(1.5 - far * 60.0) * pool;
+                if (near > 0.01)
+                {
+                    float2 rings = Rings(at) * near * 0.22;
+                    normal = normalize(normal + float3(rings.x, 0, rings.y));
+                }
+            }
+
+            /// Here one surface ends and the next begins, in a ragged line.
+            bool Reaches(half share, half ragged) { return share * 1.22 - ragged > 0.11; }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                half3 normal = normalize(input.normalWS), kinds = input.kinds;
+                float3 view = _WorldSpaceCameraPos - input.positionWS;
+                float away = length(view), edge = 1000.0;
+                view /= away;
+                bool upright = abs(normal.y) < 0.6, country = _Land > 0.5 && _Land < 1.5; // the side of a kerb or a bank: the picture hangs down it
+                float2 at = input.positionWS.xz;
+                if (upright) at = float2(dot(at, normalize(float2(-normal.z, normal.x) + 1e-5)), input.positionWS.y);
+                float far = length(fwidth(input.positionWS.xz));
+
+                // Pictures are looked at by every dot, whether it needs them or not: only then does a phone know how finely.
+                half4 wide = Patches(at * 0.45), fine = Patches(at * 2.0);
+                half layer = _Earth.x;
+                float metres = _Earth.w;
+                half3 tint = 1.0;
+                half grey = 0.0, littered = 1.0;
+                if (country)
+                {
+                    // Under the trees it is needles and moss. In the open it is tired grass, by the lake mud, and gravel where people drive.
+                    if (Reaches(1.0 - smoothstep(0.05, 0.55, kinds.b), fine.a)) { layer = 7.0; metres = 2.7; tint = half3(0.74, 0.86, 0.56); grey = 0.3; }
+                    if (Reaches(kinds.r, fine.a)) { layer = 5.0; metres = 3.0; tint = 1.0; grey = 0.0; }
+                    if (Reaches(kinds.g, fine.a)) { layer = 6.0; metres = 2.0; tint = 1.0; grey = 0.0; }
+                    littered = (1.0 - kinds.r) * (1.0 - 0.7 * kinds.g) * (0.55 + 0.45 * kinds.b);
+                }
+                // Turned here and there, so the eye never finds the repeat. Slabs keep their lines.
+                const float2x2 turn = float2x2(0.82, -0.572, 0.572, 0.82);
+                bool turned = wide.b > 0.5, slabs = abs(layer - 1.0) < 0.5;
+                float2 under = at / metres, over = (at + 11.3) / 1.9;
+                if (turned) over = mul(turn, over) * 0.83 + 0.41;
+                if (turned && !slabs) under = mul(turn, under) * 0.83 + 0.41;
+                half3 ground = _GroundColour.Sample(sampler_GroundColour, float3(under, layer)).rgb, leaves = _GroundColour.Sample(sampler_GroundColour, float3(over, _Earth.y)).rgb;
+
+                ground = lerp(ground, dot(ground, half3(0.3, 0.6, 0.1)).xxx, grey) * tint * (0.78 + 0.44 * Patches(at * 0.11).r);
+                if (_Damp.w > 0.0)
+                {
+                    half painted = step(abs(abs(_Land > 1.5 ? input.spot.y : at.x) - 0.11), 0.05) * (1.0 - 0.75 * smoothstep(0.35, 0.62, fine.b)) * 0.75;
+                    ground = lerp(ground, half3(0.42, 0.27, 0.05), painted * 0.8);
+                }
+                leaves = lerp(dot(leaves, half3(0.3, 0.6, 0.1)).xxx * half3(1.12, 0.98, 0.78), leaves, 0.5) * 0.85;
+                half strip = smoothstep(0.72, 1.0, abs(input.spot.x)) * _Damp.z;
+                if (_Land > 1.5 && input.positionWS.z > -36.0 && input.positionWS.z < -28.0) strip *= smoothstep(3.4, 5.6, abs(input.positionWS.x));
+                // Its bumps and its hollows are looked up once, for whatever lies on top.
+                half lying = upright ? -1.0 : wide.r * 0.55 + fine.b * 0.45 - (1.0 - _Earth.z * littered) * 0.78 + strip * 0.30;
+                bool covered = lying > 0.04;
+                float3 top = covered ? float3(over, _Earth.y) : float3(under, layer);
+                half2 mask = _GroundMask.Sample(sampler_GroundColour, top).rg, bump = _GroundNormal.Sample(sampler_GroundColour, top).rg * 2.0 - 1.0;
+                half lies = smoothstep(0.0, 0.16, lying + (covered ? mask.r - 0.7 : 0.7 - mask.r) * 0.18);
+
+                half2 damp = country ? lerp(_Damp.xy, float2(0.6, 0.45), max(kinds.r, kinds.g * 0.4)) : _Damp.xy;
+                half hollow = wide.g * 0.7 + fine.r * 0.3 - (mask.r - 0.8) * 0.25, dry = step(damp.x, 0.001);
+                half pool = upright ? 0.0 : smoothstep(0.60, 0.66, hollow + (damp.x - 0.5) * 0.22) * (1.0 - dry) * (1.0 - lies * 0.8);
+                half wet = saturate(damp.y + 0.5 * smoothstep(0.48, 0.62, hollow) * (1.0 - dry));
+                half3 albedo = lerp(ground, leaves, lies) * lerp(1.0, 0.55, wet) * (1.0 - 0.65 * pool);
+                half smoothness = lerp(lerp((1.0 - mask.g) * 0.7, 0.62, wet * 0.8), 0.96, pool), shade = mask.r;
+                if (turned && (covered || !slabs)) bump = mul(bump, turn);
+                bump *= WithBumps(away) * (1.0 - 0.96 * pool) * (upright ? 0.0 : 1.1);
+
+                half3 sky = 0;
+                bool drowned = false;
+                if (_ThinEdge.x > 0.5)
+                {
+                    float inside = InsideBy(input.positionWS);
+                    edge = abs(inside);
+                    drowned = (TownInside() > 1.5) == (inside > 0.0);
+                }
+                [branch]
+                if (drowned)
+                {
+                    DrownedOnAPhone(input.positionWS.xz, wide, fine, far, normal, albedo, smoothness);
+                    sky = Sky(input.positionWS, normal, smoothness);
+                    shade = lerp(0.18, 1.0, _ThinEdge.w); // today's light hardly gets down there
+                    albedo *= lerp(0.3, 1.0, _ThinEdge.w);
+                }
+                else if (_Scan > 0.0) normal = normalize(normal + half3(bump.x, 0, bump.y));
+                else
+                {
+                    albedo = _Tint.rgb;
+                    smoothness = _Smoothness;
+                    shade = 1.0;
+                }
+
+                InputData lighting = (InputData)0;
+                lighting.positionWS = input.positionWS;
+                lighting.normalWS = normal;
+                lighting.viewDirectionWS = view;
+                lighting.bakedGI = SampleSH(normal);
+                lighting.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                half3 sun, colour = PhoneLight(lighting, albedo, smoothness, 0.0, shade, sun) + EdgeLight(edge, input.positionWS) + sky;
+                half4 air = PhoneAirOnGround(-view, away, input.positionCS.w, input.eye);
+                return half4(colour * air.a + air.rgb, 1);
+            }
+            #else
             void DrownedGround(float3 positionWS, inout half3 normal, inout half3 albedo, inout half smoothness)
             {
                 float2 at = positionWS.xz;
@@ -313,6 +460,7 @@ Shader "Drawdown/Ground"
                 colour.rgb = MixFog(colour.rgb, lighting.fogCoord);
                 return half4(colour.rgb, 1);
             }
+            #endif
             ENDHLSL
         }
 

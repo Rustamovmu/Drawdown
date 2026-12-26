@@ -48,8 +48,9 @@ Shader "Drawdown/Lifelike"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile _ DRAWDOWN_PHONE
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
-            #ifdef _LACQUERED
+            #if defined(_LACQUERED) && !defined(DRAWDOWN_PHONE)
                 #define _CLEARCOAT
             #endif
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -85,6 +86,90 @@ Shader "Drawdown/Lifelike"
                 float3 positionOS : TEXCOORD7;
             };
 
+            // How much metal, and how rough: paint, chrome, rubber, black plastic, vinyl, wood print, enamel, steel, carpet.
+            static const half2 Shine[9] = { half2(0, 0.42), half2(1, 0.10), half2(0, 0.85), half2(0, 0.72), half2(0, 0.48), half2(0, 0.42), half2(0, 0.38), half2(0.9, 0.48), half2(0, 1) };
+
+            #if defined(DRAWDOWN_PHONE)
+            #include "Phone.hlsl"
+
+            struct Seen
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                half3 normalWS : TEXCOORD1;
+                half4 tangentWS : TEXCOORD2;
+                half3 paint : TEXCOORD3;
+                float4 uv : TEXCOORD4;  // the picture, and the mud
+                half4 air : TEXCOORD5;
+                nointerpolation half made : TEXCOORD6;
+                half3 lamp : TEXCOORD7;
+            };
+
+            Seen Vert(Attributes input)
+            {
+                Seen output = (Seen)0;
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionCS = TransformWorldToHClip(output.positionWS);
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.tangentWS = half4(TransformObjectToWorldDir(input.tangentOS.xyz), input.tangentOS.w);
+                half3 painted = SRGBToLinear(input.colour.rgb);
+                output.paint = (_Kinds > 0.3 ? painted : 1.0) * _Tint.rgb;
+                output.lamp = _Emission.rgb * painted * _Glow;
+                output.uv = float4(TRANSFORM_TEX(input.uv, _BaseMap), (input.positionOS.x + input.positionOS.z) * 3.1, input.positionOS.y * 6.0);
+                output.air = PhoneAir(output.positionWS, output.positionCS.w);
+                output.made = _Kinds > 0.5 ? round(input.colour.a * 15.0) : -1.0;
+                return output;
+            }
+
+            half4 Frag(Seen input, bool front : SV_IsFrontFace) : SV_Target
+            {
+                float edge = KeepToItsTown(input.positionWS);
+                half4 picture = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv.xy);
+                clip(picture.a - (_Frays > 0.5 ? 0.04 : _Cutoff));
+                float3 view = _WorldSpaceCameraPos - input.positionWS;
+                float away = length(view);
+                view /= away;
+
+                half3 albedo = picture.rgb * input.paint, normal = normalize(input.normalWS) * (front ? 1.0 : -1.0);
+                half smoothness = _Smoothness, metallic = 0.0, shade = 1.0;
+                #ifdef _MADE
+                    half3 madeOf = SAMPLE_TEXTURE2D(_MadeMap, sampler_BaseMap, input.uv.xy).rgb;
+                    metallic = madeOf.r;
+                    smoothness = (1.0 - madeOf.g) * _Smoothness;
+                    shade = madeOf.b;
+                #endif
+                if (_Kinds > 0.5)
+                {
+                    int made = clamp((int)(input.made + 0.5), 0, 8);
+                    half mud = smoothstep(0.62, 0.18, input.positionWS.y - UNITY_MATRIX_M._m13) * smoothstep(0.32, 0.72, PatchesHere(input.uv.zw).b) * (made == 8 || made == 4 ? 0.0 : 0.75);
+                    albedo = lerp(albedo, half3(0.075, 0.062, 0.047), mud);
+                    metallic = Shine[made].x * (1.0 - mud);
+                    smoothness = lerp(1.0 - Shine[made].y, 0.25, mud);
+                    #ifdef _LACQUERED
+                        if (made == 0) smoothness = lerp(0.88, 0.25, mud); // one coat instead of two
+                    #endif
+                }
+                else
+                {
+                    half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv.xy), _Bumps);
+                    half3 across = cross(normal, input.tangentWS.xyz) * input.tangentWS.w * GetOddNegativeScale();
+                    normal = normalize(bump.x * input.tangentWS.xyz + bump.y * across + bump.z * normal);
+                }
+
+                InputData lighting = (InputData)0;
+                lighting.positionWS = input.positionWS;
+                lighting.normalWS = normal;
+                lighting.viewDirectionWS = view;
+                lighting.bakedGI = SampleSH(normal);
+                if (_Skin > 0.0) lighting.bakedGI += _Skin * SampleSH(-normal) * half3(0.30, 0.13, 0.09);
+                lighting.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                half3 sun, colour = PhoneLight(lighting, albedo, smoothness, metallic, shade, sun) + input.lamp + EdgeLight(edge, input.positionWS);
+                if (_Rim > 0.0) colour += EdgeOf(normal, view, sun) * _Rim * 0.5;
+                half solid = lerp(1.0, saturate(0.26 + 0.6 * Pow4(1.0 - saturate(dot(normal, view)))), _See);
+                half3 seen = colour * input.air.a + input.air.rgb;
+                return half4(lerp(seen, seen * solid + colour * (1.0 - solid) * 0.6, _See), _Frays > 0.5 ? picture.a : solid);
+            }
+            #else
             Varyings Vert(Attributes input)
             {
                 Varyings output = (Varyings)0;
@@ -100,9 +185,6 @@ Shader "Drawdown/Lifelike"
                 output.made = _Kinds > 0.5 ? round(input.colour.a * 15.0) : -1.0;
                 return output;
             }
-
-            // How much metal, and how rough: paint, chrome, rubber, black plastic, vinyl, wood print, enamel, steel, carpet.
-            static const half2 Shine[9] = { half2(0, 0.42), half2(1, 0.10), half2(0, 0.85), half2(0, 0.72), half2(0, 0.48), half2(0, 0.42), half2(0, 0.38), half2(0.9, 0.48), half2(0, 1) };
 
             half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
@@ -172,6 +254,7 @@ Shader "Drawdown/Lifelike"
                 colour.rgb = lerp(MixFog(colour.rgb, lighting.fogCoord), MixFog(colour.rgb, lighting.fogCoord) * solid + colour.rgb * (1.0 - solid) * 0.6, _See);
                 return half4(colour.rgb, _Frays > 0.5 ? picture.a : solid);
             }
+            #endif
             ENDHLSL
         }
 

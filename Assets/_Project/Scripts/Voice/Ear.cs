@@ -1,5 +1,8 @@
 using System;
 using UnityEngine;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine.Android;
+#endif
 
 namespace Drawdown
 {
@@ -28,6 +31,24 @@ namespace Drawdown
 
         public int Rate { get; private set; } = Wanted;
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        /// <summary>Until somebody has allowed it, Android does not say whether there is one.</summary>
+        public bool There => !Permission.HasUserAuthorizedPermission(Permission.Microphone) || Microphone.devices.Length > 0;
+
+        public void Ask(Action<bool> answer)
+        {
+            if (Permission.HasUserAuthorizedPermission(Permission.Microphone))
+            {
+                answer(There);
+                return;
+            }
+            // Android lays its own question over the game. Whoever has said no twice is not asked again: then it is no at once.
+            var question = new PermissionCallbacks();
+            question.PermissionGranted += _ => answer(There);
+            question.PermissionDenied += _ => answer(false);
+            Permission.RequestUserPermission(Permission.Microphone, question);
+        }
+#else
         public bool There => Microphone.devices.Length > 0;
 
         public void Ask(Action<bool> answer)
@@ -41,6 +62,7 @@ namespace Drawdown
             AsyncOperation asking = Application.RequestUserAuthorization(UserAuthorization.Microphone);
             asking.completed += _ => answer(Application.HasUserAuthorization(UserAuthorization.Microphone));
         }
+#endif
 
         public bool Open()
         {

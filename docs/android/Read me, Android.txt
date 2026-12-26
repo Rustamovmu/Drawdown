@@ -1,0 +1,28 @@
+DRAWDOWN
+Pell Lake, October 1987
+
+HOW TO INSTALL IT ON ANDROID (Android 10 or newer, 64 bit)
+
+1. Open Drawdown Android.apk on your phone.
+2. The phone asks whether this app may install programs. Allow it,
+   go back, and choose Install. Take the permission away afterwards.
+3. The phone may say that it does not know who made this. That is
+   because this free game does not come from the Play Store.
+
+IF IT IS SLOW
+Open SETTINGS and set PICTURE to LOW.
+
+IF IT DOES NOT START
+It needs a phone with Vulkan and 4 GB of memory. Most phones since
+2018 have both.
+
+THE MICROPHONE
+It is off until you turn it on in the game, and then the phone asks
+you once more. What you say stays on your phone and is gone when the
+game closes. You do not need it.
+
+PLEASE KNOW BEFORE YOU PLAY
+There are frightening scenes, loud sudden sounds, wounds, guns and
+flickering lights. The story is about people who drowned.
+
+Everybody whose free work is in this game is named in LICENSES.txt.

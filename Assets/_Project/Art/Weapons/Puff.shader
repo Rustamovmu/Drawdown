@@ -3,7 +3,7 @@ Shader "Drawdown/Puff"
 {
     Properties
     {
-        [Enum(Smoke, 0, Flash, 1, Hole, 2, Spark, 3, Mist, 4, Firefly, 5)] _What ("What it is", Float) = 0
+        [Enum(Smoke, 0, Flash, 1, Hole, 2, Spark, 3, Mist, 4, Firefly, 5, Glow, 6)] _What ("What it is", Float) = 0
         [HDR] _Colour ("Colour", Color) = (1, 1, 1, 1)
         [HideInInspector] _Onto ("Blend", Float) = 10
         [Enum(Both, 0, Pell Lake, 1, Low Town, 2)] _World ("Which town", Float) = 0
@@ -25,6 +25,7 @@ Shader "Drawdown/Puff"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile _ DRAWDOWN_PHONE
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
@@ -55,12 +56,16 @@ Shader "Drawdown/Puff"
                 return frac(p.x * p.y);
             }
 
+            #if defined(DRAWDOWN_PHONE)
+            float Noise(float2 p) { return PatchesHere(p).r; }
+            #else
             float Noise(float2 p)
             {
                 float2 i = floor(p), f = frac(p);
                 f = f * f * (3.0 - 2.0 * f);
                 return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), f.x), lerp(Hash(i + float2(0, 1)), Hash(i + 1.0), f.x), f.y);
             }
+            #endif
 
             Varyings Vert(Attributes input)
             {
@@ -79,6 +84,12 @@ Shader "Drawdown/Puff"
                 float2 at = input.uv.xy * 2.0 - 1.0;
                 float seed = input.uv.z * 37.0, away = length(at);
                 half4 paint = _Colour * input.colour;
+                if (_What > 5.5)
+                {
+                    // Mist round a lamp (Halos.cs): the closer one looks past it, the more lit air lies on the way.
+                    half glow = 1.0 / (away + 0.045) - 1.0 / 1.045;
+                    return half4(paint.rgb * (away < 1.0 ? glow * 0.047 : 0.0), 0);
+                }
                 if (_What > 4.5)
                 {
                     // A small round light, and a soft ring of it in the damp air.
@@ -91,7 +102,11 @@ Shader "Drawdown/Puff"
                     float2 place = input.positionWS.xz * 0.16 + seed;
                     float rag = Noise(place + _Time.y * 0.05) * 0.6 + Noise(place * 2.6 - _Time.y * 0.08) * 0.4;
                     float eye = distance(input.positionWS, _WorldSpaceCameraPos);
-                    float behind = LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(input.positionCS)), _ZBufferParams) - input.positionCS.w;
+                    #if defined(DRAWDOWN_PHONE)
+                        float behind = 10.0; // a phone does not know what stands behind it. They are thin at the bottom anyway
+                    #else
+                        float behind = LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(input.positionCS)), _ZBufferParams) - input.positionCS.w;
+                    #endif
                     half thin = saturate(1.0 - away) * saturate(behind * 0.7) * smoothstep(0.30, 0.75, rag) * smoothstep(0.0, 0.5, input.positionWS.y - _MirrorHow.y) * smoothstep(2.0, 9.0, eye) * paint.a;
                     Light low = GetMainLight();
                     half towards = pow(saturate(dot(normalize(input.positionWS - _WorldSpaceCameraPos), low.direction)), 4.0);

@@ -29,9 +29,67 @@ Shader "Drawdown/Forest"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
+            #pragma multi_compile _ DRAWDOWN_PHONE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "TwoTowns.hlsl"
+            #if defined(DRAWDOWN_PHONE)
+            #include "Phone.hlsl"
+            #endif
             #include "Forest.hlsl"
 
+            #if defined(DRAWDOWN_PHONE)
+            half4 Frag(Varyings input) : SV_Target
+            {
+                float edge = KeepToItsTown(input.positionWS);
+                FadeByDistance(input.root.xyz, input.positionCS.xy);
+                half4 leaf = Leaf(input);
+                clip(leaf.a - 0.02);
+                bool soft = IsLeaf(input.layer);
+                float3 view = _WorldSpaceCameraPos - input.positionWS;
+                float away = length(view);
+                view /= away;
+
+                half3 normal = normalize(input.normalWS);
+                float3 px = ddx(input.positionWS), py = ddy(input.positionWS);
+                float2 ux = ddx(input.uv), uy = ddy(input.uv);
+                half bumpy = WithBumps(away) * (soft ? 0.5 : 0.9), rough = soft ? 0.72 : 0.8;
+                [branch]
+                if (bumpy > 0.0)
+                {
+                    half3 bumps = SAMPLE_TEXTURE2D_ARRAY_GRAD(_ForestBumps, sampler_ForestColour, input.uv, input.layer, ux, uy).rgb;
+                    rough = bumps.b;
+                    normal = BumpedFrom(half3((bumps.rg * 2.0 - 1.0) * bumpy, 1.0), normal, px, py, ux, uy);
+                }
+
+                half3 albedo = leaf.rgb;
+                half own = input.root.w;
+                if (input.layer > 0.5 && input.layer < 1.5) albedo *= lerp(half3(0.80, 0.86, 0.74), half3(1.12, 1.0, 0.74), own);          // no two firs are the same green
+                if (input.layer > 1.5 && input.layer < 2.5) albedo = lerp(albedo, Luminance(albedo) * half3(1.9, 1.02, 0.42), smoothstep(0.35, 0.8, own)); // ferns turn first
+                if (input.layer > 2.5 && input.layer < 4.5) albedo *= lerp(half3(0.62, 0.56, 0.40), half3(0.52, 0.56, 0.34), own);
+                if (input.layer > 11.5) albedo *= MapleTurns(own);
+                if (!soft)
+                {
+                    half patchy = PatchesHere(input.positionWS.xz * 2.3 + input.positionWS.y * 1.9).b;
+                    half moss = saturate(exp(-max(input.positionWS.y - input.root.y, 0.0) * 1.1) * 1.1 + saturate(normal.y) * 0.45 - 0.35) * smoothstep(0.32, 0.62, patchy);
+                    albedo = lerp(albedo, half3(0.085, 0.105, 0.028) * (0.6 + patchy), moss * (input.layer < 0.5 ? 0.85 : 0.6));
+                }
+                albedo *= 0.92;
+
+                InputData lighting = (InputData)0;
+                lighting.positionWS = input.positionWS;
+                lighting.normalWS = normal;
+                lighting.viewDirectionWS = view;
+                lighting.bakedGI = SampleSH(normal) * lerp(1.15, 1.45, input.light.x);
+                lighting.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                half3 sun, colour = PhoneLight(lighting, albedo, (1.0 - rough) * (soft ? 0.55 : 0.6) + 0.06, 0.0, input.light.x * 0.85, sun) + EdgeLight(edge, input.positionWS); // a computer looks for dark corners between the branches, a phone takes them for granted
+                if (soft)
+                {
+                    half behind = saturate(-dot(view, _MainLightPosition.xyz)), through = behind * behind * behind * 0.9 + 0.12;
+                    colour += sun * albedo * through * input.light.x * half3(1.0, 1.05, 0.6) * 0.55;
+                }
+                return half4(colour * input.air.a + input.air.rgb, soft ? saturate(leaf.a) : 1.0);
+            }
+            #else
             half4 Frag(Varyings input) : SV_Target
             {
                 float edge = KeepToItsTown(input.positionWS);
@@ -95,6 +153,7 @@ Shader "Drawdown/Forest"
                 colour.rgb = MixFog(colour.rgb, lighting.fogCoord);
                 return half4(colour.rgb, soft ? saturate(leaf.a) : 1.0);
             }
+            #endif
             ENDHLSL
         }
 

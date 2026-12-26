@@ -24,8 +24,11 @@ namespace Drawdown
         [SerializeField] Voice voice;
         [SerializeField] Menu menu;
         [SerializeField] CanvasGroup page, sign;
-        public const string NotAllowed = "YOUR COMPUTER DOES NOT LET IT. ALLOW IT IN ITS SETTINGS, UNDER PRIVACY, MICROPHONE.",
-            NoMicrophone = "THERE IS NO MICROPHONE HERE. YOU DO NOT NEED ONE.";
+        public const string NoMicrophone = "THERE IS NO MICROPHONE HERE. YOU DO NOT NEED ONE.";
+        public static string NotAllowed => Here("YOUR COMPUTER DOES NOT LET IT. ALLOW IT IN ITS SETTINGS, UNDER PRIVACY, MICROPHONE.");
+
+        /// <summary>A phone is not a computer to anybody who holds one.</summary>
+        static string Here(string words) => Phone.Here ? words.Replace("COMPUTER", "PHONE") : words;
 
         [SerializeField] HandLettering state;
 
@@ -40,6 +43,8 @@ namespace Drawdown
         void Awake()
         {
             page.alpha = sign.alpha = 0f;
+            foreach (var line in page.GetComponentsInChildren<HandLettering>(true))
+                if (line.Words != null) line.Words = Here(line.Words);
             Drawdown.Voice.Keen = PlayerPrefs.GetInt("keen", 5);
         }
 
@@ -97,7 +102,7 @@ namespace Drawdown
             state.Words = voice.Missing ? NoMicrophone
                 : voice.Refused ? NotAllowed
                 : voice.On ? "IT IS LISTENING. SAY SOMETHING, AND LOOK UP TO THE RIGHT."
-                : asked ? "YOUR COMPUTER ASKS YOU, TOO." : "";
+                : asked ? Here("YOUR COMPUTER ASKS YOU, TOO.") : "";
         }
     }
 }

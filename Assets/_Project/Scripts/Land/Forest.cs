@@ -14,7 +14,8 @@ namespace Drawdown
     {
         public const float CellSize = 20f;
         const float TreeSpacing = 3.9f, UndergrowthSpacing = 1.05f;
-        const float Blend = 5f, TreesEnd = 330f, ShadowsEnd = 44f; // metres
+        const float TreesEnd = 330f, ShadowsEnd = 44f; // metres
+        static float Blend => Phone.Here ? 2f : 5f; // over so many one version of a tree goes and the next comes. A phone shows the grain of it
         static float NearEnds => 22f * nearness;
         static float MiddleEnds => 60f * nearness;
         static float UndergrowthNear => 9f * nearness;
@@ -50,6 +51,8 @@ namespace Drawdown
             public Vector3 At;
             public float Yaw, Size;
             public int Kind;
+            /// <summary>A number of its own from 0 to 1. Where not all of them can be drawn, the high ones are left out first.</summary>
+            public float Luck;
             internal Matrix4x4 Place;
         }
 
@@ -107,6 +110,25 @@ namespace Drawdown
         public static float Nearness { get => nearness; set => nearness = Mathf.Clamp(value, 0.3f, 1f); }
         static float nearness = 1f;
         float prepared;
+
+        /// <summary>So close every tree is drawn, on a phone as well: she can walk into it.</summary>
+        public const float AllAsFarAs = 45f;
+        const float ThinnestFrom = 140f, Goes = 12f, Wider = 0.45f;
+
+        /// <summary>How many of the trees in the distance are drawn. 1: all of them. The fewer they are, the wider each of them gets, so that the forest stays closed.</summary>
+        public static float Thinnest { get => thinnest; set => thinnest = Mathf.Clamp(value, 0.2f, 1f); }
+        static float thinnest = 1f;
+
+        /// <summary>Whether all of a tree is there for somebody so many metres away.</summary>
+        public bool Stands(Tree tree, float away) => There(tree, away) >= 1f;
+
+        /// <summary>How large a tree is drawn compared with what it is: 1, or not at all, and in between it grows. None is suddenly there.</summary>
+        static float There(Tree tree, float away)
+        {
+            if (away < AllAsFarAs || tree.Luck <= thinnest) return 1f;
+            float gone = Mathf.Lerp(ThinnestFrom, AllAsFarAs, (tree.Luck - thinnest) / (1f - thinnest)) + Goes;
+            return Mathf.Clamp01((gone - away) / Goes);
+        }
 
         /// <summary>How many trees the last picture had.</summary>
         public int Drawn { get; private set; }
@@ -261,7 +283,7 @@ namespace Drawdown
         Tree Set(int kind, Vector3 ground, float yaw, float scale)
         {
             Vector3 foot = ground + Vector3.down * (kinds[kind].sunk * scale);
-            return new Tree { At = foot, Yaw = yaw, Size = scale, Kind = kind, Place = Matrix4x4.TRS(foot, Quaternion.Euler(0f, yaw, 0f), new Vector3(scale, scale, scale)) };
+            return new Tree { At = foot, Yaw = yaw, Size = scale, Kind = kind, Luck = Of(ground.z + 0.37f, ground.x), Place = Matrix4x4.TRS(foot, Quaternion.Euler(0f, yaw, 0f), new Vector3(scale, scale, scale)) };
         }
 
         /// <summary>A number of its own for every place, from 0 to 1.</summary>
@@ -382,11 +404,12 @@ namespace Drawdown
         {
             var kind = kinds[tree.Kind];
             if (OutOfSight(tree.At, kind.picture.y * tree.Size, kind.picture.x * tree.Size * 0.55f + 0.5f)) return;
+            float d = Mathf.Sqrt((tree.At.x - eye.x) * (tree.At.x - eye.x) + (tree.At.z - eye.z) * (tree.At.z - eye.z)), there = There(tree, d);
+            if (there <= 0f) return;
             drawn++;
-            float d = Mathf.Sqrt((tree.At.x - eye.x) * (tree.At.x - eye.x) + (tree.At.z - eye.z) * (tree.At.z - eye.z));
             if (d < NearEnds) near[tree.Kind].Add(tree.Place);
             if (d > NearEnds - Blend && d < MiddleEnds) middle[tree.Kind].Add(tree.Place);
-            if (d > MiddleEnds - Blend) far[tree.Kind].Add(OnCard(tree));
+            if (d > MiddleEnds - Blend) far[tree.Kind].Add(OnCard(tree, there, 1f + (1f - thinnest) * Wider * Mathf.InverseLerp(AllAsFarAs, ThinnestFrom, d)));
         }
 
         /// <summary>Beside, above or below what the camera sees. A tree is a line from its foot to its top, with its branches round it.</summary>
@@ -400,13 +423,13 @@ namespace Drawdown
             return false;
         }
 
-        Matrix4x4 OnCard(Tree tree)
+        Matrix4x4 OnCard(Tree tree, float there = 1f, float wide = 1f)
         {
             var kind = kinds[tree.Kind];
             // The card carries its size, its row on the sheet and its turn where a model carries its shape.
             var m = Matrix4x4.identity;
-            m.m00 = kind.picture.x * tree.Size;
-            m.m11 = kind.picture.y * tree.Size;
+            m.m00 = kind.picture.x * tree.Size * there * wide;
+            m.m11 = kind.picture.y * tree.Size * there;
             m.m02 = tree.Yaw * Mathf.Deg2Rad;
             m.m12 = kind.row;
             m.m03 = tree.At.x;

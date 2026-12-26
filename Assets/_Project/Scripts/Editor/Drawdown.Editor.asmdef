@@ -12,7 +12,10 @@
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
         "YarnSpinner.Unity",
-        "com.cqf.urpvolumetricfog.runtime"
+        "com.cqf.urpvolumetricfog.runtime",
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Mathematics"
     ],
     "autoReferenced": true,
     "includePlatforms": [

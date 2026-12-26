@@ -7,7 +7,10 @@ float4x4 _MirrorFrom; // from a place in the world to a place in that picture
 float4 _MirrorHow;    // how much of it there is, and how high the water stands
 
 // The mist the look goes through on its way up again (Air.cs says what these are).
+#ifndef DRAWDOWN_AIR_NUMBERS
+#define DRAWDOWN_AIR_NUMBERS
 float4 _AirHaze, _AirMist, _AirColour;
+#endif
 
 /// bounced: the way the look goes after the water. reach: about how far away the things are that stand behind it.
 /// The last number says how much of the picture there is at all.

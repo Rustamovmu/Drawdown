@@ -40,7 +40,14 @@ Shader "Drawdown/ForestFar"
             half fog : TEXCOORD2;
             nointerpolation float4 root : TEXCOORD3;
             nointerpolation half3 right : TEXCOORD4;
+            #if defined(DRAWDOWN_PHONE)
+            half4 air : TEXCOORD5;
+            #endif
         };
+
+        #if defined(DRAWDOWN_PHONE)
+        #include "Phone.hlsl"
+        #endif
 
         float3 Root() { return float3(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23); }
 
@@ -70,6 +77,9 @@ Shader "Drawdown/ForestFar"
             Varyings output = Stand(input, _WorldSpaceCameraPos.xz - Root().xz);
             output.positionCS = TransformWorldToHClip(output.positionWS);
             output.fog = ComputeFogFactor(output.positionCS.z);
+            #if defined(DRAWDOWN_PHONE)
+                output.air = PhoneAir(output.positionWS, output.positionCS.w);
+            #endif
             return output;
         }
 
@@ -99,6 +109,7 @@ Shader "Drawdown/ForestFar"
             #pragma fragment Frag
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
+            #pragma multi_compile _ DRAWDOWN_PHONE
             half4 Frag(Varyings input) : SV_Target
             {
                 half4 colour = Seen(input);
@@ -114,7 +125,11 @@ Shader "Drawdown/ForestFar"
                 half caught = lerp(0.30, 1.0, smoothstep(0.35, 1.0, frac(input.uv.y * _Sheet.y)));
                 half through = pow(saturate(dot(-view, sun.direction)), 3.0) * 0.5;
                 half3 light = SampleSH(normal) * lerp(1.15, 1.45, bumps.b) + sun.color * caught * bumps.b * (saturate(dot(normal, sun.direction)) + through);
-                half3 lit = MixFog(albedo * light, InitializeInputDataFog(float4(input.positionWS, 1), input.fog));
+                #if defined(DRAWDOWN_PHONE)
+                    half3 lit = albedo * light * input.air.a + input.air.rgb;
+                #else
+                    half3 lit = MixFog(albedo * light, InitializeInputDataFog(float4(input.positionWS, 1), input.fog));
+                #endif
                 return half4(lit, saturate(colour.a));
             }
             ENDHLSL

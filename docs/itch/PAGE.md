@@ -76,7 +76,7 @@ An AI assistant wrote most of the program, the dialogue and the scripts that bui
 
 ---
 
-**Install instructions** (leave out the part about Windows until somebody has tried it there, see `STEPS.md`):
+**Install instructions** (leave out the parts about Windows and Android until somebody has tried them there, see `STEPS.md`):
 
 If the game is slow, open SETTINGS and set PICTURE to MEDIUM or LOW.
 
@@ -95,3 +95,9 @@ If Windows 11 says that Smart App Control blocked it, the game cannot run on tha
 3. Open System Settings, Privacy & Security, scroll down to the line about Drawdown, choose Open Anyway and confirm.
 
 You only do this once. If you would rather not open a game that way, that is a fair choice.
+
+**Android 10 or newer, 64 bit.** It needs a phone with Vulkan (nearly every phone since 2018), 4 GB of memory and about 1 GB of free space. The picture is a lighter one than on a computer. The story and everything in it are the same.
+
+1. Open Drawdown Android.apk on your phone.
+2. The phone asks whether this app may install programs. Allow it, go back, and choose Install. Take the permission away again afterwards.
+3. The phone may say that it does not know who made this. That is because this free game does not come from the Play Store. If you would rather not, that is a fair choice, too.

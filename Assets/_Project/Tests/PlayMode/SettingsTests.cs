@@ -150,15 +150,5 @@ namespace Drawdown.Tests
             Assert.Fail("no volume has a " + typeof(T).Name);
             return null;
         }
-
-        string[] Rows() => Enumerable.Range(0, chapter.Menu.Count).Select(chapter.Menu.WordsOf).ToArray();
-
-        IEnumerator Choose(string words)
-        {
-            int row = System.Array.IndexOf(Rows(), words);
-            Assert.GreaterOrEqual(row, 0, "there is no " + words + " in " + string.Join(", ", Rows()));
-            for (int i = 0; i < 12 && chapter.Menu.Selected != row; i++) yield return Press(Key.S);
-            yield return Press(Key.E);
-        }
     }
 }

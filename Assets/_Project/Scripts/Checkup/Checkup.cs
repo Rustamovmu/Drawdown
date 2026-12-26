@@ -17,7 +17,8 @@ namespace Drawdown
     {
         public const string Report = "Drawdown checkup.txt";
         const string Wish = "-checkup", Drawer = "checkup ";
-        const float QuickEnough = 1000f / 40f; // milliseconds for one picture
+        static float QuickEnough => Phone.Here ? 1000f / 33f : 1000f / 40f; // milliseconds for one picture: a phone aims at thirty in a second
+        const int AsFastAsItCan = 240;
         const int GetsUsedTo = 20, AtLeast = 5; // pictures
         const float WaitsAtMost = 16f;          // times as long as it counts
         const int ProblemsNamed = 8, ProblemLength = 200;
@@ -59,7 +60,7 @@ namespace Drawdown
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Ask()
         {
-            string folder = Application.isEditor ? null : FolderFrom(Environment.GetCommandLineArgs());
+            string folder = Application.isEditor ? null : FolderFrom(Phone.Words);
             if (folder == null) return;
             Chapter.Wanted = Director.Wanted = false;
             Application.runInBackground = true; // whoever waits for it may look at something else
@@ -124,6 +125,7 @@ namespace Drawdown
                     var picture = (Choices.Quality)i;
                     Choices.Picture = picture;
                     QualitySettings.vSyncCount = 0; // otherwise it waits for the screen
+                    Application.targetFrameRate = Phone.Here ? AsFastAsItCan : -1;
                     float started = Time.realtimeSinceStartup;
                     for (int k = 0; k < GetsUsedTo && Time.realtimeSinceStartup - started < seconds * WaitsAtMost; k++) yield return null;
                     started = Time.realtimeSinceStartup;
@@ -141,7 +143,7 @@ namespace Drawdown
                 words.AppendLine();
                 Write(); // now, in case the computer gives up at the next place
             }
-            words.AppendLine().AppendLine("Best for this computer: " + Advice(slowest[0], slowest[1], slowest[2]).ToString().ToUpperInvariant());
+            words.AppendLine().AppendLine("Best for this " + (Phone.Here ? "phone: " : "computer: ") + Advice(slowest[0], slowest[1], slowest[2]).ToString().ToUpperInvariant());
             Write();
             Application.logMessageReceived -= Hear;
             Choices.Empty(Drawer);

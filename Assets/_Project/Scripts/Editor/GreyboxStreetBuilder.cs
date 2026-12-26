@@ -104,7 +104,9 @@ namespace Drawdown.EditorTools
             ForestArt.Connect(forest);
             ForestArt.PlantMaples(forest);
             AutumnSetup.Add(Today("In the air"), forest);
-            AirSetup.Add(Group("Weather"));
+            var weather = Group("Weather");
+            AirSetup.Add(weather);
+            PhoneSetup.Add(weather);
             NightSetup.PutAway();
             QualitySetup.Make();
             ProgramSetup.Make();
