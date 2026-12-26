@@ -9,14 +9,17 @@ namespace Drawdown
 
         [SerializeField] CanvasGroup all;
         [SerializeField] HandLettering who;
-        [SerializeField] HandLettering[] rows = new HandLettering[2];
+        [SerializeField] HandLettering[] rows = new HandLettering[3];
 
+        Caption caption;
         float left;
 
         public string Words { get; private set; } = "";
 
         /// <summary>Somebody else is being written there. It can still be heard.</summary>
         public bool Quiet { get; set; }
+
+        void Awake() => caption = new Caption(who, rows);
 
         void OnEnable()
         {
@@ -40,10 +43,8 @@ namespace Drawdown
 
         void Write(string speaker, string words, float seconds)
         {
-            who.Words = speaker;
             Words = words;
-            string[] parts = Lines.Wrap(words, Lines.RowLength);
-            for (int i = 0; i < rows.Length; i++) rows[i].Words = i < parts.Length ? parts[i] : "";
+            caption.Write(speaker, words);
             left = seconds;
         }
 

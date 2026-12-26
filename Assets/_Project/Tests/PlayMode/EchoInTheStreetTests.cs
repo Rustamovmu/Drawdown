@@ -185,6 +185,18 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator RoundACornerItDoesNotStopAtTheEdgeOfTheMap([Values(0, 1, 2)] int which)
+        {
+            yield return Alone(new SavedGame { happened = Fact.MetOdell });
+            Put(new Vector3(0.5f, 40f, 24f), 0f);
+            yield return ItCalls();
+            yield return Wait(4f);
+            echo.transform.position = new[] { new Vector3(-23.70f, -3.22f, 46.43f), new Vector3(-19.84f, -3.24f, 46.74f), new Vector3(-13.88f, -3f, 43.36f) }[which]; // from each of these it has stood still behind a corner for half a minute
+            Sound(wren.transform.position, 40f);
+            yield return Until(() => echo.Now == Mood.Coming && Flat(echo.transform.position - wren.transform.position).magnitude < 3f, 20f, "it does not come");
+        }
+
+        [UnityTest]
         public IEnumerator CloseToHerOnlyItsHeadTurnsRound([Values(24f, 2f, -20f)] float where)
         {
             yield return Alone(new SavedGame { happened = Fact.MetOdell });
@@ -251,6 +263,7 @@ namespace Drawdown.Tests
             foreach (Collider part in presence.Worn.GetComponentsInChildren<Collider>()) Assert.IsTrue(part.enabled, "nobody could hit it");
             var hit = presence.Worn.GetComponentInChildren<Collider>().GetComponentInParent<ITakesAHit>();
             Assert.AreSame(echo, hit, "a blow would never reach it");
+            float ground = echo.transform.position.y; // hers may lie a step lower
             hit.Struck(new Blow(echo.transform.position + Vector3.up, -echo.transform.forward, 2.4f, Means.Blunt));
             yield return null;
             yield return null;
@@ -260,7 +273,6 @@ namespace Drawdown.Tests
             Assert.Greater(pieces.Length, 14, "it does not fall to pieces");
             Assert.AreEqual(before + pieces.Length, Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None).Length);
             yield return Wait(3f);
-            float ground = Under(wren.transform.position);
             foreach (var piece in pieces) Assert.That(piece.bounds.center.y - ground, Is.InRange(-0.8f, 0.8f), "a piece has fallen through the road, or hangs in the air");
             Assert.IsFalse(Physics.Raycast(pieces[0].bounds.center + Vector3.up, Vector3.down, out RaycastHit floor, 3f) && floor.collider.GetComponentInParent<Shards>() != null, "the others would walk over the pieces");
             yield return Wait(46f);
@@ -312,7 +324,7 @@ namespace Drawdown.Tests
             yield return Press(Key.E);
             Assert.IsFalse(chapter.Microphone.IsOpen);
             Assert.AreEqual(0, ear.Opens, "nobody has said yes");
-            Assert.AreEqual("GO BACK", chapter.Menu.WordsOf(5), "one cannot get back");
+            Assert.AreEqual("GO BACK", chapter.Menu.WordsOf(chapter.Menu.Count - 1), "one cannot get back");
 
             yield return Choose(RowOf("YOUR VOICE  OFF"));
             yield return Press(Key.Escape);

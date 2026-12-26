@@ -200,10 +200,7 @@ namespace Drawdown.EditorTools
         {
             var screen = new GameObject("Screen", typeof(Canvas), typeof(CanvasScaler));
             screen.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = screen.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600f, 900f);
-            scaler.matchWidthOrHeight = 0.5f;
+            FingerSetup.Fit(screen.GetComponent<CanvasScaler>());
 
             const float unit = 80f; // one unit of the Blender drawing, in screen pixels
             var tape = Panel("Tape", screen.transform, new Vector2(-172f, 124f), new Vector2(3.264f, 2.081f) * unit);

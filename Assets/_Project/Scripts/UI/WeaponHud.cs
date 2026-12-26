@@ -19,6 +19,7 @@ namespace Drawdown
 
         float told = 99f, drawn = 99f, reminded;
         bool everDrawn;
+        Rider rider;
         string news = "";
 
         /// <summary>What it says in the middle of the screen now.</summary>
@@ -26,6 +27,7 @@ namespace Drawdown
 
         void Awake()
         {
+            rider = armed.GetComponent<Rider>();
             armed.Took += found =>
             {
                 news = found.OnlyRounds ? found.Label : found.Label.Substring(4);
@@ -59,8 +61,9 @@ namespace Drawdown
             if (Words != "")
             {
                 promptWords.Words = Words;
-                promptKey.Words = key;
+                promptKey.Words = Fingers.On ? "" : key;
                 promptKey.rectTransform.anchoredPosition = new Vector2(-promptWords.Width * 0.5f - BeforeTheWords, 0f);
+                promptWords.rectTransform.anchoredPosition = new Vector2(Fingers.On ? -promptWords.Width * 0.5f : 0f, 0f); // they end where the button begins
             }
             Fade(prompt, Words != "");
 
@@ -86,9 +89,10 @@ namespace Drawdown
             if (wounds.Binding >= 0f) return ("", "HOLD STILL");
             if (story != null) return ("E", story.Words);
             if (near != null) return ("E", "TAKE " + near.Label);
+            if (Fingers.On && rider.Riding == null && rider.Near != null) return ("", rider.Near.Astride ? "GET ON" : "GET IN");
             if (told < TellsFor) return ("", news);
             if (wounds.Level > 0 && wounds.Bandages > 0) return ("H", "BIND IT UP");
-            return Reminds() ? ("X", "DRAW YOUR PISTOL") : ("", "");
+            return !Fingers.On && Reminds() ? ("X", "DRAW YOUR PISTOL") : ("", "");
         }
 
         /// <summary>For the first half minute, as long as she has never had it in her hand.</summary>
@@ -101,6 +105,7 @@ namespace Drawdown
 
         void Show(int row, string key, string hint)
         {
+            if (Fingers.On) key = "";
             keys[row].Words = key;
             hints[row].Words = key == "" ? "" : hint;
         }

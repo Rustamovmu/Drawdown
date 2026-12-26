@@ -16,6 +16,7 @@ namespace Drawdown
         static string drawer = "";
         static int look, sound, brightness;
         static Quality picture;
+        static bool? large;
 
         /// <summary>Somebody who wants to know how bright the picture should be, from -1 to 1.</summary>
         public static event Action<float> Lit;
@@ -30,7 +31,7 @@ namespace Drawdown
 
         public static void Empty(string name)
         {
-            foreach (string what in new[] { "look", "sound", "brightness", "picture" }) PlayerPrefs.DeleteKey(name + what);
+            foreach (string what in new[] { "look", "sound", "brightness", "picture", "large", "fingers" }) PlayerPrefs.DeleteKey(name + what);
         }
 
         /// <summary>Everything as it was the last time.</summary>
@@ -40,6 +41,32 @@ namespace Drawdown
             Sound = PlayerPrefs.GetInt(drawer + "sound", Most);
             Brightness = PlayerPrefs.GetInt(drawer + "brightness", Middle);
             Show((Quality)Mathf.Clamp(PlayerPrefs.GetInt(drawer + "picture", (int)Quality.High), 0, 2));
+            large = PlayerPrefs.HasKey(drawer + "large") ? PlayerPrefs.GetInt(drawer + "large") == 1 : (bool?)null;
+            Fingers.Always = PlayerPrefs.GetInt(drawer + "fingers", 0) == 1;
+            Fingers.Tell();
+        }
+
+        /// <summary>Larger writing. Until somebody has chosen, it comes together with the buttons for fingers: a phone is small.</summary>
+        public static bool Large
+        {
+            get => large ?? Fingers.On;
+            set
+            {
+                large = value;
+                PlayerPrefs.SetInt(drawer + "large", value ? 1 : 0);
+                Fingers.Tell();
+            }
+        }
+
+        /// <summary>The buttons for fingers are there although nobody has touched the screen. Then the mouse is a finger.</summary>
+        public static bool WithFingers
+        {
+            get => Fingers.Always;
+            set
+            {
+                PlayerPrefs.SetInt(drawer + "fingers", value ? 1 : 0);
+                Fingers.Always = value;
+            }
         }
 
         public static int Look

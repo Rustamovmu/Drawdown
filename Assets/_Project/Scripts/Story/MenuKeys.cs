@@ -20,9 +20,9 @@ namespace Drawdown
             right = Key("Right", "<Keyboard>/d", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right");
             choose = Key("Choose", "<Keyboard>/e", "<Keyboard>/enter", "<Keyboard>/space", "<Gamepad>/buttonSouth");
             rub = Key("Rub", "<Keyboard>/backspace");
-            back = Key("Back", "<Keyboard>/escape", "<Gamepad>/start");
-            goal = Key("Goal", "<Keyboard>/tab");
-            chart = Key("Map", "<Keyboard>/m", "<Gamepad>/select"); // on it is also written what she wants to do
+            back = Key("Back", "<Keyboard>/escape", "<Gamepad>/start", "<FingerPad>/stop");
+            goal = Key("Goal", "<Keyboard>/tab", "<FingerPad>/call");
+            chart = Key("Map", "<Keyboard>/m", "<Gamepad>/select", "<FingerPad>/map"); // on it is also written what she wants to do
             click = Key("Click", "<Mouse>/leftButton");
             point = map.AddAction("Point", InputActionType.Value, "<Mouse>/position");
             for (int i = 0; i < numbers.Length; i++) numbers[i] = Key("Number " + (i + 1) % 10, "<Keyboard>/" + (i + 1) % 10);
@@ -46,13 +46,14 @@ namespace Drawdown
         public int UpOrDown => up.WasPressedThisFrame() ? -1 : down.WasPressedThisFrame() ? 1 : 0;
         public int LeftOrRight => left.WasPressedThisFrame() ? -1 : right.WasPressedThisFrame() ? 1 : 0;
         public bool Choose => choose.WasPressedThisFrame();
-        public bool Click => click.WasPressedThisFrame();
+        /// <summary>With the mouse, or a finger that has just come down.</summary>
+        public bool Click => click.WasPressedThisFrame() || Fingers.Tapped;
         public bool Back => back.WasPressedThisFrame();
         public bool Goal => goal.IsPressed();
         public bool Map => chart.WasPressedThisFrame();
         /// <summary>For as long as it is held: x to the right, y up.</summary>
         public Vector2 Pan => pan.ReadValue<Vector2>();
-        public Vector2 Pointer => point.ReadValue<Vector2>();
+        public Vector2 Pointer => Fingers.On && Fingers.Real ? Fingers.At : point.ReadValue<Vector2>();
 
         /// <summary>0 for the 1 key, and so on; less than nothing if none was pressed.</summary>
         public int Number

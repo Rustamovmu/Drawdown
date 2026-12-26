@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -27,8 +28,9 @@ namespace Drawdown.EditorTools
             var window = RecorderSetup.Panel("Window", panel, new Vector2(0f, strip * 0.5f), new Vector2(wide, tall));
             var page = Page(window, 9.5f, 13f, 8.5f, 9, 13f, true);
             var where = Written("Where she is", panel, new Vector2(-14f, -tall * 0.5f + 0.5f), new Vector2(wide - 44f, 13f), Ink, 0f, 1.15f);
-            Written("Key", panel, new Vector2(wide * 0.5f - 14f, -tall * 0.5f + 0.5f), new Vector2(20f, 13f), Red, 0.5f, 1.2f).Words = "M";
-            RecorderSetup.Wire(panel.gameObject.AddComponent<CornerMap>(), ("all", ChapterSetup.Faded(panel)), ("page", page), ("where", where), ("wren", wren.GetComponent<Rider>()), ("goal", goal),
+            var key = Written("Key", panel, new Vector2(wide * 0.5f - 14f, -tall * 0.5f + 0.5f), new Vector2(20f, 13f), Red, 0.5f, 1.2f);
+            key.Words = "M";
+            RecorderSetup.Wire(panel.gameObject.AddComponent<CornerMap>(), ("all", ChapterSetup.Faded(panel)), ("page", page), ("where", where), ("key", key), ("wren", wren.GetComponent<Rider>()), ("goal", goal),
                 ("crossing", Object.FindFirstObjectByType<Crossing>()));
         }
 
@@ -39,10 +41,7 @@ namespace Drawdown.EditorTools
             var canvas = screen.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 4; // over the game, under the story
-            var scaler = screen.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600f, 900f);
-            scaler.matchWidthOrHeight = 0.5f;
+            FingerSetup.Fit(screen.GetComponent<CanvasScaler>());
 
             var dark = ChapterSetup.Dark(screen.transform, "The whole map", 0.88f);
             var window = RecorderSetup.Panel("Page", dark.transform, new Vector2(-250f, 0f), new Vector2(side, side));
@@ -70,20 +69,26 @@ namespace Drawdown.EditorTools
                 line.Words = key;
                 return line;
             }
-            Key("E", -60f);
+            var forKeys = new List<GameObject> { Key("E", -60f).gameObject };
             var closer = Line("Closer", -60f, 16f, RecorderSetup.Bone, beside + 110f);
             var moveKeys = Key("W A S D", -96f);
             var move = Line("Move", -96f, 16f, RecorderSetup.Bone, beside + 110f);
-            Key("1", -132f);
+            forKeys.Add(Key("1", -132f).gameObject);
             var corner = Line("In the corner", -132f, 16f, RecorderSetup.Bone, beside + 110f);
-            Key("M", -168f);
-            Line("Away", -168f, 16f, RecorderSetup.Bone, beside + 110f).Words = "PUT IT AWAY";
+            forKeys.Add(Key("M", -168f).gameObject);
+            var away = Line("Away", -168f, 16f, RecorderSetup.Bone, beside + 110f);
+            away.Words = "PUT IT AWAY";
+            forKeys.Add(away.gameObject);
+            var close = FingerSetup.Button(dark.transform, "Put it away", FingerSign.Close, Vector2.one, new Vector2(-66f, -66f), 100f, false);
+            var topRight = new Placed.Spot(1f, 1f, -66f, -66f, 1f);
+            close.gameObject.AddComponent<Placed>().Configure(topRight, topRight);
+            var cornerRow = RecorderSetup.Panel("Touch it for the small map", dark.transform, corner.rectTransform.anchoredPosition, new Vector2(480f, 70f));
 
             var hands = RecorderSetup.Source("Paper in her hands", screen.transform, 1f, 10f, 1f);
             hands.spatialBlend = 0f;
             hands.ignoreListenerPause = true;
             var map = screen.AddComponent<PaperMap>();
-            RecorderSetup.Wire(map, ("all", dark), ("page", page), ("goalWords", words), ("closerWords", closer), ("cornerWords", corner), ("moveKeys", moveKeys), ("moveWords", move), ("ringWords", rings),
+            RecorderSetup.Wire(map, ("all", dark), ("page", page), ("goalWords", words), ("closerWords", closer), ("cornerWords", corner), ("moveKeys", moveKeys), ("moveWords", move), ("ringWords", rings), ("forKeys", forKeys.ToArray()), ("forFingers", new[] { close.gameObject }), ("close", close.rectTransform), ("cornerRow", cornerRow),
                 ("wren", wren.GetComponent<PlayerInputReader>()), ("goal", goal), ("hands", hands), ("unfold", RecorderSetup.Sound("Story/Unfold")));
             return map;
         }

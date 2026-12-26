@@ -62,6 +62,8 @@ R to record (hold it), F to play the tape, G to put the recorder down, Q to thro
 X to draw, right button to aim, left button to shoot or hit, V to kick, H to bind a wound.
 E to talk, take, open and get in, T for the flashlight, M for the map.
 
+On a computer with a touch screen the buttons come with the first touch: left thumb to walk, right thumb to look. SETTINGS has larger writing.
+
 ### Please know before you play
 
 There are frightening scenes, darkness, loud sudden sounds, wounds, guns, and creatures that look like dead people. Some lights flicker. The story is about people who drowned. Deer, foxes, crows and the dogs that hunt you can be shot. Nobody in town can be hurt, and neither can the town dog.

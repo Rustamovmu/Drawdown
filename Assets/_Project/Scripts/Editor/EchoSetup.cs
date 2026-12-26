@@ -132,7 +132,7 @@ namespace Drawdown.EditorTools
             for (int i = 0; i < VoicePage.Lines.Length; i++) Line(VoicePage.Lines[i], 232f - i * 38f, 19f, i < 3 ? RecorderSetup.Bone : RecorderSetup.Mustard);
             var state = Line("", -112f, 17f, RecorderSetup.Bone);
 
-            var corner = ChapterSetup.Corner(screen, "Somebody listens", Vector2.one, new Vector2(-124f, -70f), new Vector2(156f, 48f));
+            var corner = ChapterSetup.Corner(screen, "Somebody listens", Vector2.one, new Vector2(-124f, -196f), new Vector2(156f, 48f));
             var drawn = corner.gameObject.AddComponent<VoiceDrawn>();
             drawn.color = RecorderSetup.Bone;
             drawn.raycastTarget = false;

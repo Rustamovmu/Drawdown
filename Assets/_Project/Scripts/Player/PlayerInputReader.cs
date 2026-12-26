@@ -1,3 +1,4 @@
+using System.Linq;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,6 +16,7 @@ namespace Drawdown
         [SerializeField, Tooltip("Share of the usual speed while she aims.")] float whileAiming = 0.55f;
 
         const float Tap = 0.25f, HasStopped = 0.15f; // seconds
+        const float Steadies = 0.6f; // a thumb is not as exact as a mouse, so it slows down over what she could hit
 
         /// <summary>What the player prefers: 1 is what it was made for.</summary>
         public static float LookSpeed { get; set; } = 1f;
@@ -85,14 +87,33 @@ namespace Drawdown
         void OnEnable()
         {
             map.Enable();
-            Cursor.lockState = CursorLockMode.Locked;
+            Fingers.Changed += Share;
+            InputSystem.onDeviceChange += ShareAgain;
+            Share();
         }
 
         void OnDisable()
         {
             map.Disable();
+            Fingers.Changed -= Share;
+            InputSystem.onDeviceChange -= ShareAgain;
+            map.devices = null;
             runsOn = false;
             Cursor.lockState = CursorLockMode.None;
+        }
+
+        void ShareAgain(InputDevice one, InputDeviceChange change)
+        {
+            if (change == InputDeviceChange.Added || change == InputDeviceChange.Removed) Share();
+        }
+
+        /// <summary>While fingers play, the mouse is at most one of them: it neither looks round nor strikes. And it has to be free to move.</summary>
+        void Share()
+        {
+            Cursor.lockState = Fingers.On ? CursorLockMode.None : CursorLockMode.Locked;
+            bool all = map.devices == null;
+            if (Fingers.On) map.devices = InputSystem.devices.Where(d => !(d is Pointer)).ToArray();
+            else if (!all) map.devices = null;
         }
 
         void Update()
@@ -217,8 +238,9 @@ namespace Drawdown
         void Turn()
         {
             Vector2 delta = look.ReadValue<Vector2>();
-            bool fromPointer = look.activeControl != null && look.activeControl.device is Pointer;
-            delta *= fromPointer ? mouseDegreesPerPixel : stickDegreesPerSecond * Time.deltaTime;
+            InputDevice from = look.activeControl?.device;
+            if (!(from is FingerPad)) delta *= from is Pointer ? mouseDegreesPerPixel : stickDegreesPerSecond * Time.deltaTime;
+            else if (armed != null && armed.OnTarget) delta *= Steadies;
             delta *= LookSpeed;
             if (armed != null && armed.Aiming) delta *= whileAiming;
 

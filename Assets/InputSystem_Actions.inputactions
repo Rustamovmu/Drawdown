@@ -324,10 +324,10 @@
                 {
                     "name": "",
                     "id": "8c8e490b-c610-4785-884f-f04217b23ca4",
-                    "path": "<Pointer>/delta",
+                    "path": "<Mouse>/delta",
                     "interactions": "",
                     "processors": "",
-                    "groups": ";Keyboard&Mouse;Touch",
+                    "groups": ";Keyboard&Mouse",
                     "action": "Look",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -361,17 +361,6 @@
                     "interactions": "",
                     "processors": "",
                     "groups": ";Keyboard&Mouse",
-                    "action": "Attack",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "886e731e-7071-4ae4-95c0-e61739dad6fd",
-                    "path": "<Touchscreen>/primaryTouch/tap",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Touch",
                     "action": "Attack",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -813,6 +802,182 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Torch",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "d58851bb-cfab-507f-9d9e-0d0986cad90a",
+                    "path": "<FingerPad>/move",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Move",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "371c3299-27c3-5064-af52-22c8e4ad00cd",
+                    "path": "<FingerPad>/look",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Look",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b792856a-d021-55e7-afc2-ec1e88499fea",
+                    "path": "<FingerPad>/strike",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Attack",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "ef6820db-eae9-5351-80ed-5bf04f7dc1a5",
+                    "path": "<FingerPad>/kick",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Kick",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c10651ed-b52b-5225-90bc-d3fd1cbed158",
+                    "path": "<FingerPad>/jump",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Jump",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a4ba4048-bd5a-5e01-a125-45caff4ae21b",
+                    "path": "<FingerPad>/sneak",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Crouch",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b68952d9-ae88-5daa-880e-73ae0f5d6849",
+                    "path": "<FingerPad>/run",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Sprint",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b2f51bf3-7b12-5762-b3d9-a22f8848bbda",
+                    "path": "<FingerPad>/aim",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Aim",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "c9fcfd4b-fa80-5da7-b0f2-2378944c2f8f",
+                    "path": "<FingerPad>/draw",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Draw",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "ca6d0911-9bdb-51a6-9f91-4820b60a320b",
+                    "path": "<FingerPad>/next",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Next",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "74ce5f46-f51e-5283-a1cc-6a5301b73807",
+                    "path": "<FingerPad>/record",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Record",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a2ec79b9-4de5-5375-bd88-31be94b0b2d9",
+                    "path": "<FingerPad>/play",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Play",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "d16cbfff-5f6c-5f2b-9b96-e009d31486df",
+                    "path": "<FingerPad>/putDown",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "PutDown",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "d3a01935-900d-517a-a1ea-e4485a0bac7f",
+                    "path": "<FingerPad>/throw",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Throw",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "102d1587-9f0d-503f-bba0-e9d6b1ee13e3",
+                    "path": "<FingerPad>/torch",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Torch",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b1e93d96-b180-54fd-bdc6-e369e426a97f",
+                    "path": "<FingerPad>/use",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Touch",
+                    "action": "Interact",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

@@ -80,6 +80,8 @@ namespace Drawdown
         [SerializeField] SpeechHud heard;
         [SerializeField] PaperMap map;
         [SerializeField] Menu menu;
+        [SerializeField] NumberPad digits;
+        [SerializeField] SignList signs;
         [SerializeField] CinemachineCamera titleView;
         [SerializeField] Ending ending;
         [SerializeField] AudioSource hands;
@@ -301,8 +303,8 @@ namespace Drawdown
         void Type()
         {
             if (keys.Back) ShowTheList();
-            if (keys.Rub) typed /= 10;
-            int digit = keys.Digit;
+            if (keys.Rub || digits.Rub) typed /= 10;
+            int digit = Mathf.Max(keys.Digit, digits.Digit);
             if (digit < 0) return;
             if (typed * 10 + digit <= NightPlan.Most) typed = typed * 10 + digit;
             menu.Select("A FRIEND");
@@ -501,7 +503,9 @@ namespace Drawdown
             goal.Quiet = map.IsOpen || Talking || reading || paused || Looking || club.Choosing;
             air.Quiet = map.IsOpen || paused || club.Choosing;
             heard.Quiet = Talking || air.Speaker != "";
-            Cursor.visible = menu.IsOpen || club.Choosing;
+            Cursor.visible = menu.IsOpen || club.Choosing || Fingers.On;
+            digits.Wanted = choosing && Now == Part.Title;
+            if (paused || club.Choosing) signs.Quiet = club.Choosing && (Choices.Large || Fingers.On);
             Listen();
             Frighten();
             microphone.Voice.Quiet = !screen || wake.Happening;
@@ -566,8 +570,10 @@ namespace Drawdown
         void Answer()
         {
             if (keys.UpOrDown != 0) face.Select(keys.UpOrDown);
+            int pointed = face.Choosing && keys.Click ? face.AnswerAt(keys.Pointer) : -1;
             if (keys.Number >= 0) face.Pick(keys.Number);
-            else if (keys.Choose || keys.Click) face.Next();
+            else if (pointed >= 0) face.Pick(pointed);
+            else if (keys.Choose || keys.Click && !(face.Choosing && Fingers.On)) face.Next(); // a finger beside the answers is no answer
         }
 
         /// <summary>Works out what comes next from what she has and where she is.</summary>
@@ -927,6 +933,15 @@ namespace Drawdown
                 return;
             }
             ShowTheStops();
+        }
+
+        /// <summary>Somebody calls, or another program comes to the front. Nobody knows whether it comes back, so everything is kept.</summary>
+        void OnApplicationPause(bool away)
+        {
+            if (!away || menu == null) return;
+            KeepWhatCanBeKept();
+            PlayerPrefs.Save();
+            if (!map.IsOpen && !club.Choosing && !reading && !Looking) Pause(true);
         }
 
         void ShowTheStops() => menu.Open(

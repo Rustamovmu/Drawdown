@@ -100,6 +100,7 @@ namespace Drawdown.EditorTools
             RangeSetup.Connect(wren);
             NightSetup.Add(Today("Night shift"), wren);
             ChapterSetup.Add(wren);
+            FingerSetup.Add(wren);
             ForestArt.Connect(forest);
             ForestArt.PlantMaples(forest);
             AutumnSetup.Add(Today("In the air"), forest);

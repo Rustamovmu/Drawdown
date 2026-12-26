@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -44,13 +45,19 @@ namespace Drawdown
         void Show()
         {
             IsOpen = true;
-            menu.Open(
+            var rows = new List<Menu.Row>
+            {
                 new Menu.Row(() => "PICTURE  " + Choices.Picture.ToString().ToUpperInvariant(), by => Choices.Picture = (Choices.Quality)Mathf.Clamp((int)Choices.Picture + by, 0, 2)),
                 new Menu.Row(() => "BRIGHTNESS  " + Choices.Brightness, by => Choices.Brightness += by),
                 new Menu.Row(() => "LOOK AROUND  " + Choices.Look, by => Choices.Look += by),
+                new Menu.Row(() => "WRITING  " + (Choices.Large ? "LARGE" : "NORMAL"), by => Choices.Large = by > 0),
                 new Menu.Row(() => "SOUND  " + Choices.Sound, by => Choices.Sound += by),
                 new Menu.Row(() => microphone.Row, Ask),
-                new Menu.Row("GO BACK", Close));
+                new Menu.Row("GO BACK", Close)
+            };
+            // A phone has nothing else to play with.
+            if (!Fingers.Phone) rows.Insert(rows.Count - 2, new Menu.Row(() => "PLAY WITH  " + (Choices.WithFingers ? "FINGERS" : "KEYS"), by => Choices.WithFingers = by > 0));
+            menu.Open(rows.ToArray());
         }
 
         void Ask()

@@ -218,6 +218,7 @@ namespace Drawdown.EditorTools
             var (card, cardLines) = Card(screen);
             var (date, dateLines) = Date(screen);
             var menu = List(screen, root.transform);
+            RecorderSetup.Wire(menu, ("above", title.GetComponent<RectTransform>()));
 
             var microphone = EchoSetup.Ask(screen, menu);
             var settings = menu.gameObject.AddComponent<SettingsPage>();
@@ -328,10 +329,7 @@ namespace Drawdown.EditorTools
             var canvas = screen.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 5;
-            var scaler = screen.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600f, 900f);
-            scaler.matchWidthOrHeight = 0.5f;
+            FingerSetup.Fit(screen.GetComponent<CanvasScaler>());
             return screen.transform;
         }
 
@@ -365,7 +363,9 @@ namespace Drawdown.EditorTools
             shade.rectTransform.anchoredPosition = new Vector2(-476f, -4f);
             var words = RecorderSetup.Lettering("Goal", panel, new Vector2(0f, 10f), new Vector2(840f, 21f), RecorderSetup.Bone, 0f, 1.0f);
             shade.Behind(words);
-            RecorderSetup.Lettering("Key", panel, new Vector2(-392f, -22f), new Vector2(56f, 13f), RecorderSetup.Mustard, 0f, 1.1f).Words = "TAB";
+            var below = RecorderSetup.Lettering("Goal, second row", panel, new Vector2(0f, -20f), new Vector2(840f, 21f), RecorderSetup.Bone, 0f, 1.0f);
+            var key = RecorderSetup.Lettering("Key", panel, new Vector2(-392f, -22f), new Vector2(56f, 13f), RecorderSetup.Mustard, 0f, 1.1f);
+            key.Words = "TAB";
             var hint = RecorderSetup.Lettering("Hint", panel, new Vector2(-255f, -22f), new Vector2(200f, 12f), RecorderSetup.Bone, 0f, 0.95f);
             hint.Words = "LOOK IT UP AGAIN";
             var over = RecorderSetup.Panel("Where that is", screen, Vector2.zero, Vector2.zero);
@@ -379,7 +379,7 @@ namespace Drawdown.EditorTools
             var pencil = RecorderSetup.Source("Her pencil", screen.parent, 1f, 10f, 0.32f);
             pencil.spatialBlend = 0f;
             var goal = panel.gameObject.AddComponent<GoalHud>();
-            RecorderSetup.Wire(goal, ("all", Faded(panel)), ("mark", Faded(over)), ("words", words), ("far", far), ("hint", hint), ("ring", ring), ("pencil", pencil), ("wren", wren.transform),
+            RecorderSetup.Wire(goal, ("all", Faded(panel)), ("mark", Faded(over)), ("words", words), ("below", below), ("far", far), ("key", key), ("hint", hint), ("ring", ring), ("pencil", pencil), ("wren", wren.transform),
                 ("writing", Enumerable.Range(1, 3).Select(i => RecorderSetup.Sound("Story/Pencil" + i)).ToArray()));
             return goal;
         }
@@ -388,7 +388,7 @@ namespace Drawdown.EditorTools
         {
             var panel = Corner(screen, name, new Vector2(0.5f, 0f), new Vector2(0f, up), new Vector2(wide, 110f));
             var who = RecorderSetup.Lettering("Who", panel, new Vector2(0f, 46f), new Vector2(500f, tall * 0.76f), RecorderSetup.Mustard, 0.5f, 1.1f);
-            var rows = Enumerable.Range(0, 2).Select(i => RecorderSetup.Lettering("Row " + (i + 1), panel, new Vector2(0f, 12f - i * tall * 1.62f), new Vector2(wide, tall), RecorderSetup.Bone, 0.5f, 0.95f)).ToArray();
+            var rows = Enumerable.Range(0, 3).Select(i => RecorderSetup.Lettering("Row " + (i + 1), panel, new Vector2(0f, 12f - i * tall * 1.62f), new Vector2(wide, tall), RecorderSetup.Bone, 0.5f, 0.95f)).ToArray();
             var numbers = new HandLettering[3];
             var choices = new HandLettering[3];
             for (int i = 0; i < 3; i++)
@@ -399,7 +399,7 @@ namespace Drawdown.EditorTools
             }
             var talk = panel.gameObject.AddComponent<Talk>();
             RecorderSetup.Wire(talk, ("all", Faded(panel)), ("who", who), ("rows", rows), ("numbers", numbers), ("choices", choices));
-            if (waits) RecorderSetup.Wire(talk, ("more", RecorderSetup.Lettering("More", panel, new Vector2(0f, -66f), new Vector2(24f, 16f), RecorderSetup.Mustard, 0.5f, 1.15f)));
+            if (waits) RecorderSetup.Wire(talk, ("more", RecorderSetup.Lettering("More", panel, new Vector2(0f, -66f), new Vector2(110f, 16f), RecorderSetup.Mustard, 0.5f, 1.15f)));
             Colours(talk, ("plain", RecorderSetup.Bone), ("chosen", RecorderSetup.Mustard));
             var settings = new SerializedObject(talk);
             settings.FindProperty("waits").boolValue = waits;
@@ -449,7 +449,7 @@ namespace Drawdown.EditorTools
             var held = group.gameObject.AddComponent<Held>();
             RecorderSetup.Wire(held, ("all", group), ("picture", picture));
             if (!sheTakesIt) return held;
-            var key = RecorderSetup.Lettering("Key", group.transform, new Vector2(460f, -420f), new Vector2(24f, 21f), RecorderSetup.Mustard, 0.5f, 1.15f);
+            var key = RecorderSetup.Lettering("Key", group.transform, new Vector2(420f, -420f), new Vector2(104f, 21f), RecorderSetup.Mustard, 1f, 1.15f);
             var hint = RecorderSetup.Lettering("Hint", group.transform, new Vector2(640f, -420f), new Vector2(300f, 18f), RecorderSetup.Bone, 0f, 1f);
             RecorderSetup.Wire(held, ("key", key), ("hint", hint));
             return held;
@@ -468,6 +468,7 @@ namespace Drawdown.EditorTools
         static CanvasGroup Title(Transform screen)
         {
             var panel = Whole(screen, "Title");
+            panel.gameObject.AddComponent<FromTheEdge>();
             var name = RecorderSetup.Lettering("Name", panel, new Vector2(480f, -66f), new Vector2(820f, 112f), RecorderSetup.Bone, 0f, 0.82f);
             name.Words = "DRAWDOWN";
             var when = RecorderSetup.Lettering("When", panel, new Vector2(480f, -154f), new Vector2(820f, 19f), RecorderSetup.Mustard, 0f, 1f);
@@ -512,21 +513,32 @@ namespace Drawdown.EditorTools
             return (Faded(panel), written.Take(3).ToArray());
         }
 
-        internal static Menu List(Transform screen, Transform sounds, string name = "List", int many = 6, float top = -190f, float apart = 45f)
+        internal static Menu List(Transform screen, Transform sounds, string name = "List", int many = 8, float top = -190f, float apart = 45f)
         {
             var panel = Whole(screen, name);
+            panel.gameObject.AddComponent<FromTheEdge>();
             var rows = Enumerable.Range(0, many).Select(i =>
             {
                 var row = RecorderSetup.Lettering("Choice " + (i + 1), panel, new Vector2(290f, top - i * apart), new Vector2(440f, 25f), RecorderSetup.Bone, 0f, 1.05f);
                 row.rectTransform.anchorMin = row.rectTransform.anchorMax = new Vector2(0f, 0.5f);
                 return row;
             }).ToArray();
+            HandLettering[] AtTheEnd(string sign) => Enumerable.Range(0, many).Select(i =>
+            {
+                var end = RecorderSetup.Lettering(sign + " " + (i + 1), panel, new Vector2(600f, top - i * apart), new Vector2(30f, 30f), RecorderSetup.Bone, 0.5f, 1.05f);
+                end.rectTransform.anchorMin = end.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+                return end;
+            }).ToArray();
             var pencil = RecorderSetup.Source("The pencil for " + name, sounds, 1f, 10f, 0.4f);
             pencil.spatialBlend = 0f;
             pencil.ignoreListenerPause = true;
             var menu = panel.gameObject.AddComponent<Menu>();
-            RecorderSetup.Wire(menu, ("all", Faded(panel)), ("rows", rows), ("pencil", pencil), ("stroke", RecorderSetup.Sound("Story/Stroke")));
+            RecorderSetup.Wire(menu, ("all", Faded(panel)), ("rows", rows), ("less", AtTheEnd("Less")), ("more", AtTheEnd("More")), ("pencil", pencil), ("stroke", RecorderSetup.Sound("Story/Stroke")));
             Colours(menu, ("plain", RecorderSetup.Bone), ("chosen", RecorderSetup.Mustard));
+            var places = new SerializedObject(menu);
+            places.FindProperty("top").floatValue = top;
+            places.FindProperty("apart").floatValue = apart;
+            places.ApplyModifiedPropertiesWithoutUndo();
             return menu;
         }
 

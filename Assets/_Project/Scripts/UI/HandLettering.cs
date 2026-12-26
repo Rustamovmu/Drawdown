@@ -122,7 +122,8 @@ namespace Drawdown
             return (n - Mathf.Floor(n) - 0.5f) * 2f * Shake;
         }
 
-        static void Line(VertexHelper mesh, Vector2 a, Vector2 b, float half, Color32 color)
+        /// <summary>One stroke of the same pen, for whoever draws and does not write.</summary>
+        internal static void Line(VertexHelper mesh, Vector2 a, Vector2 b, float half, Color32 color)
         {
             Vector2 along = (b - a).normalized * half, across = new Vector2(-along.y, along.x);
             // A chisel tip: the ends run past the corner so strokes join up.

@@ -14,8 +14,9 @@ namespace Drawdown
     {
         public enum Guest { Drowned, Dogs, Stag, Giant, Tenant, Echo, Lamplighter, Birds, Deer, Fox, Crows }
 
-        public const string Another = "THAT WAS THAT. TAB CALLS THE NEXT ONE.";
-        const string Waits = "PRESS TAB, AND CHOOSE WHO SHALL COME.", Calls = "CALL SOMETHING";
+        public static string Another => Fingers.On ? "THAT WAS THAT. THE GHOST CALLS THE NEXT ONE." : "THAT WAS THAT. TAB CALLS THE NEXT ONE.";
+        const string Calls = "CALL SOMETHING";
+        static string Waits => Fingers.On ? "TOUCH THE GHOST, AND CHOOSE WHO SHALL COME." : "PRESS TAB, AND CHOOSE WHO SHALL COME.";
         const int Most = 5, Loads = 6, Bandages = 2;
         const float LiesFor = 5f, Aside = 5f, HearsBetter = 1.3f, WalksFaster = 1.25f;
 

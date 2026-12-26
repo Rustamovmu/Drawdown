@@ -6,9 +6,11 @@ namespace Drawdown
     public class GoalHud : MonoBehaviour
     {
         const float Shows = 9f, FadePerSecond = 3f, LettersPerSecond = 24f, Edge = 120f, AboveTheTape = 270f, AboveTheMap = 372f, MapWide = 330f, Head = 1.7f;
+        const float Buttons = 580f, UnderTheMap = 220f, Larger = 1.33f;
+        const int LargeRow = 30;
 
         [SerializeField] CanvasGroup all, mark;
-        [SerializeField] HandLettering words, far, hint;
+        [SerializeField] HandLettering words, below, far, key, hint;
         [SerializeField] RectTransform ring;
         [SerializeField] AudioSource pencil;
         [SerializeField] AudioClip[] writing = new AudioClip[0];
@@ -16,10 +18,12 @@ namespace Drawdown
 
         Transform place;
         Camera eye;
-        float since = 99f;
+        string goal = "";
+        Vector2 usual;
+        float usualAt, since = 99f;
         int times;
 
-        public string Words => words.Words;
+        public string Words => goal;
         public Transform Place => place;
         /// <summary>What the key beside it does.</summary>
         public string Hint { get => hint.Words; set => hint.Words = value; }
@@ -29,11 +33,12 @@ namespace Drawdown
         public bool Quiet { get; set; }
         public bool Shown => Words != "" && !Quiet && (Asked || since < Shows);
 
-        public void Aim(string goal, Transform where)
+        public void Aim(string what, Transform where)
         {
             place = where;
-            if (goal == words.Words) return;
-            words.Words = goal;
+            if (what == goal) return;
+            goal = what;
+            Write();
             since = 0f;
             if (goal != "" && writing.Length > 0) pencil.PlayOneShot(writing[times++ % writing.Length]);
         }
@@ -41,11 +46,52 @@ namespace Drawdown
         /// <summary>Shows it once more, as when she has just come back.</summary>
         public void Remind() => since = Mathf.Min(since, 2f);
 
+        /// <summary>Where the ring is drawn, from the middle of a screen of this size: never on what stands in the corners, nor under a thumb.</summary>
+        /// <param name="seen">Where the place is, from the middle, in shares of the screen.</param>
+        public static Vector2 Within(Vector2 seen, Vector2 size, bool fingers)
+        {
+            Vector2 half = size * 0.5f - Vector2.one * Edge, at = Vector2.Scale(seen, size);
+            at.x = Mathf.Clamp(at.x, -half.x, fingers ? size.x * 0.5f - Buttons : half.x);
+            bool left = at.x < MapWide + 40f - size.x * 0.5f;
+            float least = fingers ? Edge : left ? AboveTheMap : AboveTheTape, most = fingers && left ? half.y - UnderTheMap : half.y;
+            return new Vector2(at.x, Mathf.Clamp(at.y, least - size.y * 0.5f, most));
+        }
+
+        void Awake()
+        {
+            usual = words.rectTransform.sizeDelta;
+            usualAt = words.rectTransform.anchoredPosition.y;
+        }
+
+        void OnEnable()
+        {
+            Fingers.Changed += Write;
+            Write();
+        }
+
+        void OnDisable() => Fingers.Changed -= Write;
+
+        /// <summary>Large letters need two rows, and fingers no key to look it up: it stands on the map.</summary>
+        void Write()
+        {
+            string[] rows = Choices.Large ? Lines.Wrap(goal, LargeRow, 2) : new[] { goal };
+            words.Words = rows[0];
+            below.Words = rows.Length > 1 ? rows[1] : "";
+            Vector2 box = Choices.Large ? new Vector2(usual.x, usual.y * Larger) : usual;
+            words.rectTransform.sizeDelta = below.rectTransform.sizeDelta = box;
+            below.rectTransform.anchoredPosition = new Vector2(0f, usualAt - box.y * 1.45f);
+            float down = rows.Length > 1 ? box.y * 1.45f : 0f;
+            foreach (RectTransform one in new[] { key.rectTransform, hint.rectTransform }) one.anchoredPosition = new Vector2(one.anchoredPosition.x, usualAt - 32f - down);
+            key.enabled = hint.enabled = !Fingers.On;
+        }
+
         void LateUpdate()
         {
             float dt = Menu.Passing;
             since += Time.deltaTime;
-            words.Written = Mathf.FloorToInt(since * LettersPerSecond);
+            int letters = Mathf.FloorToInt(since * LettersPerSecond);
+            words.Written = letters;
+            below.Written = letters - words.Words.Length;
             all.alpha = Mathf.MoveTowards(all.alpha, Shown ? 1f : 0f, FadePerSecond * dt);
             mark.alpha = Mathf.MoveTowards(mark.alpha, Shown && place != null ? 1f : 0f, FadePerSecond * dt);
             if (place == null || mark.alpha <= 0f) return;
@@ -55,11 +101,7 @@ namespace Drawdown
             Vector3 seen = eye.WorldToViewportPoint(place.position + Vector3.up * Head);
             Vector2 size = ((RectTransform)ring.parent).rect.size, at = new Vector2(seen.x - 0.5f, seen.y - 0.5f);
             if (seen.z < 0f) at = new Vector2(at.x > 0f ? -1f : 1f, -0.3f); // behind her: she has to turn round
-            Vector2 half = size * 0.5f - Vector2.one * Edge;
-            at = Vector2.Scale(at, size);
-            at.x = Mathf.Clamp(at.x, -half.x, half.x);
-            float least = at.x < MapWide + 40f - size.x * 0.5f ? AboveTheMap : AboveTheTape;
-            ring.anchoredPosition = new Vector2(at.x, Mathf.Clamp(at.y, least - size.y * 0.5f, half.y));
+            ring.anchoredPosition = Within(at, size, Fingers.On);
             float metres = Vector3.Distance(wren.position, place.position);
             far.Words = metres > 6f ? Mathf.RoundToInt(metres) + " M" : "";
         }

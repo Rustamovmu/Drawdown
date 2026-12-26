@@ -15,7 +15,7 @@ namespace Drawdown
 
         [SerializeField] CanvasGroup all;
         [SerializeField] HandLettering who, more;
-        [SerializeField] HandLettering[] rows = new HandLettering[2], numbers = new HandLettering[3], choices = new HandLettering[3];
+        [SerializeField] HandLettering[] rows = new HandLettering[3], numbers = new HandLettering[3], choices = new HandLettering[3];
         [SerializeField] Color plain = Color.white, chosen = Color.yellow;
         [Tooltip("Face to face she says when to go on.")]
         [SerializeField] bool waits;
@@ -23,7 +23,12 @@ namespace Drawdown
         [SerializeField] AudioSource keys, bed;
         [SerializeField] AudioClip pressed, released;
 
-        float shownFor, stays;
+        const float LargeAnswers = 190f, LargeApart = 78f, LargeLetters = 28f, AnswerTall = 66f, Aside = 260f; // on a screen of 1600 by 900
+
+        Caption caption;
+        Vector2[] answersAt;
+        Vector2 answersWide;
+        float shownFor, stays, numbersAt;
         bool onScreen, onAir, hungUp;
         int picked = -1, letters;
 
@@ -36,6 +41,49 @@ namespace Drawdown
         public bool Quiet { get; set; }
         /// <summary>Somebody begins to say something that takes about so many seconds.</summary>
         public event Action<string, float> Speaks;
+
+        void Awake()
+        {
+            caption = new Caption(who, rows);
+            answersAt = Array.ConvertAll(choices, c => c.rectTransform.anchoredPosition);
+            answersWide = choices[0].rectTransform.sizeDelta;
+            numbersAt = numbers[0].rectTransform.anchoredPosition.x;
+        }
+
+        void OnEnable()
+        {
+            Fingers.Changed += Lay;
+            Lay();
+        }
+
+        void OnDisable() => Fingers.Changed -= Lay;
+
+        /// <summary>The answers have to be far enough apart for a finger.</summary>
+        void Lay()
+        {
+            bool large = Drawdown.Choices.Large || Fingers.On;
+            float aside = large ? Aside : 0f;
+            for (int i = 0; i < choices.Length; i++)
+            {
+                float up = large ? LargeAnswers + (choices.Length - 1 - i) * LargeApart : answersAt[i].y;
+                choices[i].rectTransform.anchoredPosition = new Vector2(answersAt[i].x + aside, up);
+                choices[i].rectTransform.sizeDelta = large ? new Vector2(answersWide.x * 1.3f, LargeLetters) : answersWide;
+                numbers[i].rectTransform.anchoredPosition = new Vector2(numbersAt + aside, up);
+            }
+        }
+
+        /// <summary>Which answer is there on the screen, or less than nothing.</summary>
+        public int AnswerAt(Vector2 dots)
+        {
+            for (int i = 0; i < Choices.Length && i < choices.Length; i++)
+            {
+                RectTransform box = choices[i].rectTransform;
+                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(box, dots, null, out Vector2 at)) continue;
+                float tall = Mathf.Max(box.rect.height, Drawdown.Choices.Large || Fingers.On ? AnswerTall : 0f);
+                if (Mathf.Abs(at.x) < box.rect.width * 0.5f && Mathf.Abs(at.y) < tall * 0.5f) return i;
+            }
+            return -1;
+        }
 
         // ---- what Yarn Spinner asks for ----
 
@@ -85,9 +133,7 @@ namespace Drawdown
         {
             Speaker = speaker.ToUpperInvariant();
             Words = words.ToUpperInvariant();
-            who.Words = Speaker;
-            string[] parts = Lines.Wrap(Words, Lines.RowLength);
-            for (int i = 0; i < rows.Length; i++) rows[i].Words = i < parts.Length ? parts[i] : "";
+            caption.Write(Speaker, Words);
             letters = Words.Length;
             shownFor = 0f;
             stays = seconds;
@@ -115,7 +161,7 @@ namespace Drawdown
 
         public void Pick(int choice)
         {
-            if (Choosing && choice >= 0 && choice < Choices.Length && shownFor >= NotBefore) picked = choice;
+            if (Choosing && choice >= 0 && choice < Choices.Length && shownFor >= NotBefore) picked = Selected = choice;
         }
 
         /// <summary>In the middle of a sentence. What is left of the talk runs through without a word.</summary>
@@ -145,13 +191,12 @@ namespace Drawdown
             all.alpha = Mathf.MoveTowards(all.alpha, (onScreen || Choosing) && !Quiet ? 1f : 0f, FadePerSecond * Menu.Passing);
 
             int written = Mathf.FloorToInt(shownFor * LettersPerSecond);
-            rows[0].Written = Choosing ? int.MaxValue : written;
-            rows[1].Written = Choosing ? int.MaxValue : written - rows[0].Words.Length;
-            if (more != null) more.Words = waits && onScreen && !Choosing && written > letters ? "E" : "";
+            caption.Written(Choosing ? 9999 : written);
+            if (more != null) more.Words = waits && onScreen && !Choosing && written > letters ? Fingers.On ? "TOUCH" : "E" : "";
             for (int i = 0; i < choices.Length; i++)
             {
                 bool there = i < Choices.Length;
-                numbers[i].Words = there ? (i + 1).ToString() : "";
+                numbers[i].Words = there && !Fingers.On ? (i + 1).ToString() : "";
                 choices[i].Words = there ? Choices[i] : "";
                 choices[i].color = i == Selected ? chosen : plain;
             }

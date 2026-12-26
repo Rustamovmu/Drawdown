@@ -11,7 +11,7 @@ namespace Drawdown
 
         [SerializeField] CanvasGroup all;
         [SerializeField] MapPage page;
-        [SerializeField] HandLettering where;
+        [SerializeField] HandLettering where, key;
         [SerializeField] Rider wren;
         [SerializeField] GoalHud goal;
         [SerializeField] Crossing crossing;
@@ -35,6 +35,7 @@ namespace Drawdown
         {
             all.alpha = Wanted ? 1f : 0f;
             if (!Wanted) return;
+            key.enabled = !Fingers.On; // whoever has fingers touches it
             Vector3 her = wren.transform.position;
             float wants = wren.Riding != null ? Mathf.Lerp(OnFoot, Driving, Mathf.Abs(wren.Riding.Speed) / FastEnough) : OnFoot;
             across = Mathf.MoveTowards(across, wants, Widens * Time.deltaTime);

@@ -59,6 +59,9 @@ namespace Drawdown
         public Vector3 Mark { get; private set; }
         public Weapon[] Rack => rack;
 
+        /// <summary>She aims, and in the middle of the picture is something that can be hit.</summary>
+        public bool OnTarget { get; private set; }
+
         /// <summary>A shot has left the barrel, or a swing has begun.</summary>
         public event Action<Weapon, int> Fired;
         /// <summary>One bullet, pellet or blow ends here. The collider is what it hit.</summary>
@@ -241,12 +244,14 @@ namespace Drawdown
         /// <summary>Finds the point in the middle of the picture, and who stands there.</summary>
         void Look()
         {
-            Lowered = false;
+            Lowered = OnTarget = false;
             if (InHand == null) return;
             // What stands between the camera and her does not count: she is the one who aims.
             float skip = Mathf.Max(0f, Vector3.Dot(transform.position + Vector3.up * Shoulder - eye, look));
             Vector3 from = eye + look * skip;
-            Mark = First(from, look, Furthest, out RaycastHit there) ? there.point : from + look * Furthest;
+            bool something = First(from, look, Furthest, out RaycastHit there);
+            Mark = something ? there.point : from + look * Furthest;
+            OnTarget = something && Aiming && there.collider.GetComponentInParent<ITakesAHit>() != null;
             if (!wantsToAim && !Striking) return;
             Vector3 sight = Sight;
             if (InHand.Can.Swings)

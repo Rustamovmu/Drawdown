@@ -98,11 +98,22 @@ namespace Drawdown.Tests
             drowned.y = 2f * Lake.Full - drowned.y;
             Vector3 onTheWater = Vector3.Lerp(eye, drowned, (eye.y - Lake.Full) / (eye.y - drowned.y));
             Rect there = Around(Eye.WorldToViewportPoint(onTheWater));
-            yield return Wait(0.2f);
-            float with = Red(screen, there);
+            // Waves tear what they mirror, so one moment says little. A whole second does.
+            const int looks = 8;
+            float with = 0f, without = 0f;
+            for (int i = 0; i < looks; i++)
+            {
+                yield return Wait(0.13f);
+                with += Red(screen, there) / looks;
+            }
             ball.SetActive(false);
-            yield return Wait(0.2f);
-            Assert.Greater(with, Red(screen, there) + 0.12f, "nothing red in the water");
+            for (int i = 0; i < looks; i++)
+            {
+                yield return Wait(0.13f);
+                without += Red(screen, there) / looks;
+            }
+            Debug.Log($"[wren] red in the water: {with:F2} with the ball, {without:F2} without");
+            Assert.Greater(with, without + 0.12f, "nothing red in the water");
         }
 
         [UnityTest]

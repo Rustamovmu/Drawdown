@@ -82,8 +82,10 @@ namespace Drawdown
             Show(3, carrier.Holding ? "Q" : "", carrier.Holding ? "THROW" : "");
         }
 
+        /// <summary>For fingers the buttons themselves say it.</summary>
         void Show(int row, string key, string hint)
         {
+            if (Fingers.On) key = hint = "";
             keys[row].Words = key;
             hints[row].Words = hint;
         }

@@ -35,12 +35,20 @@ namespace Drawdown
         const float FadePerSecond = 4f;
 
         [SerializeField] CanvasGroup all;
-        [SerializeField] HandLettering[] rows = new HandLettering[6];
+        [SerializeField] HandLettering[] rows = new HandLettering[8];
+        [Tooltip("At the end of a row for something that can be less or more.")]
+        [SerializeField] HandLettering[] less = new HandLettering[8], more = new HandLettering[8];
+        [Tooltip("Where the first row is, and how far the next one below it.")]
+        [SerializeField] float top = -190f, apart = 45f;
+        [Tooltip("What stands above the list goes up when the list is long. There may be nothing.")]
+        [SerializeField] RectTransform above;
         [SerializeField] Color plain = Color.white, chosen = Color.yellow;
         [SerializeField] AudioSource pencil;
         [SerializeField] AudioClip stroke;
 
         Row[] list = new Row[0];
+        Rect[] places = new Rect[0];
+        float letters, wide;
         Vector2 lastPointer;
 
         public bool IsOpen => list.Length > 0;
@@ -51,12 +59,66 @@ namespace Drawdown
         /// <summary>Seconds since the last frame, also for what has to fade while time stands still.</summary>
         public static float Passing => Time.timeScale > 0f ? Time.deltaTime : Time.unscaledDeltaTime;
 
-        void Awake() => all.alpha = 0f;
+        const float Left = 70f, Lowest = -415f, Wide = 560f, Signs = 120f; // the list for a mouse
+        const float LargeLowest = -400f, LargeWide = 700f, LargeApart = 70f, LargeSigns = 190f, LargeLetters = 32f, Clear = 18f;
+        const int InOneColumn = 9;
+
+        /// <summary>
+        /// Where the rows are, from the middle of the left edge: as far down as they were made for, and higher if there are many of them.
+        /// Large ones are far enough apart for a finger, and a long list of them has two columns.
+        /// </summary>
+        public static Rect[] Lay(int many, bool large, float top, float apart)
+        {
+            bool two = large && many > InOneColumn;
+            int each = two ? (many + 1) / 2 : many;
+            float wide = large ? two ? LargeWide * 0.8f : LargeWide : Wide;
+            if (large) apart = LargeApart;
+            top = Mathf.Max(top, (large ? LargeLowest : Lowest) + (each - 1) * apart);
+            var rows = new Rect[many];
+            for (int i = 0; i < many; i++) rows[i] = new Rect(Left + i / each * (wide + 20f), top - i % each * apart - apart * 0.47f, wide, apart * 0.94f);
+            return rows;
+        }
+
+        void Awake()
+        {
+            all.alpha = 0f;
+            letters = rows[0].rectTransform.rect.height;
+            wide = rows[0].rectTransform.rect.width;
+        }
+
+        void OnEnable() => Fingers.Changed += Stand;
+        void OnDisable() => Fingers.Changed -= Stand;
+
+        static bool Big => Choices.Large || Fingers.On;
+
+        void Stand()
+        {
+            if (!IsOpen) return; // the words stay where they are while they fade
+            places = Lay(list.Length, Big, top, apart);
+            for (int i = 0; i < list.Length && i < rows.Length; i++)
+            {
+                Rect place = places[i];
+                bool either = list[i].Chosen == null;
+                float signs = Big ? LargeSigns : Signs, room = Big ? place.width - (either ? signs : 0f) : wide;
+                Put(rows[i], place.xMin + room * 0.5f, place.center.y, room, Big ? LargeLetters : letters);
+                float tall = (Big ? LargeLetters : letters) * 1.25f;
+                Put(less[i], place.xMax - signs * 0.76f, place.center.y, tall, tall);
+                Put(more[i], place.xMax - signs * 0.26f, place.center.y, tall, tall);
+            }
+            if (above != null) above.anchoredPosition = new Vector2(above.anchoredPosition.x, places[0].center.y - top + (Big ? Clear : 0f));
+        }
+
+        static void Put(HandLettering words, float x, float y, float wide, float tall)
+        {
+            words.rectTransform.anchoredPosition = new Vector2(x, y);
+            words.rectTransform.sizeDelta = new Vector2(wide, tall);
+        }
 
         public void Open(params Row[] choices)
         {
             list = choices;
             Selected = 0;
+            Stand();
         }
 
         /// <summary>Back on the row that starts with these words.</summary>
@@ -70,14 +132,19 @@ namespace Drawdown
         public void Tick(MenuKeys keys)
         {
             if (!IsOpen) return;
-            int over = Under(keys.Pointer);
-            // The mouse only takes over when it moves.
-            if (over >= 0 && (keys.Pointer - lastPointer).sqrMagnitude > 1f) Go(over);
+            int over = Under(keys.Pointer, out int by);
+            // The mouse only takes over when it moves, and a finger when it comes down.
+            if (over >= 0 && ((keys.Pointer - lastPointer).sqrMagnitude > 1f || Fingers.Tapped)) Go(over);
             lastPointer = keys.Pointer;
             if (keys.UpOrDown != 0) Go((Selected + keys.UpOrDown + list.Length) % list.Length);
             Row row = list[Selected];
             if (keys.LeftOrRight != 0) row.Changed?.Invoke(keys.LeftOrRight);
-            if (keys.Choose || keys.Click && over == Selected) Choose();
+            if (keys.Choose) Choose();
+            else if (keys.Click && over == Selected)
+            {
+                if (row.Chosen == null) row.Changed?.Invoke(by);
+                else row.Chosen();
+            }
         }
 
         public void Choose()
@@ -95,10 +162,20 @@ namespace Drawdown
             pencil.PlayOneShot(stroke, 0.5f);
         }
 
-        int Under(Vector2 pointer)
+        /// <param name="by">Less than nothing on the sign for less, and more everywhere else.</param>
+        int Under(Vector2 pointer, out int by)
         {
-            for (int i = 0; i < list.Length && i < rows.Length; i++)
-                if (RectTransformUtility.RectangleContainsScreenPoint(rows[i].rectTransform, pointer)) return i;
+            by = 1;
+            var panel = (RectTransform)transform;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(panel, pointer, null, out Vector2 at)) return -1;
+            at -= new Vector2(panel.rect.xMin, panel.rect.center.y);
+            for (int i = 0; i < places.Length && i < rows.Length; i++)
+            {
+                if (!places[i].Contains(at)) continue;
+                float signs = Big ? LargeSigns : Signs, beforeTheEnd = places[i].xMax - at.x;
+                if (beforeTheEnd > signs * 0.5f && beforeTheEnd < signs) by = -1;
+                return i;
+            }
             return -1;
         }
 
@@ -110,7 +187,10 @@ namespace Drawdown
             {
                 bool there = i < list.Length;
                 rows[i].Words = there ? list[i].Words() : "";
-                rows[i].color = i == Selected ? chosen : plain;
+                rows[i].color = less[i].color = more[i].color = i == Selected ? chosen : plain;
+                bool either = there && list[i].Chosen == null;
+                less[i].Words = either ? "-" : "";
+                more[i].Words = either ? "+" : "";
             }
         }
     }

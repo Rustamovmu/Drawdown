@@ -33,7 +33,7 @@ namespace Drawdown
             if (hint != null)
             {
                 hint.Words = sheet.hint;
-                key.Words = sheet.hint == "" ? "" : "E";
+                key.Words = sheet.hint == "" ? "" : Fingers.On ? "TOUCH" : "E";
             }
             Set(true);
         }

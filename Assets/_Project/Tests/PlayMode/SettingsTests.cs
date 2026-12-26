@@ -16,7 +16,7 @@ namespace Drawdown.Tests
         public IEnumerator TheTitleLeadsThereAndBack()
         {
             yield return Choose("SETTINGS");
-            CollectionAssert.AreEqual(new[] { "PICTURE  HIGH", "BRIGHTNESS  5", "LOOK AROUND  5", "SOUND  10", "YOUR VOICE  OFF", "GO BACK" }, Rows());
+            CollectionAssert.AreEqual(new[] { "PICTURE  HIGH", "BRIGHTNESS  5", "LOOK AROUND  5", "WRITING  NORMAL", "SOUND  10", "PLAY WITH  KEYS", "YOUR VOICE  OFF", "GO BACK" }, Rows());
             yield return Choose("GO BACK");
             Assert.AreEqual("START", chapter.Menu.WordsOf(0));
             Assert.AreEqual("SETTINGS", chapter.Menu.WordsOf(chapter.Menu.Selected), "one has to look for the place again");
@@ -88,11 +88,12 @@ namespace Drawdown.Tests
         {
             yield return Choose("SETTINGS");
             yield return Press(Key.A);
-            for (int row = 1; row < 4; row++)
+            for (int row = 1; row < 5; row++)
             {
                 yield return Press(Key.S);
-                yield return Press(Key.A);
+                yield return Press(row == 3 ? Key.D : Key.A); // all of them less, only the writing larger
             }
+            Assert.IsTrue(Choices.Large);
             Assert.AreEqual(0.81f, AudioListener.volume, 0.001f);
             Assert.AreEqual(0.8f, PlayerInputReader.LookSpeed, 0.001f);
             string[] before = Rows();
@@ -105,6 +106,7 @@ namespace Drawdown.Tests
             Assert.AreEqual(0.8f, PlayerInputReader.LookSpeed, 0.001f);
             Assert.AreEqual("Medium", QualitySettings.names[QualitySettings.GetQualityLevel()]);
             Assert.Less(Lift(), -0.03f);
+            Assert.IsTrue(Choices.Large, "small letters again");
         }
 
         [UnityTest]

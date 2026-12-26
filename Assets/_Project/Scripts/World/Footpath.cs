@@ -7,7 +7,7 @@ namespace Drawdown
     /// <summary>The way from here to there over the map of where one can walk. Without a map it is a straight line.</summary>
     public class Footpath
     {
-        const float MapReach = 40f, TownReach = 3f, WayOut = 12f, Rounds = 0.4f, AtIt = 0.12f, Rim = 0.25f, NewerIsBetter = 1f, CloseBy = 1.5f;
+        const float MapReach = 40f, TownReach = 3f, WayOut = 12f, Rounds = 0.4f, AtIt = 0.12f, Rim = 0.25f, NewerIsBetter = 1f, CloseBy = 1.5f, Slides = 0.3f;
 
         /// <summary>The number of the map of today's streets. The Lamplighter, and those who stand in the mud, do not have it: they stay by the lake.</summary>
         public const int Streets = 3;
@@ -20,7 +20,7 @@ namespace Drawdown
 
         NavMeshPath path;
         Vector3[] corners = new Vector3[0];
-        Vector3 goal;
+        Vector3 goal, stands;
         int corner, map; // which of the maps it has found its way on
 
         /// <summary>
@@ -54,6 +54,7 @@ namespace Drawdown
         /// <summary>The next place to walk to.</summary>
         public Vector3 Next(Vector3 from, Vector3 to)
         {
+            stands = from;
             bool leaves = knowsTheStreets && Beyond(to);
             if (leaves && Beyond(from))
             {
@@ -94,8 +95,18 @@ namespace Drawdown
         public Vector3 Keeps(Vector3 to, LayerMask ground)
         {
             if (!knowsTheStreets || corners.Length < 2 || Beyond(to) || !NavMesh.SamplePosition(to, out NavMeshHit on, 0.6f, map)) return OnGround(to, ground, knowsTheStreets);
-            return Down(on.position, ground);
+            return Down(Blocked(to, on.position) ? OverTheCorner((to - stands).magnitude) : on.position, ground);
         }
+
+        /// <summary>It has cut the last corner so closely that the edge of the map lies across its way.</summary>
+        bool Blocked(Vector3 to, Vector3 on)
+        {
+            float wants = Flat(to - stands).magnitude, off = Flat(corners[Mathf.Min(corner, corners.Length) - 1] - stands).magnitude;
+            return wants > 0.001f && off > 0.01f && off < Rounds + AtIt && Flat(on - stands).magnitude < wants * Slides;
+        }
+
+        /// <summary>From the corner itself the next piece of the way is free.</summary>
+        Vector3 OverTheCorner(float step) => Vector3.MoveTowards(stands, corners[Mathf.Min(corner, corners.Length) - 1], step);
 
         /// <summary>As close to it as the map allows.</summary>
         public bool There(Vector3 from, Vector3 to, float within) => Flat(to - from).magnitude < within

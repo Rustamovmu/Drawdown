@@ -35,7 +35,7 @@ namespace Drawdown.Tests
         public void ItsNameAndNumberAreThere()
         {
             Assert.AreEqual("Drawdown", PlayerSettings.productName);
-            StringAssert.IsMatch(@"^0\.12\.\d+$", PlayerSettings.bundleVersion);
+            StringAssert.IsMatch(@"^0\.13\.\d+$", PlayerSettings.bundleVersion);
         }
     }
 }
