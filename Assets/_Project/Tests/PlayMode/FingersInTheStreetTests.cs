@@ -7,6 +7,7 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -299,6 +300,279 @@ namespace Drawdown.Tests
         {
             var box = (RectTransform)GameObject.Find(name).transform;
             return box.TransformPoint(box.rect.center);
+        }
+
+        // ---- several at once ----
+
+        /// <summary>How often each button has gone down, whoever or whatever pressed it, and how often a list was told of a touch.</summary>
+        class Presses : MonoBehaviour
+        {
+            readonly Dictionary<FingerKey, int> many = new Dictionary<FingerKey, int>();
+            public int Taps { get; private set; }
+            public int this[FingerKey key] => many.TryGetValue(key, out int n) ? n : 0;
+            public override string ToString() => string.Join(", ", many.Select(m => m.Key + " " + m.Value));
+
+            void LateUpdate()
+            {
+                if (Fingers.Tapped) Taps++;
+                foreach (ButtonControl one in InputSystem.GetDevice<FingerPad>().allControls.OfType<ButtonControl>())
+                    if (System.Enum.TryParse(one.name, true, out FingerKey key) && one.wasPressedThisFrame) many[key] = this[key] + 1;
+            }
+        }
+
+        static Presses Counted() => new GameObject("Counts").AddComponent<Presses>();
+
+        IEnumerator Walk(int thumb)
+        {
+            Vector2 at = Whole * new Vector2(0.15f, 0.3f);
+            Down(thumb, at);
+            yield return null;
+            Drag(thumb, at + Vector2.up * (ThumbStick.Reach * fingers.Scale));
+            yield return Wait(0.3f);
+        }
+
+        /// <summary>The first real hands found everything pressing itself: a touch that has ended stays in its place until another one needs it, and only the last of them was remembered.</summary>
+        [UnityTest]
+        public IEnumerator WhatIsTouchedOnceHappensOnceAlsoWithBothThumbs()
+        {
+            yield return Playing();
+            Presses presses = Counted();
+            yield return Walk(1);
+            Down(2, Of(FingerKey.Jump));
+            yield return Wait(0.1f);
+            Up(2);
+            yield return Wait(0.2f);
+            Up(1);
+            yield return Wait(2f);
+            Assert.AreEqual(1, presses[FingerKey.Jump], "she goes on jumping by herself: " + presses);
+            Assert.AreEqual(2, presses.Taps, "one for each thumb");
+            Assert.IsEmpty(Fingers.Now, "nobody touches it any more");
+        }
+
+        [UnityTest]
+        public IEnumerator FiveFingersAtOnceAndEachButtonGoesDownOnce()
+        {
+            yield return Playing();
+            Presses presses = Counted();
+            FingerKey[] keys = { FingerKey.Jump, FingerKey.Kick, FingerKey.Sneak, FingerKey.Torch, FingerKey.Draw };
+            Vector2[] at = keys.Select(Of).ToArray();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                Down(i + 1, at[i]);
+                yield return null;
+            }
+            yield return Wait(0.2f);
+            foreach (int i in new[] { 2, 0, 4, 1, 3 })
+            {
+                Up(i + 1);
+                yield return null;
+            }
+            yield return Wait(2f);
+            foreach (FingerKey key in keys) Assert.AreEqual(1, presses[key], key + ", of all: " + presses);
+            Assert.IsEmpty(Fingers.Now, "nobody touches it any more");
+            yield return Touch(FingerKey.Jump);
+            yield return Wait(1f);
+            Assert.AreEqual(2, presses[FingerKey.Jump], "the next touch wakes the old ones: " + presses);
+            foreach (FingerKey key in keys.Skip(1)) Assert.AreEqual(1, presses[key], key + " was woken by the next touch, of all: " + presses);
+        }
+
+        /// <summary>A phone gives the number of a finger that has gone to the next one, and a tap can be over before the next picture.</summary>
+        [UnityTest]
+        public IEnumerator NoTapIsTooQuick()
+        {
+            yield return Playing();
+            Presses presses = Counted();
+            Vector2 at = Of(FingerKey.Torch);
+            for (int i = 0; i < 4; i++)
+            {
+                Down(1, at);
+                Up(1);
+                yield return Wait(0.15f);
+            }
+            Assert.AreEqual(4, presses[FingerKey.Torch], "taps that were over at once");
+            Down(1, at);
+            yield return Wait(0.1f);
+            Up(1);
+            Down(1, at);
+            yield return Wait(0.1f);
+            Up(1);
+            yield return Wait(0.3f);
+            Assert.AreEqual(6, presses[FingerKey.Torch], "down again in the same picture");
+            Down(1, at);
+            yield return Wait(0.1f);
+            Up(1);
+            Down(1, at);
+            Up(1);
+            yield return Wait(0.3f);
+            Assert.AreEqual(8, presses[FingerKey.Torch], "down and up again in the same picture");
+        }
+
+        /// <summary>Five fingers come and go wherever they like, also on buttons that others hold, also on the stick and on nothing.</summary>
+        [UnityTest]
+        public IEnumerator HoweverWildlySomebodyPlaysNothingIsPressedThatNobodyTouched()
+        {
+            yield return Playing();
+            Presses presses = Counted();
+            FingerKey[] keys = { FingerKey.Jump, FingerKey.Kick, FingerKey.Sneak, FingerKey.Torch };
+            Vector2[] places = keys.Select(Of).Concat(new[] { Whole * new Vector2(0.15f, 0.3f), Whole * new Vector2(0.6f, 0.65f) }).ToArray();
+            var dice = new System.Random(1987);
+            var on = new Dictionary<int, int>();
+            var wanted = new int[places.Length];
+            var inThisPicture = new HashSet<int>();
+            int touches = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                int finger = dice.Next(1, 6);
+                bool goes = on.TryGetValue(finger, out int place);
+                if (!goes) place = dice.Next(places.Length);
+                if (!inThisPicture.Add(place) || dice.Next(3) == 0) // two things at once, but not on the same button: nobody could say which was first
+                {
+                    yield return null;
+                    inThisPicture.Clear();
+                    inThisPicture.Add(place);
+                }
+                if (goes)
+                {
+                    on.Remove(finger);
+                    Up(finger);
+                    continue;
+                }
+                if (!on.ContainsValue(place)) wanted[place]++;
+                on[finger] = place;
+                Down(finger, places[place]);
+                touches++;
+            }
+            yield return null;
+            foreach (int finger in on.Keys.ToArray()) Up(finger);
+            yield return Wait(1f);
+            for (int i = 0; i < keys.Length; i++) Assert.AreEqual(wanted[i], presses[keys[i]], keys[i] + " after " + touches + " touches, of all: " + presses);
+            Assert.IsEmpty(Fingers.Now, "nobody touches it any more");
+        }
+
+        /// <summary>When a picture takes long, more than one tap can fall into it.</summary>
+        [UnityTest]
+        public IEnumerator TapsWhileThePictureStandsStillAreNotLost()
+        {
+            yield return Playing();
+            Presses presses = Counted();
+            FingerKey[] keys = { FingerKey.Torch, FingerKey.Sneak, FingerKey.Kick };
+            Vector2[] at = keys.Select(Of).ToArray();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                Down(1, at[i]);
+                Up(1);
+            }
+            yield return Wait(1f);
+            foreach (FingerKey key in keys) Assert.AreEqual(1, presses[key], key + ", of all: " + presses);
+        }
+
+        /// <summary>A broad thumb can be two touches for the glass.</summary>
+        [UnityTest]
+        public IEnumerator TwoFingersOnOneButtonAreOnePressUntilBothHaveGone()
+        {
+            yield return Playing();
+            Presses presses = Counted();
+            Vector2 at = Of(FingerKey.Kick);
+            Down(1, at);
+            yield return Wait(0.1f);
+            Down(2, at + Vector2.one * (12f * fingers.Scale));
+            yield return Wait(0.2f);
+            Up(1);
+            yield return Wait(0.2f);
+            Assert.AreEqual(1, presses[FingerKey.Kick], "one of them still lies there");
+            Up(2);
+            yield return Wait(1f);
+            Assert.AreEqual(1, presses[FingerKey.Kick], "both have gone");
+            yield return Touch(at);
+            yield return Wait(0.3f);
+            Assert.AreEqual(2, presses[FingerKey.Kick], "and here is the next one");
+        }
+
+        [UnityTest]
+        public IEnumerator WhoeverFightsWithBothThumbsIsHeardEachTime()
+        {
+            yield return Playing();
+            Presses presses = Counted();
+            var struggle = wren.GetComponent<Struggle>();
+            Assert.IsTrue(struggle.Seize(new Hand()));
+            yield return Wait(0.1f);
+            Vector2 left = Whole * new Vector2(0.2f, 0.4f), right = Whole * new Vector2(0.7f, 0.5f);
+            Down(1, left);
+            yield return Wait(0.1f);
+            Down(2, right);
+            yield return Wait(0.1f);
+            Up(1);
+            yield return Wait(0.1f);
+            Down(1, left);
+            yield return Wait(0.1f);
+            Up(2);
+            yield return Wait(0.1f);
+            Down(2, right);
+            yield return Wait(0.1f);
+            Assert.AreEqual(4, presses[FingerKey.Strike], "the one comes down before the other has gone");
+            Assert.Greater(struggle.Share, 0.5f);
+            Up(1);
+            Up(2);
+            yield return Wait(0.3f);
+            Assert.AreEqual(4, presses[FingerKey.Strike], "nobody fights any more");
+            struggle.Over();
+        }
+
+        [UnityTest]
+        public IEnumerator AListIsNotTouchedByFingersThatHaveGone()
+        {
+            yield return Playing();
+            Vector2 pause = Of(FingerKey.Stop), jump = Of(FingerKey.Jump);
+            yield return Touch(pause);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsTrue(chapter.Paused);
+            Vector2 on = Written("GO ON");
+            yield return Touch(on);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsFalse(chapter.Paused);
+            yield return Wait(0.5f);
+            Presses presses = Counted();
+            Down(1, on);
+            Down(2, jump);
+            yield return null;
+            Down(3, pause);
+            yield return null;
+            yield return null;
+            for (int i = 1; i <= 3; i++)
+            {
+                Up(i);
+                yield return null;
+            }
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.IsTrue(chapter.Paused, "it goes on by itself");
+            Assert.LessOrEqual(presses.Taps, 3);
+            yield return Touch(on);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsFalse(chapter.Paused, "and nobody can go on");
+        }
+
+        [UnityTest]
+        public IEnumerator SheDrawsWhileSheWalksAndEveryTouchIsAShot()
+        {
+            yield return Playing();
+            var armed = wren.GetComponent<Armed>();
+            yield return Walk(1);
+            Down(2, Of(FingerKey.Draw));
+            yield return Wait(0.1f);
+            Up(2);
+            yield return Wait(0.6f);
+            Up(1);
+            yield return Wait(1f);
+            Assert.IsNotNull(armed.InHand, "she has put it away again");
+            int loaded = armed.InHand.Loaded;
+            for (int i = 1; i <= 3; i++)
+            {
+                yield return Touch(FingerKey.Strike);
+                yield return Wait(0.6f);
+                Assert.AreEqual(loaded - i, armed.InHand != null ? armed.InHand.Loaded : -1, "after touch " + i);
+            }
+            yield return Wait(1f);
+            Assert.AreEqual(loaded - 3, armed.InHand.Loaded, "it goes on shooting by itself");
         }
 
         /// <summary>With something coming at her nobody looks for a second button first.</summary>

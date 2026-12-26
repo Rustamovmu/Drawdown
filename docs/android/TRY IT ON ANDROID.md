@@ -46,6 +46,7 @@ The phone may warn that it does not know who made this. That is right: this file
 | Does the phone get hot after ten minutes? | Then the picture is still too much work |
 | Is the writing large enough? | It can be larger: SETTINGS, WRITING |
 | Do the thumbs find everything? | Stick on the left, looking on the right, buttons at the edge |
+| Walk with the left thumb and touch several buttons with the right one, also at once | Each does its thing once, and then it is quiet |
 | Draw the pistol and touch the big button once | One touch raises it and shoots, nobody has to aim first |
 | Leave the game in the middle of an evening and come back | It has stopped, and nothing is lost. Closed altogether, the title says GO ON |
 

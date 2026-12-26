@@ -57,7 +57,7 @@ namespace Drawdown
         Wounds wounds;
         Struggle struggle;
         Torch torch;
-        uint down;
+        uint down, comes, waits;
         bool aims;
         float runs, walked, looked;
 
@@ -88,11 +88,16 @@ namespace Drawdown
             all.alpha = 0f;
         }
 
-        void OnEnable() => pad = InputSystem.AddDevice<FingerPad>();
+        void OnEnable()
+        {
+            pad = InputSystem.AddDevice<FingerPad>();
+            Fingers.Listen(true);
+        }
 
         void OnDisable()
         {
             tasks.Clear();
+            Fingers.Listen(false);
             InputSystem.RemoveDevice(pad);
         }
 
@@ -155,7 +160,7 @@ namespace Drawdown
         {
             tasks.Clear();
             stick.Up();
-            down = 0;
+            down = waits = 0;
             aims = false;
             runs = 0f;
         }
@@ -166,6 +171,7 @@ namespace Drawdown
             Vector2 look = Vector2.zero;
             bool onStick = false;
             lifted.Clear();
+            comes = 0;
             foreach (Finger finger in Fingers.Now)
             {
                 Vector2 at = finger.At / Scale;
@@ -198,7 +204,10 @@ namespace Drawdown
                 tasks.Remove(id);
             }
             if (!onStick) stick.Up();
-            down = pressed;
+            // Each touch is one press, and one press needs the button to be up before: if it was not, it goes up now and down in the next picture.
+            comes |= waits;
+            waits = comes & down;
+            down = pressed = (pressed | comes) & ~waits;
 
             if (armed.InHand == null || struggle.Held) aims = false;
             runs = stick.Beyond ? RunsAtLeast : runs - Time.deltaTime;
@@ -224,7 +233,6 @@ namespace Drawdown
             {
                 task.Role = Role.Button;
                 task.Key = key;
-                if (key == FingerKey.Aim) aims = !aims;
             }
             else if (struggle.Held)
             {
@@ -237,7 +245,19 @@ namespace Drawdown
                 stick.Down(at);
             }
             else task.Role = Role.Look;
+            if (task.Role == Role.Button && (struggle.Held || !StillOn(task.Key)))
+            {
+                comes |= Bit(task.Key);
+                if (task.Key == FingerKey.Aim) aims = !aims;
+            }
             tasks[finger.Id] = task;
+        }
+
+        /// <summary>A broad thumb can be two touches, and nobody presses a button that is held down. Only whoever fights is heard each time.</summary>
+        bool StillOn(FingerKey key)
+        {
+            foreach (KeyValuePair<int, Task> one in tasks) if (one.Value.Role == Role.Button && one.Value.Key == key && !lifted.Contains(one.Key)) return true;
+            return false;
         }
 
         bool Taken(Role role)
