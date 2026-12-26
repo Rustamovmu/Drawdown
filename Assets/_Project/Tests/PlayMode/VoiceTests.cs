@@ -18,6 +18,7 @@ namespace Drawdown.Tests
         /// <summary>The computer has not allowed it yet: it hands out nothing at all.</summary>
         public bool Mute;
         public bool IsOpen;
+        public bool There { get; set; } = true;
 
         public int Rate => 16000;
         public void Ask(Action<bool> answer) => answer(Agrees);
@@ -103,7 +104,20 @@ namespace Drawdown.Tests
             voice.TurnOn();
             Assert.IsFalse(voice.On);
             Assert.IsTrue(voice.Refused);
+            Assert.IsFalse(voice.Missing, "there is a microphone, it only may not be used");
             Assert.AreEqual(0, ear.Opens);
+        }
+
+        [Test]
+        public void AComputerWithoutAMicrophoneIsNotOneThatSaysNo()
+        {
+            ear.Agrees = ear.There = false;
+            voice.TurnOn();
+            Assert.IsTrue(voice.Refused && voice.Missing);
+            ear.Agrees = ear.There = true; // somebody has plugged one in
+            voice.TurnOn();
+            Assert.IsTrue(voice.On);
+            Assert.IsFalse(voice.Missing);
         }
 
         [Test]

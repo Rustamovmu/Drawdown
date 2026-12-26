@@ -30,15 +30,15 @@ namespace Drawdown.EditorTools
             });
             Copy(High, Folder + "PC_Medium_RPAsset.asset", pipe =>
             {
-                pipe.FindProperty("m_RenderScale").floatValue = 0.85f;
+                pipe.FindProperty("m_RenderScale").floatValue = Choices.Finest(Choices.Quality.Medium);
                 pipe.FindProperty("m_UpscalingFilter").intValue = (int)UpscalingFilterSelection.FSR;
                 pipe.FindProperty("m_MSAA").intValue = 2;
             });
             Copy(High, Folder + "PC_Low_RPAsset.asset", pipe =>
             {
-                pipe.FindProperty("m_RenderScale").floatValue = 0.67f;
+                pipe.FindProperty("m_RenderScale").floatValue = Choices.Finest(Choices.Quality.Low);
                 pipe.FindProperty("m_UpscalingFilter").intValue = (int)UpscalingFilterSelection.FSR;
-                pipe.FindProperty("m_MSAA").intValue = 2;
+                pipe.FindProperty("m_MSAA").intValue = 1;
                 pipe.FindProperty("m_MainLightShadowmapResolution").intValue = 1024;
                 pipe.FindProperty("m_ShadowCascadeCount").intValue = 2;
                 pipe.FindProperty("m_Cascade2Split").floatValue = 0.3f;
@@ -82,6 +82,7 @@ namespace Drawdown.EditorTools
                 level.FindPropertyRelative("name").stringValue = made[i].Item1;
                 level.FindPropertyRelative("customRenderPipeline").objectReferenceValue = AssetDatabase.LoadMainAssetAtPath(Folder + made[i].Item2 + ".asset");
                 level.FindPropertyRelative("lodBias").floatValue = made[i].Item3;
+                level.FindPropertyRelative("globalTextureMipmapLimit").intValue = i == 0 ? 1 : 0; // half as wide and half as high
                 level.FindPropertyRelative("vSyncCount").intValue = 1; // more pictures than the screen can show only make the computer hot
             }
             file.FindProperty("m_CurrentQuality").intValue = made.Length;

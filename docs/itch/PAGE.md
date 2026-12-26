@@ -74,9 +74,19 @@ An AI assistant wrote most of the program, the dialogue and the scripts that bui
 
 ---
 
-**Install instructions:**
+**Install instructions** (leave out the part about Windows until somebody has tried it there, see `STEPS.md`):
 
-For a Mac with macOS 12 or newer. It was tested on a Mac with an M3 Pro and needs about 1 GB of free space. If it is slow, open SETTINGS and set PICTURE to MEDIUM or LOW.
+If the game is slow, open SETTINGS and set PICTURE to MEDIUM or LOW.
+
+**Windows 10 or 11, 64 bit.** It needs a graphics card with DirectX 11 and about 1.5 GB of free space.
+
+1. Right-click the zip file and choose Extract All. The game cannot start from inside the zip file.
+2. Open the folder Drawdown and start Drawdown.exe.
+3. Windows may say "Windows protected your PC", because this free game is not signed by a registered company. Choose More info, then Run anyway.
+
+If Windows 11 says that Smart App Control blocked it, the game cannot run on that computer. Please do not turn a protection off for a game.
+
+**Mac with macOS 12 or newer.** It was tested on a Mac with an M3 Pro and needs about 1.5 GB of free space.
 
 1. Open the zip file and move Drawdown to your Applications folder.
 2. Open it. The Mac will say that it cannot check it for malware, because this free game is not registered with Apple. Choose Done.

@@ -54,7 +54,10 @@ namespace Drawdown.Tests
             Assert.Less(Pipe.renderScale, scale);
             Assert.Less(Fog().maxSteps.value, air);
             scale = Pipe.renderScale;
+            float near = Forest.Nearness;
+            Assert.Less(near, 1f);
             yield return Press(Key.A);
+            Assert.Less(Forest.Nearness, near, "every tree is as fine as before");
             Assert.AreEqual("PICTURE  LOW", chapter.Menu.WordsOf(0));
             Assert.Less(Pipe.renderScale, scale);
             Assert.IsTrue(Fog().IsActive(), "the mist is part of the place, also in the simplest picture");

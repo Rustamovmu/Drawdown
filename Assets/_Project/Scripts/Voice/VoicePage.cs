@@ -24,6 +24,9 @@ namespace Drawdown
         [SerializeField] Voice voice;
         [SerializeField] Menu menu;
         [SerializeField] CanvasGroup page, sign;
+        public const string NotAllowed = "YOUR COMPUTER DOES NOT LET IT. ALLOW IT IN ITS SETTINGS, UNDER PRIVACY, MICROPHONE.",
+            NoMicrophone = "THERE IS NO MICROPHONE HERE. YOU DO NOT NEED ONE.";
+
         [SerializeField] HandLettering state;
 
         Action afterwards;
@@ -91,7 +94,8 @@ namespace Drawdown
             sign.alpha = Mathf.MoveTowards(sign.alpha, voice.On ? 1f : 0f, FadePerSecond * Menu.Passing);
             if (!IsOpen) return;
             if (shown != voice.On) Offer();
-            state.Words = voice.Refused ? "YOUR COMPUTER DOES NOT LET IT. ALLOW IT IN THE SYSTEM SETTINGS, UNDER MICROPHONE."
+            state.Words = voice.Missing ? NoMicrophone
+                : voice.Refused ? NotAllowed
                 : voice.On ? "IT IS LISTENING. SAY SOMETHING, AND LOOK UP TO THE RIGHT."
                 : asked ? "YOUR COMPUTER ASKS YOU, TOO." : "";
         }

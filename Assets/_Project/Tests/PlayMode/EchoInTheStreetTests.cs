@@ -322,6 +322,21 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator WithoutAMicrophoneThePageSaysThatNoneIsNeeded()
+        {
+            ear.Agrees = false;
+            yield return Choose(RowOf("SETTINGS"));
+            yield return Choose(RowOf("YOUR VOICE  OFF"));
+            yield return Choose(RowOf("YES, LISTEN TO ME"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            CollectionAssert.Contains(Letters(), VoicePage.NotAllowed);
+            ear.There = false;
+            yield return new WaitForSecondsRealtime(0.1f);
+            CollectionAssert.Contains(Letters(), VoicePage.NoMicrophone);
+            Assert.IsTrue((VoicePage.NotAllowed + VoicePage.NoMicrophone).All(HandAlphabet.CanWrite));
+        }
+
+        [UnityTest]
         public IEnumerator WhoeverSaysYesSeesThatItListensAndCanTakeItBack()
         {
             yield return Alone(new SavedGame { happened = Fact.MetOdell });

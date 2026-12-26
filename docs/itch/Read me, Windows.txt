@@ -1,0 +1,37 @@
+DRAWDOWN
+Pell Lake, October 1987
+
+HOW TO OPEN IT ON WINDOWS (Windows 10 or 11, 64 bit)
+
+1. Right-click the zip file and choose Extract All. The game cannot
+   start from inside the zip file.
+2. Open the folder Drawdown and start Drawdown.exe.
+3. Windows may say "Windows protected your PC", because this free game
+   is not signed by a registered company. Choose More info, then
+   Run anyway. You only do this once.
+
+If Windows 11 says that Smart App Control blocked it, the game cannot
+run on that computer. There is no way to allow a single program, and
+a game is not worth turning a protection off.
+
+IF IT IS SLOW
+Open SETTINGS and set PICTURE to MEDIUM or LOW.
+
+IF IT DOES NOT START
+It needs a graphics card with DirectX 11. Most computers from the last
+ten years have one. A new driver for the graphics card often helps.
+
+WINDOW OR WHOLE SCREEN
+Press Alt and Enter together.
+
+THE MICROPHONE
+It is off until you turn it on in the game. What you say stays on your
+computer and is gone when the game closes. You do not need it.
+If the game cannot hear you, open the Windows settings, Privacy,
+Microphone, and allow desktop apps to use it.
+
+PLEASE KNOW BEFORE YOU PLAY
+There are frightening scenes, loud sudden sounds, wounds, guns and
+flickering lights. The story is about people who drowned.
+
+Everybody whose free work is in this game is named in LICENSES.txt.

@@ -45,6 +45,36 @@ namespace Drawdown.Tests
             Assert.IsTrue(falling.All(l => l.at.y > Land.Drawn(l.at.x, l.at.z) - 0.05f), "it falls through the ground");
         }
 
+        /// <summary>With few pictures a second a leaf sinks a good way between two of them, and still has to find what it lies on.</summary>
+        [UnityTest]
+        public IEnumerator OnASlowComputerTheyLieOnTheSameThings()
+        {
+            yield return UnderAMaple();
+            Random.InitState(1987);
+            Time.captureDeltaTime = 0.25f;
+            var was = leaves.All.Select(l => l.now).ToArray();
+            int came = 0;
+            var wrong = new System.Collections.Generic.List<string>();
+            for (int k = 0; k < 900; k++)
+            {
+                yield return null;
+                for (int i = 0; i < was.Length; i++)
+                {
+                    var leaf = leaves.All[i];
+                    if (leaf.now == Leaves.Is.Lying && was[i] != Leaves.Is.Lying)
+                    {
+                        came++;
+                        if (Physics.Raycast(leaf.at + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground, 1.5f, ~0, QueryTriggerInteraction.Ignore) && Mathf.Abs(ground.point.y - leaf.at.y) > 0.08f)
+                            wrong.Add(leaf.at + " under " + ground.collider.name + " at " + ground.point.y.ToString("0.00"));
+                    }
+                    was[i] = leaf.now;
+                }
+            }
+            Debug.Log("[leaves] came down " + came + ", wrong " + wrong.Count);
+            Assert.Greater(came, 200);
+            Assert.IsEmpty(wrong);
+        }
+
         /// <summary>How far it is from there to the nearest wall on each side.</summary>
         static string Around(Vector3 at)
         {

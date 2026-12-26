@@ -6,6 +6,10 @@ Everything here is free. The parts that need your account are yours to do: itch.
 
 The Echo speaks two sentences of "The Listeners" by Walter de la Mare. He died in 1956, so in Europe and many other countries the poem is free from 1 January 2027. Please do not make the page or the trailer public before that day. A draft that only you can see is fine.
 
+## Try the Windows version first
+
+It was built on a Mac, and nobody has started it on Windows yet. Do what `TRY IT ON WINDOWS.md` says, on your own Windows computer or a friend's. Until that has worked, put only the Mac version on the page and leave the part about Windows out of the install instructions.
+
 ## 1. The trailer
 
 1. Sign in to YouTube, choose Create, Upload video, and take `Drawdown trailer.mp4`.
@@ -21,7 +25,7 @@ The Echo speaks two sentences of "The Listeners" by Walter de la Mare. He died i
 3. Upload `cover.png` as the cover image.
 4. Paste the YouTube link under "Gameplay video or trailer".
 5. Upload the pictures from `screenshots` in the order of their numbers.
-6. Under Uploads, add `Drawdown Mac.zip`. Tick macOS and nothing else: Windows has not been built yet. It has about 560 MB; the browser takes files up to 1 GB.
+6. Under Uploads, add `Drawdown Mac.zip` and tick macOS. When the Windows version has been tried, add `Drawdown Windows.zip` and tick Windows. Each has about 550 MB; the browser takes files up to 1 GB.
 
 ## 3. The question about AI
 
@@ -41,5 +45,5 @@ itch.io asks whether the project contains the work of generative AI, and that in
 ## 5. Before it is public
 
 1. Save it as a draft and look at it with "View page".
-2. Download the zip from your own page once, and open the game the way the page says.
+2. Download each zip from your own page once, and open the game the way the page says.
 3. On 1 January 2027 or later, set Visibility to Public and save. A first page can take some days until it shows up in the search.

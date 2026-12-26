@@ -155,61 +155,88 @@ namespace Drawdown.EditorTools
         static void Outside(string folder, string name, Vector2 from, Vector2 to, float targetHeight) =>
             Shot(folder, name, new Vector3(from.x, Land.Drawn(from.x, from.y) + 1.75f, from.y), new Vector3(to.x, Land.Drawn(to.x, to.y) + targetHeight, to.y));
 
-        /// <summary>What one frame costs at 1920 x 1080 from the places where most can be seen. Writes one line for each.</summary>
+        /// <summary>
+        /// What one frame costs at 1920 x 1080 from the places where most can be seen, for High, Medium and Low. Writes one line for each place.
+        /// The last number is Low in a tiny picture: that much is left for the processor when the graphics card has nothing to do.
+        /// </summary>
         [UnityEditor.MenuItem("Drawdown/Measure frame cost")]
         public static void Measure()
         {
             UnityEditor.ShaderUtil.allowAsyncCompilation = false;
             EditorSceneManager.OpenScene(GreyboxStreetBuilder.ScenePath);
+            Choices.UseDrawer("measuring ");
             foreach (var (name, from, to) in MeasuredFrom)
             {
-                var camera = new GameObject("Measuring camera").AddComponent<Camera>();
-                GreyboxStreetBuilder.ConfigureCamera(camera);
-                camera.transform.position = from;
-                camera.transform.LookAt(to);
-                foreach (var pieces in UnityEngine.Object.FindObjectsByType<Pieces>(FindObjectsSortMode.None)) pieces.Look(from, true); // as in the game
-                Light beam = UnityEngine.Object.FindFirstObjectByType<Torch>().GetComponentInChildren<Light>(true);
-                beam.enabled = name.Contains("torch");
-                beam.transform.SetPositionAndRotation(camera.transform.position + camera.transform.right * 0.3f, camera.transform.rotation);
-                UnityEngine.Object.FindFirstObjectByType<Lake>().Stand(name.Contains("Friday") ? Lake.Full : Land.WaterY);
-                bool dark = name.StartsWith("by night");
-                if (dark) UnityEngine.Object.FindFirstObjectByType<NightSky>().Begin();
-                foreach (var (post, i) in UnityEngine.Object.FindObjectsByType<KeyPost>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(p => (p.transform.position - from).sqrMagnitude).Select((p, i) => (p, i)))
-                    post.gameObject.SetActive(dark && i < NightPlan.Keys);
-                int dog = 0;
-                foreach (var hound in UnityEngine.Object.FindObjectsByType<Hound>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                {
-                    hound.gameObject.SetActive(name.Contains("Pack") && dog < 4);
-                    hound.transform.position = from + camera.transform.forward * 5f + new Vector3(-3f + dog++ * 2f, -1.6f, 0f);
-                }
-                int deer = 0;
-                foreach (var animal in UnityEngine.Object.FindObjectsByType<Animal>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                {
-                    animal.gameObject.SetActive(name.Contains("deer"));
-                    Vector3 at = from + camera.transform.forward * (9f + 4f * deer) + camera.transform.right * (deer++ * 2.5f - 4f);
-                    animal.transform.position = new Vector3(at.x, Land.Drawn(at.x, at.z), at.z);
-                }
-                var target = new RenderTexture(1920, 1080, 24) { antiAliasing = 4 };
-                camera.targetTexture = target;
-                var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
-                var times = new System.Collections.Generic.List<double>();
-                var clock = new System.Diagnostics.Stopwatch();
+                Camera camera = StandAt(name, from, to);
                 var mirror = UnityEngine.Object.FindFirstObjectByType<Mirror>();
-                for (int i = 0; i < 70; i++)
+                var line = new System.Text.StringBuilder();
+                foreach (var (level, wide, high) in new[] { (Choices.Quality.High, 1920, 1080), (Choices.Quality.Medium, 1920, 1080), (Choices.Quality.Low, 1920, 1080), (Choices.Quality.Low, 192, 108) })
                 {
-                    clock.Restart();
-                    mirror.LookAndDraw(camera);
-                    camera.Render();
-                    RenderTexture.active = target;
-                    pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // waits until the frame is really finished
-                    if (i >= 10) times.Add(clock.Elapsed.TotalMilliseconds);
+                    Choices.Picture = level;
+                    line.AppendFormat("{0} {1:0.0} ms  ", wide < 1000 ? "tiny" : level.ToString(), Cost(camera, mirror, wide, high));
                 }
-                RenderTexture.active = null;
-                camera.targetTexture = null;
+                Choices.Picture = Choices.Quality.High;
                 UnityEngine.Object.DestroyImmediate(camera.gameObject);
-                times.Sort();
-                Debug.Log(string.Format("[Drawdown] Frame cost {0}: middle {1:0.0} ms, slow {2:0.0} ms", name, times[times.Count / 2], times[times.Count * 95 / 100]));
+                Debug.Log("[Drawdown] Frame cost " + name + ": " + line);
             }
+            Choices.UseDrawer("");
+        }
+
+        /// <summary>A camera at that place, and around it whatever the name of the place says.</summary>
+        static Camera StandAt(string name, Vector3 from, Vector3 to)
+        {
+            var camera = new GameObject("Measuring camera").AddComponent<Camera>();
+            GreyboxStreetBuilder.ConfigureCamera(camera);
+            camera.transform.position = from;
+            camera.transform.LookAt(to);
+            foreach (var pieces in UnityEngine.Object.FindObjectsByType<Pieces>(FindObjectsSortMode.None)) pieces.Look(from, true); // as in the game
+            Light beam = UnityEngine.Object.FindFirstObjectByType<Torch>().GetComponentInChildren<Light>(true);
+            beam.enabled = name.Contains("torch");
+            beam.transform.SetPositionAndRotation(camera.transform.position + camera.transform.right * 0.3f, camera.transform.rotation);
+            UnityEngine.Object.FindFirstObjectByType<Lake>().Stand(name.Contains("Friday") ? Lake.Full : Land.WaterY);
+            bool dark = name.StartsWith("by night");
+            if (dark) UnityEngine.Object.FindFirstObjectByType<NightSky>().Begin();
+            foreach (var (post, i) in UnityEngine.Object.FindObjectsByType<KeyPost>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(p => (p.transform.position - from).sqrMagnitude).Select((p, i) => (p, i)))
+                post.gameObject.SetActive(dark && i < NightPlan.Keys);
+            int dog = 0;
+            foreach (var hound in UnityEngine.Object.FindObjectsByType<Hound>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                hound.gameObject.SetActive(name.Contains("Pack") && dog < 4);
+                hound.transform.position = from + camera.transform.forward * 5f + new Vector3(-3f + dog++ * 2f, -1.6f, 0f);
+            }
+            int deer = 0;
+            foreach (var animal in UnityEngine.Object.FindObjectsByType<Animal>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                animal.gameObject.SetActive(name.Contains("deer"));
+                Vector3 at = from + camera.transform.forward * (9f + 4f * deer) + camera.transform.right * (deer++ * 2.5f - 4f);
+                animal.transform.position = new Vector3(at.x, Land.Drawn(at.x, at.z), at.z);
+            }
+            return camera;
+        }
+
+        static double Cost(Camera camera, Mirror mirror, int wide, int high)
+        {
+            int samples = ((UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).msaaSampleCount;
+            var target = new RenderTexture(wide, high, 24) { antiAliasing = samples };
+            camera.targetTexture = target;
+            var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            var times = new System.Collections.Generic.List<double>();
+            var clock = new System.Diagnostics.Stopwatch();
+            for (int i = 0; i < 50; i++)
+            {
+                clock.Restart();
+                mirror.LookAndDraw(camera);
+                camera.Render();
+                RenderTexture.active = target;
+                pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); // waits until the frame is really finished
+                if (i >= 10) times.Add(clock.Elapsed.TotalMilliseconds);
+            }
+            RenderTexture.active = null;
+            camera.targetTexture = null;
+            UnityEngine.Object.DestroyImmediate(target);
+            UnityEngine.Object.DestroyImmediate(pixel);
+            times.Sort();
+            return times[times.Count / 2];
         }
 
         static readonly (string, Vector3, Vector3)[] MeasuredFrom =

@@ -106,6 +106,7 @@ namespace Drawdown.EditorTools
             AirSetup.Add(Group("Weather"));
             NightSetup.PutAway();
             QualitySetup.Make();
+            ProgramSetup.Make();
             PlacesSetup.Finish();
 
             AssetDatabase.SaveAssets();

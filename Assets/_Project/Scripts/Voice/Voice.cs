@@ -42,6 +42,8 @@ namespace Drawdown
         public bool On { get; private set; }
         /// <summary>The computer does not let it listen, or there is nothing to listen with.</summary>
         public bool Refused { get; private set; }
+        /// <summary>That is because there is no microphone.</summary>
+        public bool Missing => Refused && !ear.There;
         /// <summary>She is talking to somebody, or time stands still: what is said now is not said in Pell Lake.</summary>
         public bool Quiet { get; set; }
         /// <summary>How loud the game itself is, in decibels, so that it does not listen to itself.</summary>

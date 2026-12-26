@@ -46,6 +46,26 @@ namespace Drawdown.Tests
             Assert.That(forest.Seen, Is.InRange(50000, 900000));
         }
 
+        [TestCase(-190f, -150f, -204f, -174f)]
+        [TestCase(0f, -262f, 6f, -316f)]
+        public void OnAWeakComputerItIsHalfTheWork(float x, float z, float toX, float toZ)
+        {
+            Look(x, z, toX, toZ);
+            long seen = forest.Seen, shaded = forest.Shaded;
+            int trees = forest.Drawn;
+            Forest.Nearness = 0.5f;
+            try
+            {
+                Look(x, z, toX, toZ);
+                Assert.Less(forest.Seen, seen * 0.5f);
+                Assert.Less(forest.Shaded, shaded * 0.75f);
+                Assert.AreEqual(trees, forest.Drawn, "the forest has become thinner");
+            }
+            finally { Forest.Nearness = 1f; }
+            Look(x, z, toX, toZ);
+            Assert.AreEqual(seen, forest.Seen, "it does not come back");
+        }
+
         void Look(float x, float z, float toX, float toZ)
         {
             camera.transform.position = new Vector3(x, Land.Drawn(x, z) + 1.75f, z);

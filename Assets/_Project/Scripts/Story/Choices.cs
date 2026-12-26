@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Drawdown
 {
@@ -22,8 +24,13 @@ namespace Drawdown
         public static void UseDrawer(string name)
         {
             drawer = name;
-            if (name != "") foreach (string what in new[] { "look", "sound", "brightness", "picture" }) PlayerPrefs.DeleteKey(name + what);
+            if (name != "") Empty(name);
             Read();
+        }
+
+        public static void Empty(string name)
+        {
+            foreach (string what in new[] { "look", "sound", "brightness", "picture" }) PlayerPrefs.DeleteKey(name + what);
         }
 
         /// <summary>Everything as it was the last time.</summary>
@@ -86,13 +93,32 @@ namespace Drawdown
             if (picture > Quality.Low) Show(picture - 1);
         }
 
+        /// <summary>How many dots are really drawn for each one on the screen, from side to side. The rest is filled in.</summary>
+        public static float Finest(Quality picture) => picture == Quality.High ? 1f : picture == Quality.Medium ? 0.85f : 0.67f;
+
+        /// <summary>The same on a screen with so many lines. Except on High, a finer screen is no more work: Low draws about 540 lines, Medium about 920.</summary>
+        public static float Share(Quality picture, int lines)
+        {
+            if (picture == Quality.High) return 1f;
+            float enough = picture == Quality.Medium ? Mathf.Max(920f / lines, 0.5f) : Mathf.Max(540f / lines, 0.4f);
+            return Mathf.Min(enough, Finest(picture));
+        }
+
+        /// <summary>For the screen as it is now.</summary>
+        public static void Fit()
+        {
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipe) pipe.renderScale = Share(picture, Screen.height);
+        }
+
         static void Show(Quality wanted)
         {
             picture = wanted;
             Air.Steps = wanted == Quality.High ? 28 : wanted == Quality.Medium ? 18 : 12;
+            Forest.Nearness = wanted == Quality.High ? 1f : wanted == Quality.Medium ? 0.8f : 0.5f;
             Mirror.Fineness = wanted == Quality.High ? 0.5f : wanted == Quality.Medium ? 0.4f : 0.3f;
             int level = Array.IndexOf(QualitySettings.names, wanted.ToString());
             if (level >= 0 && level != QualitySettings.GetQualityLevel()) QualitySettings.SetQualityLevel(level, true);
+            Fit();
         }
 
         static int Kept(string what, int value)

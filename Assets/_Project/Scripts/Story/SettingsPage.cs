@@ -17,7 +17,7 @@ namespace Drawdown
 
         Action afterwards;
         float seconds;
-        int pictures;
+        int pictures, lines;
 
         public bool IsOpen { get; private set; }
 
@@ -73,6 +73,8 @@ namespace Drawdown
 
         void Update()
         {
+            if (lines != Screen.height) Choices.Fit(); // another window, another screen
+            lines = Screen.height;
             if (!Application.isBatchMode && Application.isFocused && Time.timeScale > 0f) Judge(Time.unscaledDeltaTime);
         }
 

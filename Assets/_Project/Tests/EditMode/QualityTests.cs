@@ -43,10 +43,41 @@ namespace Drawdown.Tests
             Assert.Less(low.renderScale, medium.renderScale);
             Assert.Less(medium.renderScale, high.renderScale);
             Assert.Less(medium.msaaSampleCount, high.msaaSampleCount);
+            Assert.Less(low.msaaSampleCount, medium.msaaSampleCount);
             Assert.Less(low.mainLightShadowmapResolution, high.mainLightShadowmapResolution);
             bool Corners(UniversalRenderPipelineAsset pipe) => pipe.rendererDataList[0].rendererFeatures.Any(f => f.name == "ScreenSpaceAmbientOcclusion" && f.isActive);
             Assert.IsTrue(Corners(high) && Corners(medium));
             Assert.IsFalse(Corners(low));
+        }
+
+        /// <summary>Half as wide and half as high is a quarter of the memory.</summary>
+        [Test]
+        public void OnlyLowHasSmallerPicturesOnThings()
+        {
+            int was = QualitySettings.GetQualityLevel();
+            foreach (var (name, smaller) in new[] { ("Low", 1), ("Medium", 0), ("High", 0) })
+            {
+                QualitySettings.SetQualityLevel(System.Array.IndexOf(QualitySettings.names, name), false);
+                Assert.AreEqual(smaller, QualitySettings.globalTextureMipmapLimit, name);
+            }
+            QualitySettings.SetQualityLevel(was, false);
+        }
+
+        /// <summary>A small computer with a very fine screen would otherwise have four times the work.</summary>
+        [Test]
+        public void AFinerScreenIsNotMoreWorkOnLowAndMedium()
+        {
+            foreach (int lines in new[] { 720, 768, 1080, 1440, 2160 })
+            {
+                float low = Choices.Share(Choices.Quality.Low, lines), medium = Choices.Share(Choices.Quality.Medium, lines);
+                Assert.Less(low, medium, lines + " lines");
+                Assert.Less(medium, 1f);
+                Assert.AreEqual(1f, Choices.Share(Choices.Quality.High, lines), "on High, every dot of the screen is drawn");
+                Assert.That(low * lines, Is.InRange(480f, 870f), "too coarse or too much on Low with " + lines);
+            }
+            Assert.AreEqual(540f, Choices.Share(Choices.Quality.Low, 1080) * 1080f, 1f);
+            foreach (var picture in new[] { Choices.Quality.Low, Choices.Quality.Medium })
+                Assert.AreEqual(Choices.Finest(picture), Of(picture.ToString()).renderScale, 0.001f);
         }
 
         [Test]

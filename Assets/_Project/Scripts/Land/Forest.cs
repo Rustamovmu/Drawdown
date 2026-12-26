@@ -14,9 +14,12 @@ namespace Drawdown
     {
         public const float CellSize = 20f;
         const float TreeSpacing = 3.9f, UndergrowthSpacing = 1.05f;
-        const float NearEnds = 22f, MiddleEnds = 60f, Blend = 5f;      // metres
-        const float UndergrowthNear = 9f, UndergrowthEnds = 38f, TreesEnd = 330f, ShadowsEnd = 44f;
-        const float RealShadowsEnd = 17f; // from there on the picture of a tree casts it: two triangles instead of two thousand
+        const float Blend = 5f, TreesEnd = 330f, ShadowsEnd = 44f; // metres
+        static float NearEnds => 22f * nearness;
+        static float MiddleEnds => 60f * nearness;
+        static float UndergrowthNear => 9f * nearness;
+        static float UndergrowthEnds => 38f * nearness;
+        static float RealShadowsEnd => 17f * nearness; // from there on the picture of a tree casts it: two triangles instead of two thousand
         const float TrunkReach = 9f;
 
         public enum Grows { AsTree, Under }
@@ -99,6 +102,15 @@ namespace Drawdown
         public static readonly List<Transform> Walkers = new List<Transform>();
 
         public int TreeCount { get; private set; }
+
+        /// <summary>How far from the eye the finer trees go, compared with a good computer. The number of trees stays the same.</summary>
+        public static float Nearness { get => nearness; set => nearness = Mathf.Clamp(value, 0.3f, 1f); }
+        static float nearness = 1f;
+        float prepared;
+
+        /// <summary>How many trees the last picture had.</summary>
+        public int Drawn { get; private set; }
+        int drawn;
 
         /// <summary>What the last picture cost: triangles to be seen, and triangles that only cast a shadow. The shadows are drawn once for every ring of the sun's shadow map.</summary>
         public long Seen { get; private set; }
@@ -298,6 +310,7 @@ namespace Drawdown
             foreach (var lists in new[] { near, middle, far, shadow, farShadow })
                 foreach (var list in lists) list.Clear();
 
+            drawn = 0;
             Vector3 eye = camera.transform.position;
             GeometryUtility.CalculateFrustumPlanes(camera.cullingMatrix, frustum);
             bool mirrored = Mirror.Is(camera); // from down there nobody sees a fern, or what the trees shade
@@ -353,6 +366,7 @@ namespace Drawdown
 
             Prepare();
             Seen = Shaded = 0;
+            Drawn = drawn;
             for (int i = 0; i < kinds.Length; i++)
             {
                 bool tree = kinds[i].grows == Grows.AsTree;
@@ -368,6 +382,7 @@ namespace Drawdown
         {
             var kind = kinds[tree.Kind];
             if (OutOfSight(tree.At, kind.picture.y * tree.Size, kind.picture.x * tree.Size * 0.55f + 0.5f)) return;
+            drawn++;
             float d = Mathf.Sqrt((tree.At.x - eye.x) * (tree.At.x - eye.x) + (tree.At.z - eye.z) * (tree.At.z - eye.z));
             if (d < NearEnds) near[tree.Kind].Add(tree.Place);
             if (d > NearEnds - Blend && d < MiddleEnds) middle[tree.Kind].Add(tree.Place);
@@ -402,7 +417,8 @@ namespace Drawdown
 
         void Prepare()
         {
-            if (nearFade != null) return;
+            if (prepared == nearness) return;
+            prepared = nearness;
             // From where to where it comes in, and from where to where it goes.
             nearFade = Faded(-2f, -1f, NearEnds - Blend, NearEnds);
             middleFade = Faded(NearEnds - Blend, NearEnds, MiddleEnds - Blend, MiddleEnds);
@@ -410,7 +426,7 @@ namespace Drawdown
             shadowFade = Faded(-2f, -1f, RealShadowsEnd - Blend, RealShadowsEnd);
             farShadowFade = Faded(RealShadowsEnd - Blend, RealShadowsEnd, 9998f, 9999f);
             underNearFade = Faded(-2f, -1f, UndergrowthNear - 2f, UndergrowthNear + 2f);
-            underFade = Faded(UndergrowthNear - 2f, UndergrowthNear + 2f, UndergrowthEnds - 14f, UndergrowthEnds);
+            underFade = Faded(UndergrowthNear - 2f, UndergrowthNear + 2f, UndergrowthEnds * 0.63f, UndergrowthEnds);
         }
 
         static MaterialPropertyBlock Faded(float inFrom, float inTo, float outFrom, float outTo)

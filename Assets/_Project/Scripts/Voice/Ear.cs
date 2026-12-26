@@ -8,6 +8,8 @@ namespace Drawdown
     {
         /// <summary>Samples a second.</summary>
         int Rate { get; }
+        /// <summary>Whether there is a microphone at all.</summary>
+        bool There { get; }
         /// <summary>Whether the computer allows it.</summary>
         void Ask(Action<bool> answer);
         bool Open();
@@ -26,9 +28,11 @@ namespace Drawdown
 
         public int Rate { get; private set; } = Wanted;
 
+        public bool There => Microphone.devices.Length > 0;
+
         public void Ask(Action<bool> answer)
         {
-            if (Microphone.devices.Length == 0)
+            if (!There)
             {
                 answer(false);
                 return;

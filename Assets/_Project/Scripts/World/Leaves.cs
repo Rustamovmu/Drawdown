@@ -163,7 +163,7 @@ namespace Drawdown
                 now = Is.Falling, at = from, up = Vector3.up, turn = Random.rotation, phase = Random.value * 6.28f, swing = Random.Range(2.4f, 3.6f), size = Random.Range(0.75f, 1.2f),
                 stays = Random.Range(40f, 90f), picture = Random.Range(0, 16)
             };
-            Look(ref leaf);
+            Look(ref leaf, from.y);
         }
 
         // ---- in the air ----
@@ -171,7 +171,7 @@ namespace Drawdown
         void Fall(ref Leaf leaf, float time, float dt)
         {
             leaf.untilLook -= dt;
-            if (leaf.untilLook <= 0f) Look(ref leaf);
+            if (leaf.untilLook <= 0f) Look(ref leaf, leaf.at.y);
             // It slides from side to side, and sinks fastest between two turns.
             float t = leaf.phase + time * leaf.swing;
             Vector3 side = Quaternion.Euler(0f, leaf.phase * 57.3f, 0f) * Vector3.right;
@@ -190,7 +190,8 @@ namespace Drawdown
             Quaternion rocks = Quaternion.AngleAxis(leaf.phase * 57.3f + time * 40f * (leaf.picture % 2 == 0 ? 1f : -1f), Vector3.up) * Quaternion.Euler(Mathf.Cos(t) * 55f, 0f, Mathf.Sin(t * 0.7f) * 35f);
             leaf.turn = Quaternion.Slerp(leaf.turn, rocks, 1f - Mathf.Exp(-6f * dt));
             if (leaf.at.y > leaf.ground + 0.02f || leaf.way.y > 0f) return;
-            Look(ref leaf); // the wind may have carried it off that wall since
+            Look(ref leaf, leaf.at.y); // the wind may have carried it off that wall since
+            if (leaf.at.y < leaf.ground) Look(ref leaf, leaf.ground); // it has sunk in a little, and from down there it misses a ledge right above
             if (leaf.at.y > leaf.ground + 0.05f) return;
             if (leaf.at.y < leaf.ground - Step)
             {
@@ -204,12 +205,13 @@ namespace Drawdown
         }
 
         /// <summary>What is under it: a roof, a car park, the road.</summary>
-        static void Look(ref Leaf leaf)
+        /// <param name="height">What stands a step higher than this is no ground for it.</param>
+        static void Look(ref Leaf leaf, float height)
         {
             leaf.untilLook = LookEvery * Random.Range(0.7f, 1.3f);
             leaf.ground = Land.Drawn(leaf.at.x, leaf.at.z);
             leaf.up = Vector3.up;
-            if (!Physics.Raycast(leaf.at + Vector3.up * (Step + 0.1f), Vector3.down, out RaycastHit hit, 30f, ~0, QueryTriggerInteraction.Ignore)) return;
+            if (!Physics.Raycast(new Vector3(leaf.at.x, height + Step + 0.1f, leaf.at.z), Vector3.down, out RaycastHit hit, 30f, ~0, QueryTriggerInteraction.Ignore)) return;
             if (hit.collider is CharacterController || hit.rigidbody != null) return; // somebody's head goes on, and the leaf would hang in the air
             leaf.ground = hit.point.y;
             leaf.up = hit.normal.y > 0.5f ? hit.normal : Vector3.up;
