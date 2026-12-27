@@ -166,6 +166,25 @@ namespace Drawdown.Tests
             foreach (var sign in new[] { FingerSign.Walk, FingerSign.Run, FingerSign.Record, FingerSign.Play, FingerSign.Punch, FingerSign.Shoot, FingerSign.Map, FingerSign.Change, FingerSign.Throw }) CollectionAssert.Contains(known, sign);
         }
 
+        /// <summary>A thumb that lands beside the stick and pulls inwards would go back on most phones, and stop the evening in the middle of a chase.</summary>
+        [UnityTest]
+        public IEnumerator TheEdgesOfTheGlassAreHersWhileSheWalksAndThePhonesDuringAPause()
+        {
+            Assert.IsFalse(Phone.KeepsEdges, "on the first page");
+            yield return Playing();
+            Assert.IsTrue(Phone.KeepsEdges);
+            yield return Touch(FingerKey.Stop);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsTrue(chapter.Paused);
+            Assert.IsFalse(Phone.KeepsEdges, "and how does one go back from here");
+            yield return Touch(Written("GO ON"));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsFalse(chapter.Paused);
+            Assert.IsTrue(Phone.KeepsEdges, "after the pause");
+            yield return Press(Key.W);
+            Assert.IsFalse(Phone.KeepsEdges, "for somebody who plays with keys");
+        }
+
         /// <summary>The first thumb on a real phone came down a hair to the left of the word, and nothing happened.</summary>
         [UnityTest]
         public IEnumerator AThumbJustBesideTheFirstLetterStillMeansTheWord()
@@ -1230,6 +1249,29 @@ namespace Drawdown.Tests
             Assert.Greater(car.Speed, 4f);
         }
 
+        /// <summary>The less there is to see, the better she sees the road.</summary>
+        [UnityTest]
+        public IEnumerator WhileSheDrivesTheCassetteIsOnlyThereWhenItRuns()
+        {
+            yield return GetsIntoACarThatFacesHer(_ => { });
+            yield return Wait(0.8f);
+            CanvasGroup card = Object.FindFirstObjectByType<TapeHud>().transform.Find("Tape").GetComponent<CanvasGroup>();
+            Assert.Less(card.alpha, 0.05f, "a cassette that nobody can use");
+            var recorder = Object.FindFirstObjectByType<TapeRecorder>();
+            recorder.Current.Advance(7f);
+            recorder.TogglePlay();
+            yield return Wait(0.5f);
+            Assert.AreEqual(TapeRecorder.State.Playing, recorder.Mode);
+            Assert.Greater(card.alpha, 0.95f, "it plays, and one does not see what");
+            yield return Touch(FingerKey.Play);
+            yield return Wait(0.5f);
+            Assert.AreEqual(TapeRecorder.State.Stopped, recorder.Mode);
+            Assert.Less(card.alpha, 0.05f);
+            yield return Touch(FingerKey.Use);
+            yield return Wait(1.2f);
+            Assert.Greater(card.alpha, 0.95f, "and on foot it does not come back");
+        }
+
         [UnityTest]
         public IEnumerator OnABicyclePushingFurtherIsPedallingHard()
         {
@@ -1349,6 +1391,20 @@ namespace Drawdown.Tests
             Assert.IsTrue(fingers.Shown);
             yield return Touch(Middle("Map in the corner"));
             Assert.IsTrue(map.IsOpen, "and again");
+        }
+
+        [UnityTest]
+        public IEnumerator TheMapNamesNoKeysToAFinger()
+        {
+            yield return Playing();
+            string[] keys = KeyList.Lines.Select(l => l.Key).ToArray();
+            bool Seen(HandLettering line) => line.isActiveAndEnabled && line.GetComponentsInParent<CanvasGroup>().All(g => g.alpha > 0.1f);
+            string[] Named() => Object.FindObjectsByType<HandLettering>(FindObjectsSortMode.None).Where(Seen).Select(l => l.Words).Where(keys.Contains).ToArray();
+            yield return Touch(Middle("Map in the corner"));
+            Assert.IsEmpty(Named(), "all of it");
+            yield return Touch(Middle("Page") + new Vector2(0f, 60f));
+            Assert.IsTrue(Object.FindFirstObjectByType<PaperMap>().Closer);
+            Assert.IsEmpty(Named(), "from close");
         }
 
         [UnityTest]

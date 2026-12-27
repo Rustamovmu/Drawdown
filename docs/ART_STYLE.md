@@ -320,6 +320,8 @@ Three pictures of the same game, made by `QualitySetup.cs` as copies of High, so
 
 A computer that stays below 40 pictures a second gets the next lower one by itself, unless the player has chosen one.
 
+**A phone shows 30 pictures a second, evenly, until the player asks for 60** (FRAME RATE in the settings). A thumb feels each one that comes sooner, but so does the hand that holds the phone: a Galaxy S22 Ultra stays at 36 degrees with 30, and has 43 after six minutes with 60. With 60 the picture gives way when the phone cannot keep up, never the pace.
+
 ## Water, leaves and smoke
 
 - **The lake is a dark mirror.** It shows the dam, the jetty, the drowned roofs and the lanterns, broken up by the waves. `Mirror.cs` draws the town a second time from under the water, at half size, without shadows, without what would be tiny and without houses more than 100 m away on land. It sleeps when nobody can see water. The pools on the drained lakebed use the same picture.

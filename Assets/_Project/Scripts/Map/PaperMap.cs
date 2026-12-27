@@ -164,7 +164,7 @@ namespace Drawdown
             ringWords.Words = MapPage.RingsMean;
             closerWords.Words = Fingers.On ? Closer ? "TOUCH IT TO SEE ALL OF IT" : "TOUCH IT TO LOOK CLOSER" : Closer ? "ALL OF IT" : "LOOK CLOSER";
             cornerWords.Words = CornerMap.Wanted ? "HIDE THE SMALL MAP" : "SHOW THE SMALL MAP";
-            moveKeys.Words = Closer ? "W A S D" : "";
+            moveKeys.Words = Closer && !Fingers.On ? "W A S D" : "";
             moveWords.Words = !Closer ? "" : Fingers.On ? "DRAG IT TO MOVE IT" : "MOVE IT";
         }
     }

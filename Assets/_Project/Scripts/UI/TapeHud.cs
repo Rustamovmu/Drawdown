@@ -27,7 +27,7 @@ namespace Drawdown
         {
             TapeRecorder recorder = carrier.Recorder;
             bool running = recorder.Mode != TapeRecorder.State.Stopped;
-            Fade(tape, carrier.WithinReach);
+            Fade(tape, carrier.WithinReach && (running || !Fingers.On || !carrier.Stowed)); // beside her in a car fingers can only stop it
             Fade(meter, running && carrier.WithinReach);
 
             label.Words = Label(recorder);

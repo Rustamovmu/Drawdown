@@ -113,6 +113,7 @@ namespace Drawdown
             tasks.Clear();
             Fingers.Listen(false);
             InputSystem.RemoveDevice(pad);
+            Phone.KeepsEdges = false;
         }
 
         void Update()
@@ -121,6 +122,7 @@ namespace Drawdown
             Edges();
             stick.Middle = StickStands + Aside(Vector2.zero);
             bool plays = Fingers.On && wren.isActiveAndEnabled && Time.timeScale > 0f;
+            Phone.KeepsEdges = plays;
             all.alpha = Mathf.Min(game.alpha, Mathf.MoveTowards(all.alpha, plays ? 1f : 0f, FadePerSecond * Menu.Passing));
             var state = new FingerPadState();
             if (plays)
@@ -145,6 +147,7 @@ namespace Drawdown
             safe = Screen.safeArea;
             size = now;
             inset = new Vector4(safe.xMin, safe.yMin, size.x - safe.xMax, size.y - safe.yMax) / Scale;
+            Phone.KeepsEdges = false; // they are somewhere else now, and asked for again at once
             Fingers.Tell();
         }
 

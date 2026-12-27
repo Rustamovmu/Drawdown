@@ -58,6 +58,7 @@ namespace Drawdown
             // A phone has nothing else to play with, and only a thumb needs help.
             if (!Phone.Here) rows.Insert(rows.Count - 2, new Menu.Row(() => PlayWith + (Choices.WithFingers ? "FINGERS" : "KEYS"), PlayWithThem));
             if (Fingers.On) rows.Insert(3, new Menu.Row(() => "AIM HELP  " + (Choices.HelpWithAim ? "ON" : "OFF"), by => Choices.HelpWithAim = by > 0));
+            if (Phone.Here) rows.Insert(1, new Menu.Row(() => "FRAME RATE  " + Choices.Pace, by => Choices.Pace = by > 0 ? Choices.Smooth : Choices.Sparing));
             menu.Open(rows.ToArray());
         }
 

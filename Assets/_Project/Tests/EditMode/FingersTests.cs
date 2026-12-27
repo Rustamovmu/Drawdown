@@ -284,6 +284,29 @@ namespace Drawdown.Tests
                 }
         }
 
+        /// <summary>On most phones a swipe from the edge goes back. As high as thumbs play beside one it belongs to the game, and above that to the phone.</summary>
+        [Test]
+        public void TheEdgesAreHersAsHighAsThumbsPlayThere()
+        {
+            const float dots = 2f, justInside = 3f; // for each unit; units
+            foreach (Vector2 screen in Screens)
+            {
+                RectInt[] edges = Phone.Edges(Mathf.RoundToInt(screen.x * dots), Mathf.RoundToInt(screen.y * dots));
+                bool Hers(float x, float y) => edges.Any(e => e.Contains(new Vector2Int(Mathf.RoundToInt(x * dots), Mathf.RoundToInt((screen.y - y) * dots)))); // a phone counts downwards
+                var stick = new ThumbStick { Middle = FingerPlan.For(Driving()).Single(b => b.Key == FingerKey.Gas).On(screen) - Vector2.up * 100f };
+                for (float up = justInside; up < stick.Sign.y + 60f; up += 20f) Assert.IsTrue(Hers(justInside, up), $"beside the stick, {up} up, on {screen}");
+                foreach (FingerPlan.Situation now in Everything())
+                    foreach (FingerPlan.Button one in FingerPlan.For(now).Where(b => b.Corner.y == 0f)) // those at the top are only touched
+                        foreach (float half in new[] { -0.45f, 0f, 0.45f })
+                        {
+                            Vector2 at = one.On(screen);
+                            Assert.IsTrue(Hers(at.x < screen.x * 0.5f ? justInside : screen.x - justInside, Mathf.Max(justInside, at.y + one.Wide * half)), $"beside {one.Key} on {screen}");
+                        }
+                foreach (float side in new[] { justInside, screen.x - justInside }) Assert.IsFalse(Hers(side, screen.y * 0.8f), "no way back is left on " + screen);
+                Assert.IsFalse(Hers(screen.x * 0.5f, 100f), "the middle was never the phone's");
+            }
+        }
+
         [Test]
         public void TheOneForStrikingIsTheLargestAndTheOthersLieRoundIt()
         {

@@ -17,6 +17,7 @@ namespace Drawdown
         static int look, sound, brightness;
         static Quality picture;
         static bool? large;
+        static int pace = Sparing;
 
         /// <summary>Somebody who wants to know how bright the picture should be, from -1 to 1.</summary>
         public static event Action<float> Lit;
@@ -31,7 +32,7 @@ namespace Drawdown
 
         public static void Empty(string name)
         {
-            foreach (string what in new[] { "look", "sound", "brightness", "picture", "large", "fingers", "aim" }) PlayerPrefs.DeleteKey(name + what);
+            foreach (string what in new[] { "look", "sound", "brightness", "picture", "large", "fingers", "aim", "pace" }) PlayerPrefs.DeleteKey(name + what);
         }
 
         /// <summary>Everything as it was the last time.</summary>
@@ -40,6 +41,7 @@ namespace Drawdown
             Look = PlayerPrefs.GetInt(drawer + "look", Middle);
             Sound = PlayerPrefs.GetInt(drawer + "sound", Most);
             Brightness = PlayerPrefs.GetInt(drawer + "brightness", Middle);
+            pace = PlayerPrefs.GetInt(drawer + "pace", Sparing);
             Show((Quality)Mathf.Clamp(PlayerPrefs.GetInt(drawer + "picture", (int)(Phone.Here ? Quality.Medium : Quality.High)), 0, 2));
             large = PlayerPrefs.HasKey(drawer + "large") ? PlayerPrefs.GetInt(drawer + "large") == 1 : (bool?)null;
             AimHelp.Wanted = PlayerPrefs.GetInt(drawer + "aim", 1) == 1;
@@ -132,6 +134,23 @@ namespace Drawdown
             if (picture > Quality.Low) Show(picture - 1);
         }
 
+        /// <summary>Pictures in a second that a phone may choose between. A thumb feels the difference, and so does whoever holds the phone: with the many it gets hot.</summary>
+        public const int Smooth = 60, Sparing = 30;
+
+        /// <summary>How many of them a phone shows. A computer draws as many as its screen can take.</summary>
+        public static int Pace
+        {
+            get => pace;
+            set
+            {
+                pace = value > Sparing ? Smooth : Sparing;
+                PlayerPrefs.SetInt(drawer + "pace", pace);
+                Application.targetFrameRate = Wanted;
+            }
+        }
+
+        static int Wanted => Phone.Here ? pace : -1;
+
         /// <summary>How many dots are really drawn for each one on the screen, from side to side. The rest is filled in.</summary>
         public static float Finest(Quality picture) => picture == Quality.High ? 1f : picture == Quality.Medium ? 0.85f : 0.67f;
 
@@ -154,11 +173,8 @@ namespace Drawdown
             if (Phone.Here) QualitySettings.meshLodThreshold = Rough(picture, Screen.height);
         }
 
-        /// <summary>Pictures in a second. A computer draws as many as its screen can show; a phone would only get hot.</summary>
-        static int Wanted => !Phone.Here ? -1 : picture == Quality.High ? 60 : 30;
-
         /// <summary>Longer than so many seconds for one picture, and it is not keeping up.</summary>
-        public static float TooSlow => Wanted == 30 ? 1f / 26f : 1f / 40f;
+        public static float TooSlow => !Phone.Here ? 1f / 40f : pace == Smooth ? 1f / 50f : 1f / 26f;
 
         static readonly int Bumps = Shader.PropertyToID("_PhoneBumps");
 

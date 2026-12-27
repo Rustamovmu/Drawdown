@@ -41,6 +41,7 @@ namespace Drawdown.Tests
             Assert.IsFalse(Phone.Said(new[] { "Drawdown", "phone", "-checkup" }));
         }
 
+        /// <summary>On a Galaxy S22 Ultra thirty a second keep the phone at 36 degrees. With sixty it has 43 after six minutes, and Android calls that severe.</summary>
         [UnityTest]
         public IEnumerator ItBeginsWithThePictureInTheMiddleAndThirtyASecond()
         {
@@ -48,13 +49,48 @@ namespace Drawdown.Tests
             Assert.AreEqual(30, Application.targetFrameRate);
             yield return Choose("SETTINGS");
             Assert.AreEqual("PICTURE  MEDIUM", chapter.Menu.WordsOf(0));
+            Assert.AreEqual("FRAME RATE  30", chapter.Menu.WordsOf(1));
             yield return Press(Key.D);
             Assert.AreEqual("Phone High", Level);
-            Assert.AreEqual(60, Application.targetFrameRate, "a phone that can do more may show it");
+            Assert.AreEqual(30, Application.targetFrameRate, "a finer picture is already more work");
             yield return Press(Key.A);
             yield return Press(Key.A);
             Assert.AreEqual("Phone Low", Level);
             Assert.AreEqual(30, Application.targetFrameRate);
+        }
+
+        /// <summary>A thumb feels every picture that comes sooner. Whoever wants that, and does not mind a warm phone, may have it.</summary>
+        [UnityTest]
+        public IEnumerator SixtyASecondAreThereForWhoeverAsksForThem()
+        {
+            yield return Choose("SETTINGS");
+            yield return Choose("FRAME RATE  30");
+            yield return Press(Key.D);
+            CollectionAssert.Contains(Rows(), "FRAME RATE  60");
+            Assert.AreEqual(60, Application.targetFrameRate);
+            yield return Press(Key.D);
+            Assert.AreEqual(60, Application.targetFrameRate, "more than the most");
+            yield return Load();
+            Assert.AreEqual(60, Application.targetFrameRate, "it has forgotten what the player wants");
+            yield return Choose("SETTINGS");
+            yield return Choose("FRAME RATE  60");
+            yield return Press(Key.A);
+            CollectionAssert.Contains(Rows(), "FRAME RATE  30");
+            Assert.AreEqual(30, Application.targetFrameRate);
+        }
+
+        /// <summary>Whoever asks for sixty wants it smooth, so the picture gives way and not the pace.</summary>
+        [UnityTest]
+        public IEnumerator WhereSixtyAreTooManyThePictureGetsSimpler()
+        {
+            yield return Choose("SETTINGS");
+            yield return Choose("FRAME RATE  30");
+            yield return Press(Key.D);
+            for (int i = 0; i < 1200; i++) chapter.Settings.Judge(i % 20 == 0 ? 1f / 30f : 1f / 60f);
+            Assert.AreEqual(Choices.Quality.Medium, Choices.Picture, "one in twenty comes late, and nobody sees that");
+            for (int i = 0; i < 300; i++) chapter.Settings.Judge(1f / 42f);
+            Assert.AreEqual(Choices.Quality.Low, Choices.Picture);
+            Assert.AreEqual(60, Application.targetFrameRate, "it knows better than the player");
         }
 
         /// <summary>Thirty pictures a second is what it aims at, so that is not slow.</summary>

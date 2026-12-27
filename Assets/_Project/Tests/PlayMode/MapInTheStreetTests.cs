@@ -122,6 +122,7 @@ namespace Drawdown.Tests
             yield return Press(Key.E);
             yield return new WaitForSecondsRealtime(1f);
             Assert.Less(map.Page.Across, 500f);
+            Assert.IsTrue(map.GetComponentsInChildren<HandLettering>().Any(l => l.Words == "W A S D"), "nobody says how");
             float before = map.Page.Centre.y;
             Hold(Key.S);
             yield return new WaitForSecondsRealtime(0.5f);
