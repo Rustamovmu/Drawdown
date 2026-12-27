@@ -8,7 +8,7 @@ namespace Drawdown
     /// Somebody lives in the empty houses. Doors she has shut are open again, a board gives under somebody, and then it stands in a dark room.
     /// It moves only where no light falls on it. In the light it is as still as the wall, and only paper: then a blade tears it.
     /// </summary>
-    public class Tenant : MonoBehaviour, IHunter, IHoldsOn, ITakesAHit, IUnmarked
+    public class Tenant : MonoBehaviour, IHunter, IHoldsOn, ITakesAHit, IUnmarked, IRammed
     {
         public enum Mood { Away, Near, Here, Taking, Folded }
 
@@ -22,6 +22,7 @@ namespace Drawdown
         const float ArmsLength = 0.9f, HoldsHer = 2.4f, TakesFor = 2.6f, FoldsFor = 2.4f, FallsBack = 1.5f, KickedBack = 1.5f, ClosesOnNothing = 0.5f;
         const float Tears = 1f, Bears = 6f, Dulls = 0.5f;                                       // the power of a blade, what all other blows together have to come to, and how much of a blunt one counts
         const float Knees = 0.45f, Chest = 1.15f, Eyes = 1.62f;
+        const float StandsLit = 12f;                                                            // seconds under a lamp that she does not see
         const float GivesUp = 3.5f;                                                             // seconds before a door it has no key to
         const int Tries = 16;
 
@@ -41,7 +42,7 @@ namespace Drawdown
         NavMeshPath path;
         Struggle struggle;
         Home home;
-        float dt, left, rests, untilTry, untilFails, unseen, walked, life, sated, held;
+        float dt, left, rests, untilTry, untilFails, unseen, walked, life, sated, held, dazzled;
         int signs;
 
         public event Action Caught;
@@ -137,9 +138,13 @@ namespace Drawdown
             else
             {
                 Spoil();
-                if (Lit) Speed = 0f; // in the middle of a step
+                if (Lit)
+                {
+                    Speed = 0f; // in the middle of a step
+                    if (unseen > 0.5f) dazzled += dt; // a lamp holds it, and she does not even know
+                }
                 else Come();
-                if (held > GivesUp && unseen > 0.5f) TryElsewhere();
+                if ((held > GivesUp || dazzled > StandsLit) && unseen > 0.5f) TryElsewhere();
             }
         }
 
@@ -198,7 +203,7 @@ namespace Drawdown
             transform.SetPositionAndRotation(there, Quaternion.LookRotation(Footpath.Flat(prey.position - there)));
             Now = Mood.Here;
             life = Bears;
-            Speed = Walked = walked = unseen = sated = held = 0f;
+            Speed = Walked = walked = unseen = sated = held = dazzled = 0f;
             Lit = false;
             left = Waits;
             untilFails = Between(FailsLeast, FailsMost);
@@ -372,6 +377,18 @@ namespace Drawdown
 
         // ---- it is hit ----
 
+        public bool There => Now == Mood.Here || Now == Mood.Folded;
+
+        public bool Rammed(Blow blow)
+        {
+            Vector3 push = Footpath.Flat(blow.Way).normalized;
+            Hit?.Invoke(blow.At, true);
+            life -= blow.Power;
+            if (life <= 0f) Tear(push);
+            else Throw(push, FallsBack * 0.4f + blow.Push, 1.2f);
+            return true;
+        }
+
         public void Struck(Blow blow)
         {
             if (Now != Mood.Here && Now != Mood.Folded) return;
@@ -384,14 +401,21 @@ namespace Drawdown
             else if (blow.With == Means.Blunt) life -= blow.Power * Dulls;
             if (life <= 0f)
             {
-                Torn?.Invoke(push);
-                Home was = home;
-                was.Gone();
-                Vanish(Between(RestsLeast, RestsMost));
-                Mortals.End(was);
+                Tear(push);
                 return;
             }
             if (blow.With == Means.Blunt || blow.With == Means.Fist) Throw(push, FallsBack * 0.4f + blow.Push, 1.2f);
+        }
+
+        void Tear(Vector3 push)
+        {
+            Torn?.Invoke(push);
+            Home was = home;
+            Vector3 at = transform.position;
+            was.Gone();
+            Vanish(Between(RestsLeast, RestsMost));
+            Mortals.End(was);
+            Bounty.Tell(Quarry.Tenant, at);
         }
 
         void Throw(Vector3 to, float metres, float seconds)

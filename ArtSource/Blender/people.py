@@ -235,7 +235,7 @@ def ponytail(ob, arm):
     print("[people] ponytail: %d corners, %.2f m long" % (len(hair), top - low))
 
 
-def strap(ob, arm, shoulder, hip, colour):
+def strap(ob, arm, shoulder, hip, colour, cloth=None):
     """Webbing cut from her own shirt and lifted a little, so it bends exactly as the shirt does and never sinks in."""
     band = ob.copy()
     band.data = ob.data.copy()
@@ -251,7 +251,7 @@ def strap(ob, arm, shoulder, hip, colour):
     def shirt(face):
         u, v = (sum(l[uv].uv[k] for l in face.loops) / len(face.loops) for k in (0, 1))
         return face.material_index == 0 and 0.335 < u < 0.67 and 0.25 < v < 0.94
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not shirt(f)], context="FACES")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (cloth or shirt)(f)], context="FACES")
     for side in (-1, 1):
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=shoulder + wide * 0.019 * side, plane_no=wide * side, clear_outer=True)
     bm.normal_update()
@@ -276,12 +276,12 @@ def strap(ob, arm, shoulder, hip, colour):
     return band
 
 
-def satchel(ob, arm):
+def satchel(ob, arm, cloth=None):
     """No free satchel was good enough. Canvas, a flap, and a rolled map that never fits."""
     tree = BVHTree.FromObject(ob, bpy.context.evaluated_depsgraph_get())
     shoulder, hip = Vector((-0.075, 0.03, 1.30)), Vector((0.15, 0.03, 0.93))
     canvas, leather = mix(SAGE, WET, 0.35), mix(OXIDE, WET, 0.4)
-    band = strap(ob, arm, shoulder, hip, leather)
+    band = strap(ob, arm, shoulder, hip, leather, cloth)
     m = Model("Satchel", 31)
     m.kind = PLAIN  # painted as it is, with no scanned surface over it
     # It rides behind her left hip, out of the way of her arm.
@@ -425,7 +425,7 @@ def grip(arm):
                 arm.pose.bones[n].keyframe_insert("rotation_quaternion", frame=f)
 
 
-def save(objects, name, active, loose=0.2):
+def save(objects, name, active, loose=0.2, moves=True):
     # The exporter writes whatever pose a skeleton is in as its neutral one, and Unity measures every joint from that.
     for arm in (o for o in objects if o.type == "ARMATURE"):
         arm.animation_data.action = None
@@ -435,7 +435,7 @@ def save(objects, name, active, loose=0.2):
     only(objects, active)
     fbx = os.path.join(PEOPLE, name + ".fbx")
     bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, object_types={"ARMATURE", "MESH"}, colors_type="SRGB", apply_scale_options="FBX_SCALE_UNITS",
-                             mesh_smooth_type="FACE", use_mesh_modifiers=False, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=True,
+                             mesh_smooth_type="FACE", use_mesh_modifiers=False, add_leaf_bones=False, bake_anim=moves, bake_anim_use_all_actions=True,
                              bake_anim_use_nla_strips=False, bake_anim_simplify_factor=loose, bake_anim_force_startend_keying=True, path_mode="STRIP")
     forget_where(fbx)
     print("[people] %s.fbx %d KB" % (name, os.path.getsize(fbx) // 1024))
@@ -476,6 +476,114 @@ def wren():
     forget_where(blend)
     tall = max(v.co.z for v in ob.data.vertices)
     print("[people] Wren: %.2f m tall, %d triangles, %d bones, %d faces" % (tall, sum(len(p.vertices) - 2 for p in ob.data.polygons), len(arm.data.bones), len(ob.data.shape_keys.key_blocks) - 1))
+
+
+# ---- the other one ----
+
+BOY = "Male_Child_02__"
+
+
+def paint_boy():
+    for part, r, share in (("Body", 5, 0.75), ("Head", 3, 0.55)):
+        x = pixels(os.path.join(DOWNLOADS, "folk", BOY + "cm012_%s_color.tga" % part.lower()))
+        picture("Jay_" + part, brushed(x, r) * share + x * (1 - share), 2048)
+        x = pixels(os.path.join(DOWNLOADS, "folk", BOY + "cm012_%s_normal.tga" % part.lower()))
+        nx, ny = x[..., 0] - 0.5, x[..., 1] - 0.5
+        if float((np.gradient(nx, axis=0) * np.gradient(ny, axis=1)).sum()) < 0:
+            x[..., 1] = 1 - x[..., 1]
+        picture("Jay_%s_Normal" % part, x, 1024)
+
+
+def fit(ob, his, hers):
+    """Moves a body from its own skeleton onto another with the same bones, so that every grip, seat and move made for the one fits the other."""
+    head = {"Bip01 Head"} | {b.name for b in his.data.bones["Bip01 Head"].children_recursive}
+    move = {}
+    for b in his.data.bones:
+        n = "Bip01 Head" if b.name in head else b.name  # a face keeps its own shape
+        move[b.name] = np.array(hers.data.bones[n].matrix_local @ his.data.bones[n].matrix_local.inverted())
+    names = {g.index: g.name for g in ob.vertex_groups}
+    count = len(ob.data.vertices)
+    blend = np.zeros((count, 4, 4))
+    for i, v in enumerate(ob.data.vertices):
+        pulls = [(names[g.group], g.weight) for g in v.groups if g.weight > 0 and names[g.group] in move]
+        total = sum(w for _, w in pulls)
+        assert total > 0, "a corner that hangs on nothing"
+        for n, w in pulls:
+            blend[i] += move[n] * (w / total)
+    for block in ob.data.shape_keys.key_blocks:
+        co = np.empty(count * 3, np.float32)
+        block.data.foreach_get("co", co)
+        four = np.c_[co.reshape(-1, 3), np.ones(count)]
+        block.data.foreach_set("co", np.einsum("nij,nj->ni", blend, four)[:, :3].astype(np.float32).ravel())
+    # He may have other soles than she has. What is under his ankles is stretched until he stands on the ground.
+    rest = ob.data.shape_keys.key_blocks[0].data
+    ankle = hers.data.bones["Bip01 L Foot"].head_local.z
+    low = min(p.co.z for p in rest)
+    print("[people] his soles are %.1f cm off the ground, his ankles %.1f cm above it" % (low * 100, ankle * 100))
+    for block in ob.data.shape_keys.key_blocks:
+        for p in block.data:
+            if p.co.z < ankle:
+                p.co.z = ankle - (ankle - p.co.z) * ankle / (ankle - low)
+    for v in ob.data.vertices:
+        v.co = rest[v.index].co
+    ob.parent = hers
+    for m in list(ob.modifiers):
+        ob.modifiers.remove(m)
+    ob.modifiers.new("Bones", "ARMATURE").object = hers
+
+
+def jay():
+    new_file()
+    things = bring_in(os.path.join(DOWNLOADS, "folk", BOY + "Male_Child_02_facial.fbx"))
+    his, ob = next(o for o in things if o.type == "ARMATURE"), next(o for o in things if o.type == "MESH")
+    grow_up(ob, his)
+    his.name, ob.name, ob.data.name = "His", "Jay", "Jay"
+    things = bring_in(os.path.join(PEOPLE, "Wren.fbx"))  # with everything she can do
+    hers = next(o for o in things if o.type == "ARMATURE")
+    for o in things:
+        if o != hers:
+            bpy.data.objects.remove(o)
+    for left in (bpy.data.meshes, bpy.data.materials):  # or his bag's paint gets a number behind its name, and Unity does not know it
+        for one in [one for one in left if one.users == 0]:
+            left.remove(one)
+    for a in bpy.data.actions:
+        a.name = a.name.split("|")[-1]
+    fit(ob, his, hers)
+    bpy.data.objects.remove(his)
+    hers.name = hers.data.name = "Rig"
+    for part in ("Body", "Head"):
+        mat = next(m for m in ob.data.materials if part.lower() in m.name)
+        mat.name = "Jay_" + part
+        mat.use_nodes = True
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        nodes.clear()
+        surface, colour, out = nodes.new("ShaderNodeBsdfPrincipled"), nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeOutputMaterial")
+        colour.image = bpy.data.images.load(os.path.join(PEOPLE, "Jay_%s.png" % part))
+        surface.inputs["Roughness"].default_value = 0.85
+        links.new(colour.outputs["Color"], surface.inputs["Base Color"])
+        links.new(surface.outputs["BSDF"], out.inputs["Surface"])
+    body = next(i for i, m in enumerate(ob.data.materials) if m.name == "Jay_Body")
+    trunk = {g.index for g in ob.vertex_groups if g.name in ("Bip01 Pelvis", "Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2", "Bip01 L Clavicle", "Bip01 R Clavicle", "Bip01 Neck")}
+    on = [sum(g.weight for g in v.groups if g.group in trunk) for v in ob.data.vertices]
+    def bones(change):
+        only([hers], hers)
+        bpy.ops.object.mode_set(mode="EDIT")
+        change(hers.data.edit_bones)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    held = {n: (hers.data.bones[n].head_local.copy(), hers.data.bones[n].tail_local.copy(), hers.data.bones[n].matrix_local.copy()) for n in ("Satchel", "SatchelEnd")}
+    bones(lambda all_: [all_.remove(all_[n]) for n in ("SatchelEnd", "Satchel")])
+    bag = satchel(ob, hers, lambda f: f.material_index == body and all(on[v.index] > 0.4 for v in f.verts))
+
+    def back(all_):  # the bag lies against him, but it swings from the same spot
+        for n, (top, low, whole) in held.items():
+            all_[n].head, all_[n].tail = top, low
+            all_[n].matrix = whole
+    bones(back)
+    save([hers, ob, bag], "Jay", hers, moves=False)
+    LOOKS[:] = [("Idle", 0, 0.8, 0.35, 3.4, 0.3), ("Idle", 0, 0.8, 2.6, 3.4, 0.5), ("Walk", 0, 0.8, 1.2, 3.4, 0.2), ("Run", 4, 0.8, 1.2, 3.4, 0.2), ("Idle", 0, 1.42, 0.3, 0.95, 0.03), ("Idle", 0, 1.1, 0.5, 1.5, 0.1), ("Idle", 0, 0.9, 2.4, 1.6, 0.2),
+                ("Idle", 0, 0.12, 0.6, 1.2, 0.3)]
+    look(hers, "jay", False)
+    print("[people] Jay: %.2f m tall, %d triangles" % (max(v.co.z for v in ob.data.vertices), sum(len(p.vertices) - 2 for p in ob.data.polygons)))
 
 
 def library(file, wanted):
@@ -637,7 +745,11 @@ def kick(arm):
     print("[people] kick: %d frames" % len(frames))
 
 
-def look(arm):
+LOOKS = [("Idle", 0, 0.8, 0.35, 3.4, 0.3), ("Idle", 0, 0.8, 2.6, 3.4, 0.5), ("Walk", 0, 0.8, 1.2, 3.4, 0.2), ("Walk", 10, 0.8, 1.2, 3.4, 0.2), ("Run", 4, 0.8, 1.2, 3.4, 0.2),
+         ("Run", 14, 0.8, 1.2, 3.4, 0.2), ("LookAround1", 40, 0.8, 0.2, 3.4, 0.2), ("Idle", 0, 1.42, 0.3, 0.95, 0.03), ("Run", 10, 0.95, 2.6, 2.4, 0.4), ("Idle", 0, 1.0, 2.7, 1.7, 0.25)]
+
+
+def look(arm, who="wren", hands=True):
     scene = bpy.context.scene
     scene.render.engine, scene.view_settings.view_transform = "BLENDER_EEVEE", "Standard"
     scene.render.resolution_x, scene.render.resolution_y = 420, 760
@@ -660,10 +772,9 @@ def look(arm):
         cam.rotation_euler = (at - cam.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = os.path.join(PREVIEWS, name + ".png")
         bpy.ops.render.render(write_still=True)
-    for i, args in enumerate((("Idle", 0, 0.8, 0.35, 3.4, 0.3), ("Idle", 0, 0.8, 2.6, 3.4, 0.5), ("Walk", 0, 0.8, 1.2, 3.4, 0.2), ("Walk", 10, 0.8, 1.2, 3.4, 0.2), ("Run", 4, 0.8, 1.2, 3.4, 0.2),
-                              ("Run", 14, 0.8, 1.2, 3.4, 0.2), ("LookAround1", 40, 0.8, 0.2, 3.4, 0.2), ("Idle", 0, 1.42, 0.3, 0.95, 0.03), ("Run", 10, 0.95, 2.6, 2.4, 0.4), ("Idle", 0, 1.0, 2.7, 1.7, 0.25))):
-        shot("wren_%d" % i, *args)
-    for i, off in enumerate(((-0.1, -0.5, 0.05), (0.4, -0.2, -0.2))):
+    for i, args in enumerate(LOOKS):
+        shot("%s_%d" % (who, i), *args)
+    for i, off in enumerate(((-0.1, -0.5, 0.05), (0.4, -0.2, -0.2)) if hands else ()):
         arm.animation_data.action = bpy.data.actions["Grip"]
         scene.frame_set(0)
         at = arm.pose.bones["Bip01 R Finger1"].head
@@ -691,3 +802,6 @@ if __name__ == "__main__":
         fights()
     if part in ("all", "wren"):
         wren()
+    if part in ("all", "jay"):
+        paint_boy()
+        jay()

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -19,6 +20,7 @@ namespace Drawdown.EditorTools
             Glass(wren, chapter, game);
             Move(game, story);
             RecorderSetup.Wire(chapter, ("digits", Digits(story)), ("signs", Signs(In(story, "Veil"))));
+            RecorderSetup.Wire(chapter.Settings, ("buttons", OwnPlaces()));
         }
 
         static Transform In(Transform parent, string name) =>
@@ -68,7 +70,69 @@ namespace Drawdown.EditorTools
 
             RecorderSetup.Wire(screen.AddComponent<FingerScreen>(), ("canvas", canvas), ("all", all), ("game", game.GetComponent<CanvasGroup>()), ("walking", walking), ("looking", looking), ("wren", wren.GetComponent<PlayerInputReader>()), ("chapter", chapter),
                 ("buttons", buttons), ("ring", ring), ("overTheStick", overTheStick), ("runsOn", runsOn), ("nextOne", nextOne),
-                ("smallMap", In(game, "Map in the corner").GetComponent<CanvasGroup>()), ("tape", In(game, "Tape").GetComponent<CanvasGroup>()), ("inHerHand", In(game, "In her hand").GetComponent<CanvasGroup>()));
+                ("smallMap", In(game, "Map in the corner").GetComponent<CanvasGroup>()), ("tape", In(game, "Tape").GetComponent<CanvasGroup>()), ("inHerHand", In(game, "In her hand").GetComponent<CanvasGroup>()),
+                ("couldTake", In(game, "What she could take").GetComponent<RectTransform>()));
+        }
+
+        /// <summary>The page where the player moves the buttons. The panel stands where no button ever is by itself.</summary>
+        static ButtonsPage OwnPlaces()
+        {
+            var screen = new GameObject("Own buttons", typeof(Canvas), typeof(CanvasScaler));
+            var canvas = screen.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 6; // over the story
+            Fit(screen.GetComponent<CanvasScaler>());
+            var all = Everything(screen.transform, "All of it");
+            ChapterSetup.Dark(all.transform, "Dark", 0.86f).alpha = 1f;
+
+            var box = RecorderSetup.Panel("Panel", all.transform, new Vector2(-65f, 20f), new Vector2(560f, 520f));
+            box.anchorMin = box.anchorMax = Vector2.one * 0.5f;
+            HandLettering Words(string name, string words, float x, float y, float wide, float tall, Color colour, float align = 0.5f)
+            {
+                var line = RecorderSetup.Lettering(name, box, new Vector2(x, y), new Vector2(wide, tall), colour, align, 1.05f);
+                line.Words = words;
+                return line;
+            }
+            RectTransform Touched(string name, float x, float y, float wide)
+            {
+                var place = RecorderSetup.Panel(name, box, new Vector2(x, y), new Vector2(wide, 78f));
+                return place;
+            }
+            var onFoot = Words("On foot", "ON FOOT", -140f, 206f, 250f, 28f, RecorderSetup.Mustard);
+            var driving = Words("Driving", "DRIVING", 140f, 206f, 250f, 28f, RecorderSetup.Bone);
+            var chosenIs = Words("Which one", ButtonsPage.Asks, 0f, 120f, 540f, 24f, RecorderSetup.Bone);
+            var size = Words("Size", "SIZE", -110f, 34f, 320f, 24f, RecorderSetup.Bone, 0f);
+            var clear = Words("How clear", "HOW CLEAR", -110f, -50f, 320f, 24f, RecorderSetup.Bone, 0f);
+            foreach (float y in new[] { 34f, -50f })
+            {
+                Words("Less", "-", 128f, y, 60f, 40f, RecorderSetup.Bone);
+                Words("More", "+", 228f, y, 60f, 40f, RecorderSetup.Bone);
+            }
+            Words("Start again", "START AGAIN", -125f, -190f, 270f, 26f, RecorderSetup.Bone);
+            Words("Done", "DONE", 170f, -190f, 200f, 32f, RecorderSetup.Mustard);
+            var rows = new[]
+            {
+                Touched("Touch on foot", -140f, 206f, 270f), Touched("Touch driving", 140f, 206f, 270f),
+                Touched("Touch smaller", 128f, 34f, 98f), Touched("Touch larger", 228f, 34f, 98f),
+                Touched("Touch fainter", 128f, -50f, 98f), Touched("Touch clearer", 228f, -50f, 98f),
+                Touched("Touch start again", -125f, -190f, 290f), Touched("Touch done", 170f, -190f, 210f)
+            };
+
+            var place = RecorderSetup.Panel("Ring", all.transform, new Vector2(225f, 205f), Vector2.one * (ThumbStick.Reach * 2f));
+            place.anchorMin = place.anchorMax = Vector2.zero;
+            var ring = place.gameObject.AddComponent<StickDrawn>();
+            ring.Style(RecorderSetup.Mustard);
+            ring.color = Pen;
+            ring.raycastTarget = false;
+            var buttons = Enum.GetNames(typeof(FingerKey)).Select(name => Button(all.transform, name, FingerSign.Use, Vector2.right, Vector2.zero, 104f, false)).ToArray();
+
+            var page = screen.AddComponent<ButtonsPage>();
+            RecorderSetup.Wire(page, ("canvas", canvas), ("all", all), ("panel", ChapterSetup.Faded(box)), ("buttons", buttons), ("ring", ring), ("chosenIs", chosenIs), ("size", size), ("clear", clear), ("rows", rows), ("onFoot", onFoot), ("driving", driving));
+            var colours = new SerializedObject(page);
+            colours.FindProperty("plain").colorValue = RecorderSetup.Bone;
+            colours.FindProperty("lit").colorValue = RecorderSetup.Mustard;
+            colours.ApplyModifiedPropertiesWithoutUndo();
+            return page;
         }
 
         /// <summary>Everything is made for 1600 by 900. A longer screen has more room at the sides, and a squarer one above and below, but never less.</summary>
@@ -101,7 +165,11 @@ namespace Drawdown.EditorTools
         /// <summary>Thumbs need the lower corners, so the map and the tape go up, and what is said over the radio too.</summary>
         static void Move(Transform game, Transform story)
         {
-            void Stands(Transform screen, string name, Placed.Spot large, Placed.Spot fingers) => In(screen, name).gameObject.AddComponent<Placed>().Configure(large, fingers);
+            void Stands(Transform screen, string name, Placed.Spot large, Placed.Spot fingers)
+            {
+                if (screen.GetComponentsInChildren<Transform>(true).Count(t => t.name == name) > 1) throw new InvalidOperationException("Which " + name + "?");
+                In(screen, name).gameObject.AddComponent<Placed>().Configure(large, fingers);
+            }
 
             Stands(game, "Map in the corner", new Placed.Spot(0f, 0f, 203f, 180f, 1.15f), new Placed.Spot(0f, 1f, 174f, -156f, 1f));
             Stands(game, "Tape", new Placed.Spot(1f, 0f, -210f, 150f, 1.22f), new Placed.Spot(1f, 1f, -362f, -98f, 0.95f));
@@ -109,8 +177,12 @@ namespace Drawdown.EditorTools
             Stands(game, "In her hand", new Placed.Spot(1f, 0f, -210f, 150f, 1.22f), new Placed.Spot(1f, 1f, -362f, -108f, 1.1f));
             Stands(game, "What she could take", new Placed.Spot(0.5f, 0f, 0f, 240f, 1.35f), new Placed.Spot(1f, 0f, -596f, 150f, 1.5f));
             Stands(game, "How to drive", new Placed.Spot(0.5f, 0f, 0f, 92f, 1.3f), new Placed.Spot(0.5f, 0f, 0f, 92f, 1.3f));
-            Stands(game, "What people say", new Placed.Spot(0.5f, 0f, 0f, 355f, 1f), new Placed.Spot(0.5f, 1f, 0f, -345f, 1f));
-            Stands(story, "Over the air", new Placed.Spot(0.5f, 0f, 0f, 355f, 1f), new Placed.Spot(0.5f, 1f, 0f, -345f, 1f));
+            Stands(game, "What people say", new Placed.Spot(0.5f, 0f, 0f, 355f, 1f), new Placed.Spot(0.5f, 1f, 0f, -328f, 0.92f)); // as far from the sight as the bar above it lets it
+            Stands(game, "Her next hunt", new Placed.Spot(0f, 0f, 203f, 390f, 1.2f), new Placed.Spot(0f, 1f, 196f, -345f, 1.15f));
+            Stands(game, "Coins she has", new Placed.Spot(1f, 1f, -316f, -54f, 1.2f), new Placed.Spot(1f, 1f, -119f, -156f, 1.1f));
+            Stands(game, "How it stands", new Placed.Spot(0.5f, 1f, 0f, -160f, 1.2f), new Placed.Spot(0.5f, 1f, 0f, -186f, 1f));
+            Stands(game, "It has fallen", new Placed.Spot(0.5f, 1f, 0f, -262f, 1.2f), new Placed.Spot(0.5f, 1f, 0f, -470f, 0.9f));
+            Stands(story, "Over the air", new Placed.Spot(0.5f, 0f, 0f, 355f, 1f), new Placed.Spot(0.5f, 1f, 0f, -328f, 0.92f));
             Stands(story, "What she wants to do", new Placed.Spot(0f, 1f, 480f, -74f, 1f), new Placed.Spot(0f, 1f, 770f, -52f, 1f));
             Stands(story, "Her clock", new Placed.Spot(1f, 1f, -190f, -104f, 1.2f), new Placed.Spot(0f, 1f, 170f, -355f, 0.9f));
             Stands(story, "Somebody listens", new Placed.Spot(1f, 1f, -140f, -232f, 1.2f), new Placed.Spot(0f, 1f, 430f, -176f, 1f));

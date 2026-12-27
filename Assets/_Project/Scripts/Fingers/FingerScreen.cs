@@ -24,8 +24,6 @@ namespace Drawdown
         const float SlowEnough = 0.8f; // of the speed at which she can get out
         const float FadePerSecond = 8f;
         const float LearnedWalking = 2.5f, LearnedLooking = 70f; // seconds, degrees
-        static readonly Vector2 StickStands = new Vector2(225f, 205f);
-
         enum Role { Nothing, Stick, Look, Button, Arrow, PutsDown }
 
         struct Task
@@ -52,6 +50,8 @@ namespace Drawdown
         [SerializeField] SignDrawn runsOn, nextOne;
         [Tooltip("They can be touched too: the first opens the whole map, the others turn to the next tape and the next weapon.")]
         [SerializeField] CanvasGroup smallMap, tape, inHerHand;
+        [Tooltip("What she could take. It is written up to the button for it, wherever that is.")]
+        [SerializeField] RectTransform couldTake;
 
         readonly ThumbStick stick = new ThumbStick();
         readonly Dictionary<int, Task> tasks = new Dictionary<int, Task>();
@@ -68,6 +68,7 @@ namespace Drawdown
         RecorderCarrier carrier;
         Wounds wounds;
         Struggle struggle;
+        HandLettering couldSay;
         Torch torch;
         Fists fists;
         uint down, lit, comes, waits;
@@ -99,6 +100,7 @@ namespace Drawdown
             struggle = wren.GetComponent<Struggle>();
             torch = wren.GetComponent<Torch>();
             fists = wren.GetComponent<Fists>();
+            couldSay = couldTake.Find("Words").GetComponent<HandLettering>();
             all.alpha = 0f;
         }
 
@@ -120,7 +122,7 @@ namespace Drawdown
         {
             Fingers.Read();
             Edges();
-            stick.Middle = StickStands + Aside(Vector2.zero);
+            OwnButtons.Arrange(stick, Size);
             bool plays = Fingers.On && wren.isActiveAndEnabled && Time.timeScale > 0f;
             Phone.KeepsEdges = plays;
             all.alpha = Mathf.Min(game.alpha, Mathf.MoveTowards(all.alpha, plays ? 1f : 0f, FadePerSecond * Menu.Passing));
@@ -128,6 +130,7 @@ namespace Drawdown
             if (plays)
             {
                 FingerPlan.For(Situation(), plan);
+                OwnButtons.Arrange(rider.Riding != null, plan, Size);
                 Feel(ref state);
                 Draw();
             }
@@ -218,7 +221,7 @@ namespace Drawdown
                         if (finger.Ended) break;
                         lit |= Bit(task.On);
                         arrows += Way(task.On);
-                        harder |= task.On == FingerKey.Gas && at.y > stick.Sign.y - (hard ? StillAllOfIt : AllHerStrength);
+                        harder |= task.On == FingerKey.Gas && at.y > Strength.y - (hard ? StillAllOfIt : AllHerStrength);
                         break;
                     case Role.Button:
                     case Role.PutsDown:
@@ -301,6 +304,16 @@ namespace Drawdown
         }
 
         Vector2 Middle(FingerPlan.Button one) => one.On(Size) + Aside(one.Corner);
+
+        /// <summary>Where the running figure is while she drives.</summary>
+        Vector2 Strength
+        {
+            get
+            {
+                foreach (FingerPlan.Button one in plan) if (one.Key == FingerKey.Gas) return FingerPlan.Strength(one, Size) + Aside(one.Corner);
+                return stick.Sign;
+            }
+        }
 
         /// <summary>A finger has come down. What it is for is decided once.</summary>
         void Take(Finger finger, Vector2 at)
@@ -394,27 +407,55 @@ namespace Drawdown
                 Show(one, place >= 0);
                 if (place < 0) continue;
                 FingerPlan.Button wanted = plan[place];
-                var box = one.rectTransform;
-                box.anchorMin = box.anchorMax = wanted.Corner;
-                box.anchoredPosition = wanted.At + Aside(wanted.Corner);
-                box.sizeDelta = Vector2.one * wanted.Wide;
-                one.Sign = wanted.Sign;
+                Stand(one, wanted, OwnButtons.Of(rider.Riding != null, wanted.Key).Clear);
+                if (wanted.Key == FingerKey.Use && rider.Riding == null) Write(wanted);
                 one.Down = (lit & Bit(wanted.Key)) != 0;
                 one.Burns = Burns(wanted.Key);
             }
             Vehicle riding = rider.Riding;
             bool walks = riding == null && !struggle.Held, pushes = riding != null && riding.ByStrength && (lit & Bit(FingerKey.Gas)) != 0;
             Show(ring, walks);
-            ring.rectTransform.anchoredPosition = overTheStick.anchoredPosition = stick.Middle;
+            Stand(ring, stick, OwnButtons.OfStick.Clear);
+            overTheStick.anchoredPosition = stick.Middle + Vector2.up * (stick.Far - ThumbStick.Reach);
             ring.Show(stick.Knob, stick.Way != Vector2.zero, stick.Beyond);
             Show(runsOn, walks && stick.Offers || pushes);
-            runsOn.rectTransform.anchoredPosition = stick.Sign;
+            runsOn.rectTransform.anchoredPosition = walks ? stick.Sign : Strength;
             runsOn.Burns = walks ? stick.RunsOn || stick.WouldRunOn : hard;
             Show(nextOne, armed.InHand != null && riding == null && Array.FindAll(armed.Rack, w => w.Hers).Length > 1);
             overTheStick.gameObject.SetActive(!runsOn.gameObject.activeSelf);
             walking.alpha = Mathf.MoveTowards(walking.alpha, walks && walked < LearnedWalking ? 1f : 0f, Time.deltaTime * 2f);
             looking.alpha = Mathf.MoveTowards(looking.alpha, walks && looked < LearnedLooking ? 1f : 0f, Time.deltaTime * 2f);
         }
+
+        /// <summary>A button on the glass, where and as large as it should be.</summary>
+        public static void Stand(SignDrawn one, in FingerPlan.Button wanted, float clear)
+        {
+            var box = one.rectTransform;
+            box.anchorMin = box.anchorMax = wanted.Corner;
+            box.anchoredPosition = wanted.At + Aside(wanted.Corner);
+            box.sizeDelta = Vector2.one * wanted.Wide;
+            one.Sign = wanted.Sign;
+            one.canvasRenderer.SetAlpha(clear);
+        }
+
+        public static void Stand(StickDrawn ring, ThumbStick stick, float clear)
+        {
+            ring.rectTransform.anchoredPosition = stick.Middle;
+            ring.rectTransform.sizeDelta = Vector2.one * (stick.Far * 2f);
+            ring.canvasRenderer.SetAlpha(clear);
+        }
+
+        /// <summary>What she could take is written up to its button, and behind it where there is no room before it.</summary>
+        void Write(FingerPlan.Button button)
+        {
+            Vector2 at = Middle(button);
+            float half = button.Wide * 0.5f;
+            couldTake.anchorMin = couldTake.anchorMax = Vector2.zero;
+            float wide = couldSay.Width * couldTake.localScale.x; // the words end where this stands
+            couldTake.anchoredPosition = at + Vector2.right * (at.x - half - Beside > wide ? -half - Beside : half + Beside + wide);
+        }
+
+        const float Beside = 18f;
 
         static void Show(Component one, bool shown)
         {

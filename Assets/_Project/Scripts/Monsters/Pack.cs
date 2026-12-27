@@ -9,7 +9,7 @@ namespace Drawdown
     /// The dogs of Old Pell, who were on their chains when the water came. First one hears them far away, then not at all, and then their feet.
     /// They run round her, and one after the other leaps. Up on something, in a car or behind a door she only has to wait.
     /// </summary>
-    public class Pack : MonoBehaviour, IHunter
+    public class Pack : MonoBehaviour, IHunter, IHunted
     {
         public enum Mood { Away, Howling, Hunting, Leaving }
 
@@ -43,6 +43,16 @@ namespace Drawdown
         public event Action Caught;
         /// <summary>One of them gives tongue: which sound, which take of it, and where.</summary>
         public event Action<SoundCue, int, Vector3> Says;
+
+        public bool Hunted { get; private set; }
+        public bool Fallen => Beaten;
+        public float Life => Beaten || Now != Mood.Away && come.Count == 0 ? 0f : Now == Mood.Away ? 1f : come.Sum(d => d.Life) / come.Count; // only those that run with it tonight
+
+        public void Harden(float skin)
+        {
+            Hunted = skin > 1f;
+            foreach (Hound dog in dogs) dog.Skin = skin;
+        }
 
         public Mood Now { get; private set; } = Mood.Away;
         public string[] Lesson => Learned;
@@ -128,7 +138,7 @@ namespace Drawdown
             Bury();
             if (Now == Mood.Away)
             {
-                if (director != null && !director.LeavesHerAlone || (untilNext -= dt) > 0f || (untilTry -= dt) > 0f) return;
+                if (Hunted || director != null && !director.LeavesHerAlone || (untilNext -= dt) > 0f || (untilTry -= dt) > 0f) return;
                 untilTry = TriesEvery;
                 if (!spots.Safe() && Home.Of(prey.position) == null) Come();
                 return;
@@ -207,7 +217,7 @@ namespace Drawdown
             CannotReachHer = OutOfReach();
             above = CannotReachHer ? above + dt : Mathf.Max(0f, above - dt);
             untilTurn -= dt;
-            if (above > GivesUp)
+            if (above > GivesUp && !Hunted)
             {
                 Turn(Mood.Leaving);
                 return;
@@ -222,6 +232,7 @@ namespace Drawdown
         bool Away()
         {
             if (come.Any(d => d.Now == Hound.Mood.Holding)) return false;
+            if (Hunted && !(director != null && director.Busy)) return false; // it is theirs, where she is
             bool driving = spots.Rider != null && spots.Rider.Riding != null;
             if (!(director != null && director.Busy) && !(spots.Safe() && !driving) && !Thick(prey.position)) return false;
             Turn(Mood.Leaving);
@@ -251,7 +262,7 @@ namespace Drawdown
         {
             fell = come.Last(d => d.Dead).transform.position;
             whistles = WhistleAfter;
-            if (come.Count(d => d.Dead) * 2 < began) return;
+            if (come.Count(d => d.Dead) * (Hunted ? 1 : 2) < began) return;
             Beaten = true;
             if (Now != Mood.Leaving) Turn(Mood.Leaving);
         }

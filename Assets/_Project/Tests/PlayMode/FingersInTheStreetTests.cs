@@ -279,6 +279,104 @@ namespace Drawdown.Tests
             Assert.AreEqual(turned, Mathf.DeltaAngle(yaw, Yaw), 2f, "it turns on by itself");
         }
 
+        // ---- the view goes with her ----
+
+        /// <summary>In the middle of the road, with nothing before her or behind her.</summary>
+        IEnumerator OnTheRoad()
+        {
+            yield return Playing();
+            Put(new Vector3(0f, 0.3f, 8f), 0f);
+            wren.GetComponent<PlayerInputReader>().LookAlong(0f);
+            yield return Wait(0.6f);
+        }
+
+        /// <summary>Round her, without the little that the picture itself lags behind.</summary>
+        static float Orbit => Object.FindFirstObjectByType<AimCamera>().GetComponent<Unity.Cinemachine.CinemachineOrbitalFollow>().HorizontalAxis.Value;
+
+        float SheFaces => Mathf.Abs(Mathf.DeltaAngle(Yaw, wren.transform.eulerAngles.y));
+
+        [UnityTest]
+        public IEnumerator PulledBackSheTurnsRoundAndTheViewComesBehindHerOnce()
+        {
+            yield return OnTheRoad();
+            Vector3 from = wren.transform.position;
+            Down(1, Stick());
+            yield return null;
+            Drag(1, Stick(0f, -0.8f));
+            yield return Wait(1f);
+            Assert.AreEqual(180f, Mathf.Abs(Yaw), 8f, "one looks her in the face");
+            Assert.Less(SheFaces, 12f, "she does not look where the picture looks");
+            yield return Wait(1.6f);
+            Assert.AreEqual(180f, Mathf.Abs(Yaw), 5f, "it goes on turning");
+            Vector3 went = wren.transform.position - from;
+            Assert.Less(went.z, -2f, "she does not walk back");
+            Assert.Less(Mathf.Abs(went.x), 0.8f, "she walks in a bow");
+            Up(1);
+            yield return Wait(0.4f);
+            Down(1, Stick());
+            yield return null;
+            Drag(1, Stick(0f, 0.8f));
+            yield return Wait(0.8f);
+            Assert.AreEqual(180f, Mathf.Abs(Yaw), 5f, "ahead is somewhere else now");
+            Up(1);
+        }
+
+        [UnityTest]
+        public IEnumerator ToTheSideTheViewTurnsWithHer([Values(-1f, 1f)] float side)
+        {
+            yield return OnTheRoad();
+            Down(1, Stick());
+            yield return null;
+            Drag(1, Stick(0.8f * side));
+            yield return Wait(0.8f);
+            Up(1);
+            yield return Wait(0.3f);
+            Assert.That(side * Mathf.DeltaAngle(0f, Yaw), Is.InRange(55f, 150f), "one does not see where she goes");
+            Assert.Less(SheFaces, 50f);
+        }
+
+        [UnityTest]
+        public IEnumerator WhileSheAimsTheStickStepsAsideAndTheSightStaysWhereItIs()
+        {
+            yield return OnTheRoad();
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(1f);
+            yield return Touch(FingerKey.Aim);
+            yield return Wait(0.8f);
+            float yaw = Yaw;
+            foreach (Vector2 way in new[] { Vector2.left, Vector2.right, Vector2.down })
+            {
+                Vector3 from = wren.transform.position;
+                Down(1, Stick());
+                yield return null;
+                Drag(1, Stick(way.x * 0.8f, way.y * 0.8f));
+                yield return Wait(0.7f);
+                Up(1);
+                yield return Wait(0.3f);
+                Vector3 went = Quaternion.Euler(0f, -yaw, 0f) * (wren.transform.position - from);
+                Assert.Greater(Vector2.Dot(new Vector2(went.x, went.z), way), 0.6f, "she does not go " + way);
+                Assert.AreEqual(0f, Mathf.DeltaAngle(yaw, Yaw), 1f, "the sight has gone away with " + way);
+                Assert.Less(SheFaces, 12f, "she has turned away from what she aims at");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WithKeysTheMouseAloneTurnsTheView()
+        {
+            yield return Begin();
+            Put(new Vector3(0f, 0.3f, 8f), 0f);
+            wren.GetComponent<PlayerInputReader>().LookAlong(0f);
+            yield return Wait(0.6f);
+            foreach (Key key in new[] { Key.A, Key.S })
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                yield return Wait(0.9f);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return Wait(0.2f);
+                Assert.AreEqual(0f, Orbit, 0.5f, "somebody else holds the mouse");
+            }
+        }
+
         [UnityTest]
         public IEnumerator SlidUpToTheRunningFigureSheRunsOnUntilTheStickIsTouched()
         {
@@ -745,6 +843,33 @@ namespace Drawdown.Tests
             Assert.AreEqual(loaded - 3, armed.InHand.Loaded, "it goes on shooting by itself");
         }
 
+        /// <summary>What she gets for the seventh goes on for as long as the thumb lies there, and not one round longer.</summary>
+        [UnityTest]
+        public IEnumerator AnAutomaticFiresWhileTheThumbLiesThereAndStopsWithIt()
+        {
+            yield return Playing();
+            var armed = wren.GetComponent<Armed>();
+            Assert.IsTrue(armed.Earn(Weapon.Make.DrumGun));
+            yield return Wait(0.8f);
+            if (armed.InHand == null) yield return Touch(FingerKey.Draw);
+            yield return Wait(0.8f);
+            Assert.AreEqual(Weapon.Make.DrumGun, armed.InHand.Made);
+            int loaded = armed.InHand.Loaded;
+            yield return Walk(1);
+            Down(2, Of(FingerKey.Strike));
+            yield return Wait(1f);
+            Assert.Less(armed.InHand.Loaded, loaded - 4, "it fires once and waits");
+            Up(2);
+            yield return Wait(0.15f);
+            int left = armed.InHand.Loaded;
+            yield return Wait(1.5f);
+            Assert.AreEqual(left, armed.InHand.Loaded, "it goes on by itself while the other thumb walks");
+            Up(1);
+            yield return Touch(FingerKey.Strike);
+            yield return Wait(0.6f);
+            Assert.That(left - armed.InHand.Loaded, Is.InRange(1, 2), "a short touch is a short burst");
+        }
+
         /// <summary>With something coming at her nobody looks for a second button first.</summary>
         [UnityTest]
         public IEnumerator OneTouchOnTheBigButtonShoots()
@@ -761,12 +886,12 @@ namespace Drawdown.Tests
             yield return Wait(0.5f);
             Assert.AreEqual(loaded - 1, armed.InHand.Loaded, "nothing happens");
             Assert.Greater(cross.alpha, 0.9f, "she cannot see where the next one goes");
-            Assert.Less(Away(), before * 0.75f, "and she stands in front of it herself");
+            Assert.AreEqual(before, Away(), 0.3f, "the picture jumps with every shot"); // she stands beside the sight anyway
             yield return Touch(FingerKey.Strike);
             yield return Wait(0.1f);
             Assert.AreEqual(loaded - 2, armed.InHand.Loaded);
             yield return Wait(4f);
-            Assert.Less(cross.alpha, 0.1f, "she never lets it down");
+            Assert.That(cross.alpha, Is.InRange(0.5f, 0.85f), "she never lets it down, or there is nothing to aim with");
             Assert.AreEqual(before, Away(), 0.3f);
         }
 
@@ -918,6 +1043,116 @@ namespace Drawdown.Tests
             Assert.AreEqual(0, it.Hits, "somebody aims for her");
             Object.Destroy(it.gameObject);
         }
+
+        /// <summary>What somebody says must not stand before what she aims at.</summary>
+        [UnityTest]
+        public IEnumerator WhatIsSaidLeavesRoomRoundTheSight()
+        {
+            yield return OnTheRoad();
+            foreach (string name in new[] { "What people say", "Over the air" })
+            {
+                var words = (RectTransform)Object.FindObjectsByType<Placed>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(p => p.name == name).transform;
+                const float whole = 900f; // a phone lying on its side has no more
+                float from = -words.anchoredPosition.y + 45f * words.localScale.y;
+                Assert.AreEqual(1f, words.anchorMin.y);
+                Assert.Less(from, whole * 0.5f - 80f, name + " stands before the deer");
+            }
+        }
+
+        /// <summary>Whoever has to shoot first to find out where she aims has missed already.</summary>
+        [UnityTest]
+        public IEnumerator WithAGunInHerHandTheSightIsThereAndSheStandsBesideIt()
+        {
+            yield return OnTheRoad();
+            var sight = Object.FindFirstObjectByType<AimMark>();
+            float Clear() => sight.GetComponentInParent<CanvasGroup>().alpha;
+            Assert.AreEqual(0f, Clear(), "she has nothing to aim with");
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(1.5f);
+            Assert.IsFalse(wren.GetComponent<Armed>().Levelled);
+            Assert.Greater(Clear(), 0.4f, "nobody knows where it would go");
+            var body = wren.GetComponentInChildren<Animator>();
+            foreach (var bone in new[] { HumanBodyBones.Head, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm })
+                Assert.Less(Camera.main.WorldToViewportPoint(body.GetBoneTransform(bone).position).x, 0.485f, "her own " + bone + " is in the way");
+            int loaded = wren.GetComponent<Armed>().InHand.Loaded;
+            Quarry it = Tall();
+            Stand(it, 0f, 9f);
+            yield return Wait(0.6f);
+            Assert.Greater(sight.color.r - sight.color.g, 0.35f, "it does not tell that a shot would hit");
+            Assert.AreEqual(loaded, wren.GetComponent<Armed>().InHand.Loaded, "it shoots by itself");
+            Object.Destroy(it.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator AShotFromTheHipDoesNotThrowThePictureAbout()
+        {
+            yield return OnTheRoad();
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(1.5f);
+            Vector3 stood = Camera.main.transform.position;
+            float wide = Camera.main.fieldOfView;
+            yield return Touch(FingerKey.Strike);
+            yield return Wait(0.8f);
+            Assert.IsTrue(wren.GetComponent<Armed>().Levelled);
+            Assert.Less(Vector3.Distance(stood, Camera.main.transform.position), 0.45f, "it jumps forward with every shot");
+            Assert.AreEqual(wide, Camera.main.fieldOfView, 4f);
+            yield return Touch(FingerKey.Aim);
+            yield return Wait(0.8f);
+            Assert.Less(Camera.main.fieldOfView, wide - 5f, "whoever takes aim sees no better");
+        }
+
+        /// <summary>As in Special Forces Group 2, for whoever wants it. Until then no button ever presses itself.</summary>
+        [UnityTest]
+        public IEnumerator WhoeverWantsItOnlyHasToAimAndItShootsByItself()
+        {
+            yield return OnTheRoad();
+            var armed = wren.GetComponent<Armed>();
+            int shots = 0;
+            armed.Fired += (_, _) => shots++;
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(1f);
+            Quarry it = Tall();
+            Stand(it, 0f, 9f);
+            yield return Wait(1.2f);
+            Assert.AreEqual(0, shots, "nobody has asked for it");
+            Choices.ShootsAlone = true;
+            yield return Wait(1.6f);
+            Assert.GreaterOrEqual(shots, 2);
+            Assert.GreaterOrEqual(it.Hits, 2);
+            Stand(it, 40f, 9f);
+            yield return Wait(0.5f);
+            int before = shots;
+            yield return Wait(1.2f);
+            Assert.AreEqual(before, shots, "it shoots at nothing");
+            Object.Destroy(it.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator ButNeverAtSomebodyWhoHasDoneNothing()
+        {
+            yield return OnTheRoad();
+            Choices.ShootsAlone = true;
+            var armed = wren.GetComponent<Armed>();
+            int shots = 0;
+            armed.Fired += (_, _) => shots++;
+            yield return Touch(FingerKey.Draw);
+            yield return Wait(1f);
+            Quarry it = Tall();
+            Stand(it, 0f, 9f);
+            var neighbour = new GameObject("Neighbour") { layer = Townsperson.Layer };
+            var body = neighbour.AddComponent<CapsuleCollider>();
+            body.radius = 0.35f;
+            body.height = 3.6f;
+            neighbour.AddComponent<Harmless>();
+            neighbour.transform.position = Vector3.Lerp(wren.transform.position + Vector3.up * 0.8f, it.transform.position, 0.5f);
+            Physics.SyncTransforms();
+            yield return Wait(1.5f);
+            Assert.AreEqual(0, shots);
+            Object.Destroy(neighbour);
+            Object.Destroy(it.gameObject);
+        }
+
+        class Harmless : MonoBehaviour, ISpared { }
 
         /// <summary>On a small screen one cannot see whether the four strokes are on it or beside it.</summary>
         [UnityTest]
@@ -1174,12 +1409,14 @@ namespace Drawdown.Tests
         T Nearest<T>() where T : Vehicle => Object.FindObjectsByType<T>(FindObjectsSortMode.None).OrderBy(c => Vector3.Distance(c.transform.position, wren.transform.position)).First();
 
         [UnityTest]
-        public IEnumerator InACarTheLeftThumbGoesAndStopsAndTheRightOneSteers()
+        public IEnumerator InACarTheRightThumbGoesAndStopsAndTheLeftOneSteers()
         {
             yield return Playing();
             var car = Nearest<Car>();
             yield return GetInto(car, FingerSign.GetIn, "GET IN");
             Assert.IsNull(GameObject.Find("Ring of the stick"), "a stick and arrows");
+            Assert.Greater(Of(FingerKey.Gas).x, Whole.x * 0.6f, "forwards is for the right thumb");
+            Assert.Less(Of(FingerKey.Right).x, Whole.x * 0.4f, "the wheel is for the left one");
             Down(1, Of(FingerKey.Gas));
             yield return Wait(1.2f);
             Assert.Greater(car.Speed, 1.5f, "the pedal does nothing");
@@ -1286,6 +1523,7 @@ namespace Drawdown.Tests
             yield return Wait(0.1f);
             Assert.AreEqual(1f, Told().y, 0.01f, "the thumb has slid off");
             Assert.IsTrue(Pressed("run"));
+            Assert.Less(Vector2.Distance(at, GameObject.Find("Runs on").GetComponent<RectTransform>().position), 200f * fingers.Scale, "the running figure is not over that arrow");
             Up(1);
             yield return null;
             yield return null;
@@ -1311,6 +1549,242 @@ namespace Drawdown.Tests
             Up(1);
         }
 
+        // ---- buttons where the player wants them ----
+
+        static ButtonsPage Page => Object.FindFirstObjectByType<ButtonsPage>(FindObjectsInactive.Include);
+
+        IEnumerator OpensThePage()
+        {
+            yield return Playing();
+            yield return Touch(FingerKey.Stop);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Touch(Written("SETTINGS"));
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Touch(Written("MOVE THE BUTTONS"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsTrue(Page.IsOpen, "nothing opens");
+            foreach (var list in Object.FindObjectsByType<Menu>(FindObjectsSortMode.None)) Assert.Less(list.GetComponent<CanvasGroup>().alpha, 0.02f, list.name + " still shines through");
+        }
+
+        /// <summary>With fingers there is so much to choose that the list needs the whole page.</summary>
+        [UnityTest]
+        public IEnumerator TheSignsMakeRoomForTheSettings()
+        {
+            yield return Playing();
+            yield return Touch(FingerKey.Stop);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Written("PRESS LONG, THROW");
+            yield return Touch(Written("SETTINGS"));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsNull(GameObject.Find("What the signs mean"), "one lies on the other");
+            yield return Touch(Written("MOVE THE BUTTONS"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsNull(GameObject.Find("What the signs mean"));
+            yield return Touch(Written("DONE"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Touch(Written("GO BACK"));
+            yield return new WaitForSecondsRealtime(0.4f);
+            Written("PRESS LONG, THROW");
+        }
+
+        IEnumerator PlaysOn()
+        {
+            yield return new WaitForSecondsRealtime(0.3f); // the panel comes back after something was pulled
+            yield return Touch(Written("DONE"));
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsFalse(Page.IsOpen);
+            yield return Touch(Written("GO BACK"));
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Touch(Written("GO ON"));
+            yield return Wait(0.6f);
+            Assert.IsTrue(fingers.Shown, "and now there are none");
+        }
+
+        IEnumerator Pull(Vector2 from, Vector2 to)
+        {
+            Down(1, from);
+            yield return null;
+            for (int i = 1; i <= 6; i++)
+            {
+                Drag(1, Vector2.Lerp(from, to, i / 6f));
+                yield return null;
+            }
+            Up(1);
+            yield return null;
+            yield return null;
+            for (float t = Time.realtimeSinceStartup; Time.realtimeSinceStartup < t + 0.4f;) yield return null; // what is written there comes back slowly
+        }
+
+        [UnityTest]
+        public IEnumerator AButtonThatIsPulledSomewhereElseWorksThereAndNotWhereItWas()
+        {
+            yield return OpensThePage();
+            Vector2 was = Page.At(FingerKey.Jump), wanted = Whole * new Vector2(0.55f, 0.3f);
+            yield return Pull(was + Vector2.one * 4f, wanted + Vector2.one * 4f);
+            Assert.Less(Vector2.Distance(wanted, Page.At(FingerKey.Jump)), 2f, "it does not come along with the thumb");
+            yield return PlaysOn();
+            Assert.Less(Vector2.Distance(wanted, Of(FingerKey.Jump)), 2f, "it has gone back");
+            Down(1, was);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(Pressed("jump"), "it is still where it was");
+            Up(1);
+            yield return null;
+            yield return null;
+            Down(1, wanted);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(Pressed("jump"));
+            Up(1);
+            yield return null;
+            Choices.Read(); // as if the game had been started again
+            yield return null;
+            Assert.Less(Vector2.Distance(wanted, Of(FingerKey.Jump)), 2f, "the next evening it is forgotten");
+        }
+
+        [UnityTest]
+        public IEnumerator TheChosenButtonGrowsAndFades()
+        {
+            yield return OpensThePage();
+            float wide = FingerPlan.Everything(false).Single(b => b.Key == FingerKey.Sneak).Wide;
+            yield return Touch(Page.At(FingerKey.Sneak));
+            for (int i = 0; i < 3; i++) yield return Touch(Page.Larger);
+            for (int i = 0; i < 2; i++) yield return Touch(Page.Smaller);
+            for (int i = 0; i < 4; i++) yield return Touch(Page.Fainter);
+            yield return Touch(Page.Clearer);
+            yield return PlaysOn();
+            Assert.AreEqual(wide * 1.1f, fingers.Plan.Single(b => b.Key == FingerKey.Sneak).Wide, 0.5f);
+            var drawn = Object.FindObjectsByType<SignDrawn>(FindObjectsSortMode.None).Single(d => d.name == "Sneak" && d.GetComponentInParent<FingerScreen>() != null);
+            Assert.AreEqual(0.7f, drawn.canvasRenderer.GetAlpha(), 0.01f);
+            Assert.AreEqual(wide * 1.1f, drawn.rectTransform.rect.width, 0.5f);
+        }
+
+        [UnityTest]
+        public IEnumerator StartAgainPutsThisPageBackAndLeavesTheOther()
+        {
+            yield return OpensThePage();
+            Vector2 was = Page.At(FingerKey.Jump);
+            yield return Pull(was, Whole * new Vector2(0.55f, 0.3f));
+            yield return Touch(Written("DRIVING"));
+            Assert.IsTrue(Page.Rides);
+            Vector2 gas = Page.At(FingerKey.Gas), there = Whole * new Vector2(0.5f, 0.15f);
+            yield return Pull(gas, there);
+            yield return Touch(Written("ON FOOT"));
+            yield return Touch(Written("START AGAIN"));
+            Assert.Less(Vector2.Distance(was, Page.At(FingerKey.Jump)), 1f);
+            yield return Touch(Written("DRIVING"));
+            Assert.Less(Vector2.Distance(there, Page.At(FingerKey.Gas)), 2f, "that was the other page");
+        }
+
+        [UnityTest]
+        public IEnumerator TheArrowsForDrivingCanBeMovedAndTheyDrive()
+        {
+            yield return OpensThePage();
+            yield return Touch(Written("DRIVING"));
+            Vector2 there = Whole * new Vector2(0.62f, 0.5f);
+            yield return Pull(Page.At(FingerKey.Gas), there);
+            yield return PlaysOn();
+            var car = Nearest<Car>();
+            yield return GetInto(car, FingerSign.GetIn, "GET IN");
+            Assert.Less(Vector2.Distance(there, Of(FingerKey.Gas)), 2f);
+            Down(1, there);
+            yield return Wait(1.2f);
+            Assert.Greater(car.Speed, 1.5f, "the pedal does nothing");
+            Up(1);
+            yield return null;
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TheStickCanBeMovedAndSheWalksWithItThere()
+        {
+            yield return OpensThePage();
+            Vector2 there = Whole * new Vector2(0.3f, 0.45f);
+            yield return Pull(Page.StickAt, there);
+            yield return Touch(Page.Larger);
+            yield return Touch(Page.Larger);
+            yield return PlaysOn();
+            Assert.Less(Vector2.Distance(there, fingers.Stick.Middle * fingers.Scale), 2f);
+            Assert.AreEqual(ThumbStick.Reach * 1.2f, fingers.Stick.Far, 0.5f);
+            Assert.AreEqual(fingers.Stick.Far * 2f, GameObject.Find("Ring of the stick").GetComponent<RectTransform>().rect.width, 0.5f, "the ring on the glass is not the one she walks with");
+            Vector3 stood = wren.transform.position;
+            Down(1, there);
+            yield return null;
+            Drag(1, there + Vector2.up * (fingers.Stick.Far * fingers.Scale));
+            yield return Wait(1f);
+            Up(1);
+            Assert.Greater(Vector3.Distance(stood, wren.transform.position), 0.6f);
+        }
+
+        [UnityTest]
+        public IEnumerator TheWayBackLeavesOnlyThisPage()
+        {
+            yield return OpensThePage();
+            chapter.Settings.Close();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsFalse(Page.IsOpen);
+            Assert.IsTrue(chapter.Settings.IsOpen, "all of it closes at once");
+            Assert.IsTrue(chapter.Paused);
+            Written("MOVE THE BUTTONS");
+        }
+
+        /// <summary>What the page itself says must not lie on what one wants to touch there.</summary>
+        [UnityTest]
+        public IEnumerator OnThePageNothingLiesOnAButton()
+        {
+            yield return OpensThePage();
+            foreach (bool rides in new[] { false, true })
+                foreach (Vector2 screen in Screens)
+                    foreach (var one in FingerPlan.Everything(rides))
+                    {
+                        Vector2 at = one.On(screen);
+                        Rect box = Page.Panel(screen);
+                        var close = new Vector2(Mathf.Clamp(at.x, box.xMin, box.xMax), Mathf.Clamp(at.y, box.yMin, box.yMax));
+                        Assert.Greater(Vector2.Distance(at, close), one.Wide * 0.5f + 4f, $"{one.Key} on {screen}");
+                        Assert.Greater(box.xMin, 225f + ThumbStick.Reach + 4f);
+                        Assert.IsTrue(box.xMin > 0f && box.yMin > 0f && box.xMax < screen.x && box.yMax < screen.y, "it leaves " + screen);
+                    }
+            foreach (string words in new[] { "ON FOOT", "DRIVING", "SIZE", "HOW CLEAR", "START AGAIN", "DONE" }) Written(words);
+        }
+
+        [UnityTest]
+        public IEnumerator AtAMachineTheWordsStandBesideTheirButton()
+        {
+            yield return Playing();
+            Transform machine = Object.FindObjectsByType<Machine>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(m => (m.transform.position - wren.transform.position).sqrMagnitude).First().transform;
+            Put(machine.position + machine.forward * 1.1f, machine.eulerAngles.y + 180f);
+            yield return Until(() => Prompt() == "BUY SOMETHING", 3f, "she cannot buy anything");
+            yield return null;
+            Vector2 button = Of(FingerKey.Use);
+            var words = GameObject.Find("What she could take").transform.Find("Words").GetComponent<HandLettering>();
+            Vector2 middle = words.rectTransform.TransformPoint(words.rectTransform.rect.center);
+            float ends = middle.x + words.Width * 0.5f * words.rectTransform.lossyScale.x;
+            Assert.AreEqual(button.y, middle.y, 12f * fingers.Scale);
+            Assert.That((button.x - ends) / fingers.Scale, Is.InRange(20f, 110f), $"the words end at {ends} and the button is at {button}");
+        }
+
+        [UnityTest]
+        public IEnumerator WhatSheCouldTakeIsWrittenBesideItsButtonWhereverThatIs()
+        {
+            yield return Playing();
+            Choices.UseDrawer("test ");
+            Vector2 size = Whole / fingers.Scale;
+            foreach (Vector2 at in new[] { new Vector2(size.x * 0.6f, size.y * 0.5f), new Vector2(120f, size.y * 0.7f) })
+            {
+                OwnButtons.Put(false, FingerKey.Use, at, size);
+                Put(Nearest<Car>().Doors[0].position, 0f);
+                yield return Wait(0.5f);
+                Assert.AreEqual("GET IN", Prompt());
+                Vector2 button = Of(FingerKey.Use);
+                var words = GameObject.Find("What she could take").transform.Find("Words").GetComponent<HandLettering>();
+                Vector2 middle = words.rectTransform.TransformPoint(words.rectTransform.rect.center), half = new Vector2(words.Width * 0.5f, 12f) * (1.5f * fingers.Scale);
+                Vector2 low = middle - half, high = middle + half;
+                float beside = Vector2.Distance(button, new Vector2(Mathf.Clamp(button.x, low.x, high.x), Mathf.Clamp(button.y, low.y, high.y))) / fingers.Scale;
+                Assert.Less(beside, 110f, "they are somewhere else, for " + at);
+                Assert.IsTrue(low.x >= 0f && high.x <= Whole.x, $"they leave the screen: {low} {high}");
+            }
+        }
+
         // ---- lists, answers, the map ----
 
         [UnityTest]
@@ -1322,8 +1796,8 @@ namespace Drawdown.Tests
             yield return Touch(Written("SETTINGS"));
             yield return new WaitForSecondsRealtime(0.3f);
             int bright = Choices.Brightness;
-            float up = Written("BRIGHTNESS").y;
-            Vector2 Sign(string words) => Object.FindObjectsByType<HandLettering>(FindObjectsSortMode.None).Where(l => l.Words == words).Select(l => (Vector2)l.rectTransform.TransformPoint(l.rectTransform.rect.center)).OrderBy(p => Mathf.Abs(p.y - up)).First();
+            Vector2 row = Written("BRIGHTNESS"); // there are two columns, and SOUND is just as far up
+            Vector2 Sign(string words) => Object.FindObjectsByType<HandLettering>(FindObjectsSortMode.None).Where(l => l.Words == words && l.GetComponentInParent<CanvasGroup>().alpha > 0.9f).Select(l => (Vector2)l.rectTransform.TransformPoint(l.rectTransform.rect.center)).OrderBy(p => (p - row).sqrMagnitude).First();
             yield return Touch(Sign("-"));
             Assert.AreEqual(bright - 1, Choices.Brightness, "less");
             yield return Touch(Sign("+"));
@@ -1469,9 +1943,28 @@ namespace Drawdown.Tests
         {
             yield return Playing();
             var all = Object.FindObjectsByType<Placed>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(p => !OnPagesOfTheirOwn.Contains(p.name)).ToArray();
-            Assert.GreaterOrEqual(all.Length, 9);
+            foreach (string wanted in new[] { "Coins she has", "Her next hunt", "How it stands", "It has fallen", "Tape", "Map in the corner" }) Assert.AreEqual(1, all.Count(p => p.name == wanted), wanted + " has no place of its own for thumbs");
             // These are never there at the same time, or belong together.
-            var apart = new[] { ("Tape", "In her hand"), ("Meter", "In her hand"), ("What people say", "Over the air") };
+            var apart = new[] { ("Tape", "In her hand"), ("Meter", "In her hand"), ("What people say", "Over the air"),
+                ("Her next hunt", "Her clock"), ("Her next hunt", "It has fallen"), ("How it stands", "It has fallen") };
+            var next = all.Single(p => p.name == "Her next hunt").transform;
+            var which = next.Find("Which one").GetComponent<HandLettering>();
+            float nextStarts = which.rectTransform.anchoredPosition.x - which.rectTransform.rect.width * 0.5f, nextWide = HuntLadder.All.Max(rung =>
+            {
+                float wide = 0f;
+                foreach (string row in HuntHud.Rows(10, rung, false, 1235))
+                {
+                    which.Words = row;
+                    wide = Mathf.Max(wide, which.Width);
+                }
+                return wide;
+            });
+            var hint = GameObject.Find("How to fight it").GetComponent<HandLettering>();
+            float longest = HuntLadder.All.Max(rung =>
+            {
+                hint.Words = rung.How;
+                return hint.Width;
+            });
             var onFoot = new FingerPlan.Situation { HasRecorder = true, RecorderNear = true, SomethingOnTape = true, HasWeapon = true, HasTorch = true };
             var armed = new FingerPlan.Situation { HasWeapon = true, HasTorch = true, InHand = Weapon.Kind.Pistol, NeedsRounds = true };
             var drives = new FingerPlan.Situation { RecorderNear = true, Stowed = true, SomethingOnTape = true, Plays = true, Riding = true, CanUse = true, HasTorch = true };
@@ -1484,8 +1977,14 @@ namespace Drawdown.Tests
                     if (one.name == "What she could take") return new Rect(at.x - 420f, at.y - 20f, 420f, 40f); // written up to its button
                     if (one.name == "What she wants to do") return new Rect(at.x - wide.x * 0.5f, at.y - 88f, 740f, 114f); // two rows of large letters, and below them how far it is
                     if (one.name == "What people say" || one.name == "Over the air") return Said(one, screen);
+                    if (one.name == "Her next hunt") return Rect.MinMaxRect(at.x - wide.x * 0.5f, at.y - wide.y * 0.5f, at.x + (nextStarts + nextWide) * one.ForFingers.scale, at.y + wide.y * 0.5f);
+                    if (one.name == "How it stands") return new Rect(at.x - wide.x * 0.5f, at.y - 8f * one.ForFingers.scale, wide.x, 44f * one.ForFingers.scale); // its name and the bar; how to fight it is a long line below them
                     return new Rect(at - wide * 0.5f, wide);
                 }
+                Placed fight = all.Single(p => p.name == "How it stands");
+                Rect told = new Rect(Of(fight).center.x - longest * 0.5f * fight.ForFingers.scale, Of(fight).yMin - 28f * fight.ForFingers.scale, longest * fight.ForFingers.scale, 20f * fight.ForFingers.scale);
+                if (told.xMin < 0f || told.xMax > screen.x) faults.Add($"how to fight it leaves a screen of {screen}: {told}");
+                foreach (var one in all) if (one != fight && one.name != "It has fallen" && told.Overlaps(Of(one))) faults.Add($"how to fight it lies on {one.name} on {screen}: {told} {Of(one)}");
                 foreach (var one in all)
                 {
                     Rect box = Of(one);
@@ -1525,8 +2024,8 @@ namespace Drawdown.Tests
         /// <summary>Three rows of forty letters, and who says them.</summary>
         static Rect Said(Placed one, Vector2 screen)
         {
-            Vector2 at = Vector2.Scale(one.ForFingers.anchor, screen) + one.ForFingers.at;
-            return new Rect(at.x - 420f, at.y - 45f, 840f, 160f);
+            Vector2 at = Vector2.Scale(one.ForFingers.anchor, screen) + one.ForFingers.at, wide = new Vector2(840f, 160f) * one.ForFingers.scale;
+            return new Rect(at.x - wide.x * 0.5f, at.y - 45f * one.ForFingers.scale, wide.x, wide.y);
         }
 
         static HandLettering[] LettersOf(string name) => GameObject.Find(name).GetComponentsInChildren<HandLettering>().Where(l => l.Words != "").ToArray();
@@ -1796,6 +2295,27 @@ namespace Drawdown.Tests
                 Assert.Greater(box.xMin, at.x + 60f, answer);
                 Assert.Less(Box(row).xMin + row.rectTransform.rect.width, 1600f, answer + " leaves the screen");
             }
+        }
+
+        /// <summary>When the way leads behind her the ring waits at the edge, and there is where the next one she hunts is written.</summary>
+        [UnityTest]
+        public IEnumerator TheRingRoundHerGoalNeverLiesOnWhatSheHunts()
+        {
+            yield return Begin();
+            Placed sign = Object.FindObjectsByType<Placed>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(p => p.name == "Her next hunt");
+            Vector2 wide = ((RectTransform)sign.transform).rect.size;
+            foreach (Vector2 screen in Screens)
+                foreach (var (spot, thumbs, large) in new[] { (sign.ForFingers, true, true), (sign.ForLarge, false, true), (sign.ForKeys, false, false) })
+                {
+                    var box = new Rect(Vector2.Scale(spot.anchor, screen) + spot.at - wide * spot.scale * 0.5f, wide * spot.scale);
+                    for (float x = -1f; x <= 1f; x += 0.05f)
+                        for (float y = -1f; y <= 1f; y += 0.05f)
+                        {
+                            Vector2 at = GoalHud.Within(new Vector2(x, y), screen, thumbs, large) + screen * 0.5f;
+                            float down = thumbs ? 27f : 51f; // how far it is stands under it then
+                            Assert.IsFalse(new Rect(at.x - 29f, at.y - down, 58f, 27f + down).Overlaps(box), $"{at} on {box}, {screen}, thumbs {thumbs}, large {large}");
+                        }
+                }
         }
 
         [UnityTest]

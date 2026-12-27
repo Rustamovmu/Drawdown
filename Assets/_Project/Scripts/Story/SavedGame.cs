@@ -13,7 +13,7 @@ namespace Drawdown
 
         [Serializable] public struct Heard { public string cue; public float at, loudness; public int take; }
         [Serializable] public struct Reel { public float length; public Heard[] marks; }
-        [Serializable] public struct Arm { public Weapon.Kind kind; public int loaded, spare; }
+        [Serializable] public struct Arm { public Weapon.Kind kind; public Weapon.Make make; public int loaded, spare; public bool onlyRounds; }
 
         public int version = Newest;
         public Story.Fact happened;
@@ -30,6 +30,10 @@ namespace Drawdown
         public Vector3[] places = new Vector3[0];
         /// <summary>How badly she is hurt, and how many bandages she has left.</summary>
         public int hurt, bandages;
+        /// <summary>How many of the ten she has brought down.</summary>
+        public int level;
+        /// <summary>What she has in her purse.</summary>
+        public int coins;
 
         /// <summary>Where it is kept. Tests keep theirs somewhere else.</summary>
         public static string Folder { get; set; }

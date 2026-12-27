@@ -170,6 +170,7 @@ namespace Drawdown
 
         void OnEnable()
         {
+            Here = this;
             Plant();
             RenderPipelineManager.beginCameraRendering += Draw;
         }
@@ -177,6 +178,12 @@ namespace Drawdown
         void OnDisable()
         {
             RenderPipelineManager.beginCameraRendering -= Draw;
+            if (Here == this) Here = null;
+            while (lying.Count > 0) // they have grown again when the forest comes back
+            {
+                FelledTree one = lying.Dequeue();
+                if (one != null) Destroy(one.gameObject);
+            }
             if (trunkHolder == null) return;
             if (Application.isPlaying) Destroy(trunkHolder.gameObject);
             else DestroyImmediate(trunkHolder.gameObject);
@@ -473,6 +480,43 @@ namespace Drawdown
             const int Most = 511;
             for (int start = 0; start < places.Count; start += Most)
                 Graphics.RenderMeshInstanced(how, mesh, 0, places, Mathf.Min(Most, places.Count - start), start);
+        }
+
+        // ---- a car ----
+
+        const float Breakable = 0.136f;     // metres: a trunk thicker than this stops any car
+        const int MostLying = 24;
+        readonly Queue<FelledTree> lying = new Queue<FelledTree>();
+
+        public static Forest Here { get; private set; }
+
+        public bool IsTrunk(Collider one) => trunkHolder != null && one.transform.parent == trunkHolder;
+
+        /// <summary>A car has hit this trunk. False if it is too thick to break.</summary>
+        public bool Breaks(Collider trunk, Vector3 going)
+        {
+            int i = trunks.IndexOf(trunk as CapsuleCollider);
+            if (i < 0 || i >= reached.Count) return false;
+            Tree tree = reached[i];
+            Kind kind = kinds[tree.Kind];
+            if (kind.trunk * tree.Size > Breakable) return false;
+            var at = new Vector2Int(Mathf.FloorToInt((tree.At.x - Land.West) / CellSize), Mathf.FloorToInt((tree.At.z - Land.South) / CellSize));
+            if (!cells.TryGetValue(at, out Cell cell) || cell.Trees.RemoveAll(t => t.At == tree.At && t.Kind == tree.Kind) == 0) return false;
+            TreeCount--;
+            trunk.enabled = false;
+            var felled = new GameObject("Felled " + kind.name, typeof(MeshFilter), typeof(MeshRenderer));
+            felled.transform.SetParent(transform, true);
+            felled.transform.SetPositionAndRotation(tree.At, Quaternion.Euler(0f, tree.Yaw, 0f));
+            felled.transform.localScale = Vector3.one * tree.Size;
+            felled.GetComponent<MeshFilter>().sharedMesh = kind.near;
+            var seen = felled.GetComponent<MeshRenderer>();
+            seen.sharedMaterial = material;
+            seen.SetPropertyBlock(Faded(-2f, -1f, 9998f, 9999f));
+            var falls = felled.AddComponent<FelledTree>();
+            falls.Fall(going, kind.picture.y > 0f ? kind.picture.y * tree.Size : kind.near.bounds.size.y * tree.Size, going.magnitude);
+            lying.Enqueue(falls);
+            if (lying.Count > MostLying) Destroy(lying.Dequeue().gameObject);
+            return true;
         }
 
         // ---- trunks to walk into ----

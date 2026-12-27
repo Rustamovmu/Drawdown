@@ -27,12 +27,17 @@ namespace Drawdown
         /// <summary>What else is marked in red just now: where it is, and what it is called.</summary>
         public static readonly List<(Vector3 at, string words)> Marks = new List<(Vector3, string)>();
 
+        /// <summary>Where the one is that she hunts.</summary>
+        public static Vector3? Hunted { get; set; }
+
         [SerializeField] RawImage paper;
         [Tooltip("One for every place, in the same order.")]
         [SerializeField] HandLettering[] names = new HandLettering[0];
-        [SerializeField] RectTransform arrow, goal;
+        [SerializeField] RectTransform arrow, goal, prey;
         [SerializeField] RectTransform[] rings = new RectTransform[0];
         [SerializeField] HandLettering[] ringNames = new HandLettering[0];
+        [Tooltip("Machines that take coins, and crates with rounds.")]
+        [SerializeField] RectTransform[] shops = new RectTransform[0], crates = new RectTransform[0];
         [Tooltip("The small one in the corner: the goal stays at its edge, and there is no room for what the weapons are called.")]
         [SerializeField] bool small;
 
@@ -50,6 +55,7 @@ namespace Drawdown
         public HandLettering[] Names => names;
         public RectTransform Arrow => arrow;
         public RectTransform Goal => goal;
+        public RectTransform Prey => prey;
         public Color Tint { set => paper.color = value; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -58,6 +64,7 @@ namespace Drawdown
             Told = float.MaxValue;
             RingsMean = Weapons;
             Marks.Clear();
+            Hunted = null;
         }
 
         /// <summary>Has she heard of the weapon that lies there?</summary>
@@ -92,12 +99,33 @@ namespace Drawdown
             if (eye != null) arrow.localRotation = Quaternion.Euler(0f, 0f, -eye.eulerAngles.y);
 
             Show(goal, place != null);
-            if (place != null)
-            {
-                Vector2 to = OnPage(new Vector2(place.position.x, place.position.z)), half = Size * 0.5f - Vector2.one * AtTheEdge;
-                goal.anchoredPosition = small ? new Vector2(Mathf.Clamp(to.x, -half.x, half.x), Mathf.Clamp(to.y, -half.y, half.y)) : to;
-            }
+            if (place != null) goal.anchoredPosition = Kept(place.position);
+            Show(prey, Hunted.HasValue);
+            if (Hunted.HasValue) prey.anchoredPosition = Kept(Hunted.Value);
             Rings(closer);
+            Signs(shops, Machine.All);
+            Signs(crates, Supplies.All);
+        }
+
+        /// <summary>On the small one it stays at the edge when it is further away.</summary>
+        Vector2 Kept(Vector3 there)
+        {
+            Vector2 to = OnPage(new Vector2(there.x, there.z)), half = Size * 0.5f - Vector2.one * AtTheEdge;
+            return small ? new Vector2(Mathf.Clamp(to.x, -half.x, half.x), Mathf.Clamp(to.y, -half.y, half.y)) : to;
+        }
+
+        void Signs<T>(RectTransform[] signs, List<T> all) where T : Component
+        {
+            int next = 0;
+            for (int i = 0; i < all.Count && next < signs.Length; i++)
+            {
+                Vector3 there = all[i].transform.position;
+                Vector2 at = OnPage(new Vector2(there.x, there.z));
+                if (!On(at, 6f)) continue;
+                signs[next].anchoredPosition = at;
+                Show(signs[next++], true);
+            }
+            for (; next < signs.Length; next++) Show(signs[next], false);
         }
 
         void Rings(bool closer)

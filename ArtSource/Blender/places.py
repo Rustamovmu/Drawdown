@@ -7,6 +7,149 @@ from places_kit import *  # noqa: F401,F403
 
 # ---- houses with somebody's life in them ----
 
+PALE, OCHRE, MOSS, DUSK = rgb("D8D0BC"), rgb("B79A5E"), rgb("77805E"), rgb("6C7C88")
+# Who lives here: a girl with a cassette player, two old people, somebody who talks to other radios at night, a teacher, a farmer.
+LIVING = [Walls(FLOWERS, below=WOOD, under=WALNUT, strip=WALNUT, crown=BONE), Walls(DAMASK, below=WOOD, under=rgb("4A3424"), strip=rgb("4A3424"), crown=BONE), Walls(CIRCLES, crown=BONE),
+          Walls(STRIPES, below=WOOD, under=PALE, strip=PALE, crown=PALE), Walls(FLOWERS, rgb("D8C8A8"), crown=DRY)]
+KITCHENS = [Walls(CIRCLES, below=TILES, under=CREAM, rail=1.25, strip=BONE), Walls(STRIPES, below=TILES, under=MINT, rail=1.25, strip=BONE), Walls(STUCCO, OCHRE, below=TILES, under=CREAM, rail=1.25, strip=BONE),
+            Walls(FLOWERS, below=TILES, under=ENAMEL, rail=1.25, strip=BONE), Walls(STUCCO, PALE, below=WOOD, under=SAGE, rail=1.1, strip=SAGE)]
+BEDROOMS = [Walls(STRIPES, crown=BONE), Walls(FLOWERS, crown=BONE), Walls(STUCCO, DUSK, crown=BONE), Walls(DAMASK, crown=PALE), Walls(STRIPES, rgb("E0D0B0"), crown=DRY)]
+SPARE = [Walls(STUCCO, rgb("8E6A78"), crown=BONE), Walls(STRIPES, crown=BONE), Walls(WOOD, PINE, below=WOOD, under=PINE, rail=2.7), Walls(STUCCO, MOSS, crown=PALE), Walls(STUCCO, PALE, crown=DRY)]
+
+
+def lived_in(m, k, px, s, y0, y1, lit):
+    """The furniture of a family house, measured from the middle of its plot; `px` turns the plan round for the houses that are built the other way."""
+    put = lambda name, x, y, turn=0.0, size=1.0, z=0.0: fit(m, name, px(x), y, z, turn * s, size)  # noqa: E731
+    lay_ = lambda name, x, y, z, turn=0.0, size=1.0: small(m, name, px(x), y, z, turn * s, size)  # noqa: E731
+    wall = lambda name, x, y, z, turn=0.0, size=1.0: hang(m, name, px(x), y, z, turn * s, size)  # noqa: E731
+    print_ = lambda x, y, z, turn, which, w=0.56, tilt=0.0: printed(m, facing(px(x), y, turn * s), 0, z, which, w, tilt)  # noqa: E731
+    fill = lambda x, y, turn, levels, wide, what, back=0.1: filled(m, px(x), y, turn * s, levels, wide, what, back)  # noqa: E731
+    span = lambda a, b: (min(px(a), px(b)), max(px(a), px(b)))  # noqa: E731
+    x0 = -4.83
+
+    # ---- living room ----
+    woven(m, (RUG_RED, RUG_BROWN, RUG_BLUE, RUG_BROWN, RUG_RED)[k], px(-2.6), -0.65, 2.1, 3.1, 90)
+    put(("FlowerSofa", "LeatherSofa", "FlowerSofa", "LeatherSofa", "FlowerSofa")[k], -2.6, 0.9)
+    put("LowTable", -2.6, -0.2)
+    put("LowCabinet", -2.5, y0 + 0.24, 180, 1.3)
+    thing(m, "Television", px(-2.5), y0 + 0.31, 0.532, 180)
+    put(("LoungeChair", "GreenChair", "BlackChair", "Armchair", "RockingChair")[k], -4.15, -1.72, 128)
+    floor_lamp(m, px(-4.5), 0.78, lit, 3.0, 6.0)
+    thing(m, "SideTable", px(-1.2), 0.86)
+    wall("Telephone", 0.83, 0.3, 1.45, -90)
+    wall("OldTown", -3.95, 2.38, 1.6)
+    wall("Landscape", -0.65, 2.38, 1.65)
+    put("Plant1" if k % 2 else "Plant2", -4.4, 2.0)
+    lay_(("Pillows", "TeaSet", "Binders", "Chess", "Bowl")[k], -2.5, -0.2, 0.41, 0, (0.6, 1, 0.9, 0.8, 1)[k])
+    lay_("Photo2", -2.0, y0 + 0.24, 0.54, 190)
+    if k in (1, 3):
+        put("TallClock", 0.58, 1.5, -90)
+        lay_("Basket", 0.45, 0.75, 0.0, 20)
+    else:
+        put("Bookshelf", 0.54, 1.5, -90)
+        fill(0.54, 1.5, -90, (0.11, 0.39, 0.67, 0.96, 1.28, 1.66), 1.2, BOOKS)
+    print_(-4.82, 1.25, 1.65, 90, "pikes", 0.5) if k == 2 else wall("Photo1", x0 + 0.05, 1.3, 1.6, 90)
+
+    # ---- kitchen ----
+    laid(m, CHECKED, *span(x0 - 0.01, 0.9), 2.55, y1 + 0.01)
+    with at(m, px(-3.53), y1 - 0.33, 0):
+        counter(m, -1.2, 1.2, -0.3, 0.3, 0.9, (SAGE, CREAM, TEAL, ENAMEL, DRY)[k], ENAMEL)
+    shelves(m, facing(px(-3.53), y1, 0), -1.1, -0.62, (1.62, 1.98), 0.26, (SAGE, CREAM, TEAL, ENAMEL, DRY)[k])
+    shelves(m, facing(px(-3.53), y1, 0), 0.66, 1.14, (1.62, 1.98), 0.26, (SAGE, CREAM, TEAL, ENAMEL, DRY)[k])
+    lay_("Sink", -3.5, y1 - 0.33, 0.95)
+    lay_("Microwave", -4.36, y1 - 0.27, 0.95)
+    lay_("CuttingBoard", -2.62, y1 - 0.48, 0.95, 6)
+    lay_("Food", -2.62, y1 - 0.16, 0.95, -3)
+    lay_("Croissant", -2.6, y1 - 0.48, 1.0, 30)
+    put("Fridge", x0 + 0.41, 3.12, 90)
+    put("BlueDresser" if k in (0, 2, 4) else "WhiteCabinet", x0 + 0.33, 3.97, 90)
+    lay_("Bowl", x0 + 0.47, 3.82, 0.97)
+    lay_("Vase1", x0 + 0.45, 4.14, 0.97)
+    put("Stove", x0 + 0.37, 4.7, 90)
+    lay_("Pot", x0 + 0.3, 4.57, 0.9, 60)
+    lay_("Kettle", x0 + 0.33, 4.84, 0.9, 110)
+    thing(m, "RoundTable", px(-1.35), 3.68)
+    for t, dx, dy in ((100, -0.72, 0.05), (-80, 0.72, -0.08)):  # not between the table and the walls: that is the way through
+        thing(m, "Chair", px(-1.35) + dx, 3.68 + dy, 0, t)
+    lay_(("Cake", "Vase2", "Apple", "Buns", "Vase2")[k], -1.3, 3.71, 0.79)
+    lay_("Apple", -1.6, 3.53, 0.79)
+    wall("WallClock", 0.83, 4.9, 2.0, -90)
+    wall("Landscape", -1.6, 2.6, 1.7, 180)
+    wall("Pan", x0 + 0.05, 4.7, 1.6, 90) if False else None
+    put("TrashBag", 0.55, 2.85, 30)
+    put("Broom", 0.58, 5.0, 70)
+
+    # ---- bedroom ----
+    if k in (0, 2, 4):
+        laid(m, CARPET, *span(1.0, 4.84), 1.45, y1 + 0.01)
+    woven(m, (RUG_BLUE, RUG_RED, RUG_BROWN, RUG_BLUE, RUG_BROWN)[k], px(2.15), 3.55, 1.2, 1.8, z=0.03)
+    put("Bed", 3.9, 2.52, 180)
+    thing(m, "Nightstand", px(2.8), 1.72, 0, 180)
+    table_lamp(m, px(2.65), 1.66, 0.7, on=False)
+    lay_("AlarmClock", 2.8, 1.85, 0.7, 170)
+    thing(m, "DisplayShelves", px(1.9), 1.72, 0, 180)
+    fill(1.9, 1.72, 180, (0.05, 0.41, 0.79, 1.16), 0.95, BOOKS[:6], 0.05)
+    put("Wardrobe", 1.74, y1 - 0.48, 0, 0.9)
+    lay_("Suitcase2", 1.74, y1 - 0.5, 1.84, 4)
+    put("Commode", 4.54, 4.95, -90)
+    lay_("Photo1", 4.55, 4.72, 1.03, -80)
+    lay_(("OilLamp", "MantelClock", "Cactus", "Candles", "OilLamp")[k], 4.55, 5.2, 1.03, -95)
+    wall("Mirror", 4.78, 4.95, 1.72, -90)
+    wall(("Landscape", "OldTown", "Landscape", "OldTown", "Landscape")[k], 3.9, 1.52, 2.05, 180)
+
+    # ---- the room at the front ----
+    if k in (0, 2):
+        laid(m, CARPET, *span(1.0, 4.84), y0 - 0.01, 1.35)
+    if k < 4:
+        thing(m, "Desk", px(3.5), y0 + 0.44, 0, 180, 0.86)
+        put(("SchoolChair", "DiningChair", "WorkStool", "BlackChair")[k], 3.4, y0 + (1.15 if k < 3 else 1.4))
+        put("Bookshelf", 4.53, -0.42, -90)
+        fill(4.53, -0.42, -90, (0.11, 0.39, 0.67, 0.96, 1.28, 1.66), 1.2, BOOKS)
+        table_lamp(m, px(4.1), y0 + 0.3, 0.68, on=False)
+    if k in (0, 2):
+        thing(m, "DayBed", px(3.2), 0.85)
+        thing(m, "Carton", px(1.6), 0.7, 0, 30)
+    if k == 0:
+        lay_("Boombox", 3.2, y0 + 0.36, 0.69, 176)
+        lay_("TapePlayer", 3.75, y0 + 0.5, 0.69, 150)
+        lay_("Ukulele", 1.25, 1.1, 0.0, 20)
+        lay_("Football", 2.1, -1.7, 0.0)
+        for x, y, z, t, which, tilt in ((3.0, 1.33, 1.75, 0, "glass harbor", -2), (3.75, 1.33, 1.68, 0, "deep six", 3), (1.02, 0.35, 1.6, 90, "siren", 0), (4.82, 0.85, 1.7, -90, "fair", -3)):
+            print_(x, y, z, t, which, 0.55, tilt)
+    elif k == 1:
+        put("GlassCabinet", 3.0, 1.0)
+        for name, x in (("Candles", 2.6), ("Photo2", 3.0), ("Vase2", 3.35)):
+            lay_(name, x, 0.83, 0.85)
+        put("RockingChair", 2.2, -1.5, 150)
+        woven(m, RUG_BLUE, px(2.6), -0.35, 1.5, 2.2, 90)
+        wall("Landscape", 1.06, 0.5, 1.6, 90)
+        lay_("Binders", 3.3, y0 + 0.4, 0.69, 170)
+    elif k == 2:
+        lay_("RadioSet", 3.3, y0 + 0.38, 0.69, 180)
+        lay_("Notepads", 3.85, y0 + 0.52, 0.69, 100, 0.6)
+        lay_("Toolbox", 1.4, -2.05, 0.0, 170)
+        put("Crate", 2.0, -2.1, 180)
+        print_(1.02, 0.45, 1.6, 90, "radio", 0.6)
+        print_(3.2, 1.33, 1.7, 0, "visit", 0.6, 1)
+    elif k == 3:
+        lay_("Microscope", 3.0, y0 + 0.4, 0.69, 160)
+        lay_("Bust", 3.45, y0 + 0.3, 0.69, 180)
+        lay_("Notepads", 3.65, y0 + 0.55, 0.69, 88, 0.6)
+        put("CardDrawers", 2.6, 0.88)
+        lay_("Chess", 2.4, 0.86, 0.92, 8)
+        lay_("Books", 3.0, 1.0, 0.92, 3)
+        put("Chalkboard", 4.05, 0.72, -35)
+        wall("Postcards", 2.6, 1.3, 1.6)
+    else:
+        for name, x, y, t in (("SeedBags", 3.9, 0.7, -12), ("Barrel", 4.4, -0.6, 0), ("Chest", 2.1, 1.08, 0), ("Rack", 4.5, -1.7, -90), ("Commode", 3.0, y0 + 0.28, 180), ("PlasticCrate", 2.9, 0.95, 10), ("WoodStool", 2.0, -1.9, 20)):
+            put(name, x, y, t)
+        fill(4.5, -1.7, -90, (0.43, 0.92, 1.41), 0.8, (("Jerrycan", 0.36), ("Pot", 0.28), ("Lantern", 0.24), ("Bowl", 0.24), ("Food", 0.54)), 0.0)
+        lay_("PlasticCrate", 2.92, 0.95, 0.26, 4)
+        lay_("Basket", 2.1, 1.06, 0.36, -5)
+        lay_("OilLamp", 3.0, y0 + 0.28, 1.03, 0)
+        print_(1.02, 0.45, 1.6, 90, "fair", 0.55, -2)
+
+
 def family_house(name, seed, colour, trim, roofing, blanket, mirror=False, front_locked=False, lit=True, open_at="bedroom", W=10.0, D=8.4):
     """Four rooms and a porch. When the door is locked there is always a window somebody forgot."""
     def make():
@@ -46,44 +189,17 @@ def family_house(name, seed, colour, trim, roofing, blanket, mirror=False, front
         right_x = (px(1.01), x1) if s > 0 else (x0, px(1.01))
         inner(m, (right_x[0], cy - 0.2), (right_x[1], cy - 0.2), B, H, paper2, (), trim=trim)
         with at(m, 0, 0, B):
-            # Living room.
-            with at(m, px(-2.6), cy - 2.2, 0):
-                rug(m, 2.9, 2.1, m.rng.choice((OXIDE, NAVY, OLIVE)), MUSTARD)
-            with at(m, px(-2.6), cy - 0.8, 0, 0):  # out in the room: behind it one walks through to the kitchen
-                sofa(m, m.rng.choice((OLIVE, rgb("6E5038"), TEAL)))
-            thing(m, "Television", px(-2.5), y0 + 0.45, 0.52, 180)
-            m.box((px(-2.5), y0 + 0.42, 0.26), (1.1, 0.42, 0.52), m.jit(WALNUT))
-            thing(m, "Armchair", px(-4.2), cy - 2.0, 0, 90 * s)
-            with at(m, px(-0.1), cy - 0.6, 0):
-                table(m, 0.5, 0.5, 0.55, WALNUT)
-            picture(m, left_wall(x0, y0) if s > 0 else right_wall(x1, y1), 4.6, 1.6, 0.7, 0.5, rgb("50606A"))
-            # Kitchen.
-            K = Frame((x0, y1, 0), (1, 0, 0))
-            k0 = 0.1 if s > 0 else x1 - x0 - 2.5
-            with at(m, (x0 + k0 + 1.2), y1 - 0.33, 0):
-                counter(m, -1.2, 1.2, -0.3, 0.3, 0.9, SAGE, ENAMEL)
-            shelves(m, K, k0 + 0.1, k0 + 2.3, (1.95, 2.3), 0.28, SAGE)
-            with at(m, px(-4.35), cy + 1.7, 0, math.pi / 2 * s):
-                fridge(m)
-            thing(m, "RoundTable", px(-1.0), cy + 2.3, 0)
-            for t, dx, dy in ((10, 0, -0.7), (190, 0.1, 0.72)):
-                thing(m, "Chair", px(-1.0) + dx, cy + 2.3 + dy, 0, t + 180)
-            # Bedroom and the room at the front.
-            with at(m, px(3.6), cy + 2.4, 0, math.pi / 2 * -s):
-                bed(m, blanket, 1.4)
-            thing(m, "Nightstand", px(4.45), cy + 1.2, 0, -90 * s)
-            thing(m, "DisplayShelves", px(1.9), cy + 0.12, 0, 180)
-            m.box((px(1.4), y1 - 0.4, 0.95), (0.8, 0.6, 1.9), m.jit(WALNUT))
-            thing(m, "DayBed", px(3.2), cy - 0.75, 0, 0)
-            thing(m, "Desk", px(3.5), y0 + 0.62, 0, 180, 0.72)
-            thing(m, "Carton", px(1.7), cy - 1.0, 0, 30)
-            note(m, "wardrobes", (px(1.4), y1 - 0.4, 0))
+            lived_in(m, min(seed - 485, 4), px, s, y0, y1, lit)
             bulb(m, px(-2.4), cy - 1.8, H, 0.5, on=lit, strength=4.5, reach=7, colour=CREAM)
             bulb(m, px(-1.5), cy + 2.4, H, 0.4, on=lit and seed % 2 == 1, strength=3.5, reach=5.5, colour=SAGE, bad=True)
             bulb(m, px(3.2), cy + 2.0, H, 0.4, on=not lit, strength=2.5, reach=5, bad=True)
-            loot(m, ("Bandage", "Shells", "Knife", "Cartridges")[seed % 4], px(-0.1), cy - 0.6, 0.6, 20)
-            loot(m, ("Cartridges", "Bandage", "Bandage", "Hammer")[seed % 4], px(4.45), cy + 1.2, 0.72, 60)
+            loot(m, ("Bandage", "Shells", "Knife", "Cartridges")[seed % 4], px(-1.2), 0.76, 0.58, 20)
+            loot(m, ("Cartridges", "Bandage", "Bandage", "Hammer")[seed % 4], px(2.95), 1.76, 0.72, 60)
         yard_things(m, px(6.4), cy + 3.0) if seed % 3 else None
+        k = min(seed - 485, 4)
+        wide = lambda a, b: (min(px(a), px(b)), max(px(a), px(b)))  # noqa: E731
+        papered(m, [(*wide(-W / 2 + T, 0.89), y0, cy + 0.84, B, B + H, LIVING[k]), (*wide(-W / 2 + T, 0.89), cy + 0.96, y1, B, B + H, KITCHENS[k]),
+                    (*wide(1.01, W / 2 - T), cy - 0.14, y1, B, B + H, BEDROOMS[k]), (*wide(1.01, W / 2 - T), y0, cy - 0.26, B, B + H, SPARE[k])])
         return m.finish(sag=0.0, dirt_most=0.6), 21.0, 2.6
     return make
 
@@ -148,8 +264,32 @@ def church():
                     m.box((s * 2.75, y - 0.22, 0.7), (3.5, 0.05, 0.62), m.jit(WALNUT), rot=(0.12, 0, 0))
                     for e in (s * 1.0, s * 4.5):
                         m.box((e, y - 0.04, 0.44), (0.06, 0.48, 0.88), m.jit(WALNUT))
-        with at(m, 0, -0.6, 0):
-            rug(m, 1.3, 12.5, rgb("6A2E30"), MUSTARD)
+        for i in range(4):
+            woven(m, RUG_RED, 0, -5.3 + i * 3.12, 1.4, 3.1)
+        for y in (-3.0, 0.5, 4.0):
+            hang(m, "OldTown", -5.08, y, 1.95, 90)
+            hang(m, "OldTown", 5.08, y, 1.95, -90)
+        for x, y in ((-1.75, 10.15), (1.75, 10.15)):
+            fit(m, "Candelabra", x, y, 0.3, 0, 1.7)
+        for x in (-0.35, 0.35):
+            small(m, "Candles", x, 10.2, 1.3)
+        for x in (-1.05, 1.05):
+            small(m, "Vase1", x, 10.1, 1.3)
+        small(m, "Binders", 0, 9.9, 1.3, 0)
+        for x, y, t in ((-2.7, 11.1, 20), (2.7, 11.1, -20)):
+            fit(m, "GreenChair", x, y, 0.3, t)
+        for x, y in ((-4.6, 11.2), (-4.6, 7.95)):
+            fit(m, "Plant2", x, y, 0.3)
+        for x, y in ((-3.4, -4.9), (2.0, -2.54), (3.6, 1.0), (-1.9, 3.36), (-2.9, -0.18)):
+            small(m, "Binders", x, y, 0.48, 175, 0.55)
+        fit(m, "TallTable", -1.7, -6.3)
+        small(m, "Bowl", -1.7, -6.3, 0.77)
+        fit(m, "Chest", 3.6, -6.6, 0, 180)
+        small(m, "Candles", 3.5, -6.6, 0.36)
+        fit(m, "TallClock", -4.4, -6.65, 0, 180)
+        fit(m, "Bookshelf", 4.75, 6.6, 0, -90)
+        filled(m, 4.75, 6.6, -90, (0.11, 0.39, 0.67, 0.96, 1.28), 1.2, BOOKS[:5])
+        small(m, "Basket", 1.75, -6.3, 0.0, 15)
         m.box((-0.7, 9.6, 0.14), (W - 2 * T - 1.4, 4.2, 0.28), m.jit(WALNUT))  # not as far as the side door
         with m.made_of(WOOD):
             m.box((0, 10.1, 0.76), (2.3, 0.8, 0.96), m.jit(BONE))
@@ -170,7 +310,8 @@ def church():
             bulb(m, 0, y, H, 1.3, on=y != 1.6, strength=5, reach=9, colour=BLACK, bad=y == 6.4)
         lamp(m, 0, 9.6, 1.9, "lamp", 2.5, 4.5)
         loot(m, "Bandage", 1.6, 10.0, 0.3, 10)
-        loot(m, "Shells", -4.2, 10.8, 0.3, 40)
+        loot(m, "Shells", -4.2, 10.4, 0.3, 40)
+    papered(m, [(-W / 2 + T, W / 2 - T, h.y0 + T, h.y1 - T, B, B + H, Walls(STUCCO, rgb("CFC6AE"), below=WOOD, under=WALNUT, rail=1.18, strip=WALNUT, crown=WALNUT))])
     return m.finish(sag=0.0, dirt_most=0.6), 34.0, 5.5
 
 
@@ -190,6 +331,105 @@ def curtain_rail(m, x, y0, y1, z=2.1, drawn=0.6):
         for i in range(n):
             a, b = y0 + L * i / n, y0 + L * (i + 1) / n
             both(m, [(x + 0.05 * (i % 2), a, 0.35), (x + 0.05 * ((i + 1) % 2), b, 0.35), (x + 0.04 * ((i + 1) % 2), b, z), (x + 0.04 * (i % 2), a, z)], m.jit(HOSPITAL, 0.1))
+
+
+PILLS = (("MedicalBox", 0.55), ("Cleaner", 0.18), ("Cleaner", 0.18), ("Bleach", 0.12), ("Bleach", 0.12), ("Bowl", 0.24), ("Carton", 0.42), ("Binders", 0.6))
+
+
+def ward_things(m, x0, x1, y0, y1, south, north, cy):
+    """What a hospital needs besides beds: somewhere to wait, somewhere to put the pills, and flowers nobody has watered."""
+    # The hall.
+    for x in (-4.5, 4.5):
+        fit(m, "Plant1", x, y0 + 0.45)
+    for x, t in ((-2.5, 90), (2.5, 90)):
+        fit(m, "LowTable", x, y0 + 1.9, 0, t)
+        small(m, "Binders", x, y0 + 1.8, 0.41, t, 0.8)
+    small(m, "Vase2", 2.5, y0 + 2.3, 0.41)
+    for name, x, y, t in (("Binders", -1.6, south - 2.0, 180), ("Notepads", 0.7, south - 2.05, 90), ("Vase2", 2.0, south - 2.05, 0), ("SmallTelevision", -0.6, south - 1.95, 180)):
+        small(m, name, x, y, 1.15, t, 0.7 if name == "Notepads" else 1)
+    fit(m, "WorkStool", -0.4, south - 1.1)
+    fit(m, "Trolley", 3.9, south - 1.0, 0, 90)
+    hang(m, "WallClock", -4.85, south - 2.2, 2.45, 90, 1.3)
+    hang(m, "Telephone", 4.88, south - 2.6, 1.55, -90)
+    printed(m, facing(4.94, south - 4.6, -90), 0, 1.85, "siren", 0.75)
+    # The corridor.
+    for x in (-10.7, -9.95, -9.2, 9.3, 10.05):
+        fit(m, "PlasticChair", x, south + 0.45, 0, 180)
+    fit(m, "Trolley", -14.7, north - 0.52)
+    small(m, "Cleaner", -14.9, north - 0.5, 0.95)
+    small(m, "Bucket", -13.4, north - 0.4, 0)
+    fit(m, "WetFloor", 5.6, cy - 0.2, 0, 65)
+    hang(m, "WallClock", 0.2, north - 0.1, 2.5, 0, 1.3)
+    printed(m, facing(-15.9, south + 0.06, 180), 0, 1.9, "siren", 0.7)
+    printed(m, facing(16.4, south + 0.06, 180), 0, 1.9, "visit", 0.7, 2)
+    for x in (-4.6, 6.4, 18.0):
+        hang(m, "Landscape", x, north - 0.1, 1.85, 0, 1.3)
+    # Beside every bed a little table.
+    for i, (x, y, t) in enumerate([(x + 0.72, y0 + 0.35, 180) for x in (-21.4, -19.4, 16.2, 18.2, 20.2)] + [(x + 0.8, y1 - 0.3, 0) for x in (-21.2, -18.8, -16.4)]):
+        fit(m, "TallTable", x, y, 0, t)
+        small(m, ("Vase2", "AlarmClock", "Bowl", "Photo2", "Vase1")[i % 5], x, y, 0.77, t)
+    fit(m, "Plant2", x0 + 0.5, south - 1.6)
+    fit(m, "WhiteCabinet", -14.95, south - 2.6, 0, -90)
+    fit(m, "GreenChair", 15.2, south - 3.2, 0, 90)
+    fit(m, "WhiteCabinet", x1 - 0.32, south - 2.4, 0, -90)
+    small(m, "SmallTelevision", x1 - 0.32, south - 2.4, 0.98, -90)
+    hang(m, "Landscape", x0 + 0.06, y0 + 3.6, 1.9, 90)
+    # The doctor's room, and the store next to it.
+    fit(m, "BlackChair", -12.4, y0 + 2.6)
+    fit(m, "Bookshelf", -10.36, -5.2, 0, -90)
+    filled(m, -10.36, -5.2, -90, (0.11, 0.39, 0.67, 0.96, 1.28, 1.66), 1.2, BOOKS)
+    fit(m, "CardDrawers", -14.1, -3.6, 0, 90)
+    small(m, "Bust", -14.1, -3.3, 0.93, 90)
+    small(m, "Microscope", -12.0, y0 + 1.5, 0.8, 190)
+    small(m, "Binders", -12.8, y0 + 1.6, 0.8, 170)
+    table_lamp(m, -11.65, y0 + 1.4, 0.79, on=False)
+    fit(m, "Plant1", -10.45, y0 + 0.5)
+    for y in (-8.9, -7.7, -6.5):
+        fit(m, "Rack", -9.58, y, 0, 90)
+        filled(m, -9.58, y, 90, (0.43, 0.92, 1.41), 0.8, PILLS, 0.0)
+    for x, y, z in ((-6.4, -9.1, 0), (-5.6, -9.1, 0), (-6.38, -9.1, 0.35)):
+        fit(m, "Carton", x, y, z, x * 5)
+    # The pharmacy.
+    for i in range(3):
+        filled(m, 6.0 + i * 1.3, y0 + 0.4, 180, (0.13, 0.64, 1.15, 1.65), 1.0, PILLS, 0.0, 0.1)
+    fit(m, "WhiteCabinet", 5.34, -4.6, 0, 90)
+    small(m, "Microscope", 5.36, -4.7, 0.98, 80)
+    fit(m, "WoodStool", 6.6, -5.6)
+    # Where one sits down and says A.
+    fit(m, "Trolley", 13.9, y0 + 2.0, 0, 90)
+    small(m, "MedicalBox", 13.9, y0 + 2.0, 0.95, 95)
+    fit(m, "WorkStool", 11.2, y0 + 3.7)
+    fit(m, "WhiteCabinet", 9.98, -4.4, 0, 90)
+    small(m, "Cleaner", 9.98, -4.6, 0.98, 90)
+    small(m, "Bowl", 9.98, -4.15, 0.98)
+    hang(m, "Mirror", 9.7, -4.4, 1.75, 90)
+    printed(m, facing(14.54, -6.6, -90), 0, 1.75, "siren", 0.6)
+    # The theatre.
+    for y in (4.0, 5.4):
+        filled(m, -11.6, cy + y, 90, (0.13, 0.64, 1.15, 1.65), 1.0, PILLS, 0.0, 0.1)
+    fit(m, "Trolley", -9.6, y1 - 0.6)
+    fit(m, "WhiteCabinet", -2.94, cy + 5.6, 0, -90)
+    fit(m, "WorkStool", -6.6, cy + 4.6)
+    small(m, "Microscope", -3.2, y1 - 0.4, 0.93, 20)
+    small(m, "Bucket", -8.3, cy + 6.9, 0)
+    hang(m, "WallClock", -7.6, y1 - 0.05, 2.65, 0, 1.3)
+    # The office with everybody's names, and a sofa for the night.
+    fit(m, "LeatherSofa", 6.0, y1 - 0.46)
+    fit(m, "LowTable", 6.0, y1 - 1.5)
+    small(m, "TeaSet", 6.0, y1 - 1.5, 0.41)
+    fit(m, "Bookshelf", 7.62, cy + 6.2, 0, -90)
+    filled(m, 7.62, cy + 6.2, -90, (0.11, 0.39, 0.67, 0.96, 1.28, 1.66), 1.2, BOOKS)
+    table_lamp(m, 1.9, y1 - 2.25, 0.79, on=False)
+    small(m, "Binders", 2.4, y1 - 2.5, 0.8, 5)
+    small(m, "Photo1", 3.4, y1 - 2.2, 0.8, 20)
+    hang(m, "OldTown", 7.9, cy + 3.8, 1.9, -90)
+    # The cold room.
+    fit(m, "Trolley", 9.2, cy + 5.0, 0, 90)
+    fit(m, "WhiteCabinet", 8.4, cy + 8.0, 0, 90)
+    fit(m, "WorkStool", 13.2, cy + 5.2)
+    small(m, "Bucket", 13.4, cy + 7.6, 0)
+    hang(m, "Hose", 8.12, cy + 6.4, 1.3, 90, 1.2)
+    small(m, "Binders", 8.45, cy + 8.0, 0.98, 90)
 
 
 def hospital():
@@ -253,7 +493,8 @@ def hospital():
             thing(m, "Chair", x, y0 + 0.9 + abs(x) * 0.25, 0, 90 if x < 0 else -90, 1.0)
         thing(m, "Wheelchair", 2.9, south - 3.6, 0, 35)
         thing(m, "TrashCan", -4.5, south - 0.6, 0, 0)
-        poster(m, left_wall(-4.94, y0), 2.6, 1.75, ("IS IT", "THE WATER"), CREAM, TEAL, 0.9, 1.2)
+        poster(m, left_wall(-4.94, y0), 2.6, 1.85, ("IS IT", "THE WATER"), CREAM, TEAL, 0.9, 1.2)
+        ward_things(m, x0, x1, y0, y1, south, north, cy)
         # Two wards of beds, with curtains between them.
         for i, x in enumerate((-21.4, -19.4, -17.4, -15.6)):
             iron_bed(m, x, y0 + 1.25, 180, made=i != 2)
@@ -318,6 +559,13 @@ def hospital():
         loot(m, "Bandage", 9.29, y0 + 2.4, 1.02, 0)
         loot(m, "Bandage", 9.29, y0 + 4.4, 1.02, 40)
         loot(m, "Cartridges", 2.9, y1 - 2.4, 0.8, 15)
+    paint = Walls(STUCCO, rgb("C6CAB4"), below=STUCCO, under=rgb("66846F"), rail=1.38, strip=rgb("4E6656"))
+    warm = Walls(STUCCO, rgb("CDBF9E"), below=STUCCO, under=rgb("8A6E50"), rail=1.38, strip=rgb("6A5238"))
+    cold = Walls(TILES, rgb("B9C4BE"), below=TILES, under=rgb("8FA39C"), rail=1.6, strip=STEEL)
+    e, s0, n0 = 0.06, south, north
+    papered(m, [(x0, x1, s0 + e, n0 - e, B, B + H, paint), (-5.0 + e, 5.0 - e, y0, s0 + e, B, B + H, paint)]
+            + [(a, b, y0, s0 - e, B, B + H, how) for a, b, how in ((x0, -14.6 - e, paint), (-14.6 + e, -10.0 - e, warm), (-10.0 + e, -5.0 - e, warm), (5.0 + e, 9.6 - e, warm), (9.6 + e, 14.6 - e, cold), (14.6 + e, x1, paint))]
+            + [(a, b, n0 + e, y1, B, B + H, how) for a, b, how in ((x0, -12.0 - e, paint), (-12.0 + e, -2.6 - e, cold), (-2.6 + e, 8.0 - e, warm), (8.0 + e, x1, cold))])
     return m.finish(sag=0, dirt_most=0.4), 46.0, 4.5
 
 
@@ -365,17 +613,35 @@ def motel():
             if i != 4:
                 m.box(K.pt(2.7 + i * 0.32, 1.6, 0.05), (0.07, 0.02, 0.2), m.jit(TEAL))
         thing(m, "Armchair", -21.0, y0 + 0.8, 0, 130)
-        poster(m, left_wall(x0, y0), 3.0, 1.6, ("VISIT", "PELL LAKE"), CREAM, TEAL, 1.0, 1.3)
+        printed(m, facing(x0, 6.6, 90), 0, 1.65, "visit", 0.85)
+        printed(m, facing(-14.82, 5.0, -90), 0, 1.6, "fair", 0.7, -2)
+        woven(m, RUG_BROWN, -18.3, 4.7, 1.8, 2.8, 90)
+        hang(m, "Postcards", -16.0, y1 - 0.05, 1.65, 0, 1.3)
+        hang(m, "WallClock", -18.3, y1 - 0.05, 2.35)
+        hang(m, "Telephone", -20.6, y1 - 0.05, 1.45)
+        for name, x, y, t in (("Plant2", x0 + 0.5, y1 - 0.5, 0), ("BlackChair", -15.5, y0 + 0.8, -140), ("Stool", -18.4, y1 - 1.5, 0), ("Suitcase1", -16.3, y0 + 0.35, 175), ("CardDrawers", -15.9, y1 - 0.5, 0)):
+            fit(m, name, x, y, 0, t)
+        for name, x, y, t in (("SmallTelevision", -19.2, cy + 0.02, 180), ("Notepads", -18.0, cy, 95), ("Binders", -18.4, cy + 0.1, 180)):
+            small(m, name, x, y, 1.1, t, 0.6 if name == "Notepads" else 1)
+        table_lamp(m, -16.3, y1 - 0.45, 0.92, strength=1.6)
         tube(m, -18.4, cy - 1.2, H, on=True, strength=4.5)
         lamp(m, -18.0, h.y0 - 1.2, 2.3, "lamp", 4, 7)
         for x, i in rooms:
-            with at(m, x + 4.6, y1 - 1.15, 0, 0):
-                bed(m, (OXIDE, TEAL, MUSTARD)[i % 3], 1.5)
+            laid(m, CARPET, x - 0.03, x + 5.94, y0 - 0.01, y1 + 0.01, 0.014, (rgb("D8A080"), rgb("9FC0A0"), rgb("E0C080"))[i % 3])
+            woven(m, (RUG_RED, RUG_BROWN, RUG_BLUE)[i % 3], x + 2.6, y1 - 2.0, 1.1, 1.7, z=0.032)
+            fit(m, "Bed", x + 4.6, y1 - 1.05)
+            fit(m, ("GreenChair", "LoungeChair", "BlackChair")[i % 3], x + 5.25, y0 + 0.75, 0, -145)
+            fit(m, "TallTable", x + 4.45, y0 + 0.4, 0, 180)
+            small(m, ("Cactus", "TapePlayer", "OilLamp")[i % 3], x + 4.45, y0 + 0.4, 0.77, 170)
+            fit(m, ("Suitcase1", "Suitcase2")[i % 2], x + 2.75, y1 - 0.25, 0, 3)
+            table_lamp(m, x + 3.22, y1 - 0.26, 0.7, on=i in (0, 3), strength=1.8, reach=4)
+            hang(m, "Landscape", x + 5.9, 6.3, 1.65, -90, 1.2)
+            hang(m, "Mirror", x + 0.0, 5.0, 1.6, 90)
+            hang(m, "Telephone", x + 2.2, y1 - 0.05, 1.35)
             thing(m, "Nightstand", x + 3.4, y1 - 0.35, 0, 0)
             if i in (0, 1, 2, 4):
                 thing(m, "Television", x + 0.55, y1 - 1.6, 0.72, 90)
                 m.box((x + 0.5, y1 - 1.6, 0.36), (0.5, 1.2, 0.72), m.jit(WALNUT))
-                picture(m, Frame((x, y1, 0), (1, 0, 0)), 4.6, 1.75, 0.9, 0.6, TEAL)
             bulb(m, x + 2.4, cy - 0.6, H, 0.35, on=i in (0, 4), strength=3.2, reach=6, bad=i == 4, colour=CREAM)
             m.text(Frame((x, h.y0, 0), (1, 0, 0)), str(i + 1), 1.85, 1.55, 0.26, 0.012, ENAMEL)
             m.box((x + 1.1, h.y0 - 0.3, 2.42), (0.16, 0.16, 0.16), WARM, mat=GLOW if i in (0, 3, 4) else GLASS)
@@ -399,6 +665,10 @@ def motel():
             flat(m, F, [(1.0, 6.42), (4.6, 6.42), (4.3, 6.9), (3.4, 7.35), (2.2, 7.4), (1.3, 7.0)], 0.1, m.jit(MUSTARD))
         lamp(m, 0, -1.6, 5.4, "red", 6, 11, True)
         lamp(m, 0, 1.6, 5.4, "red", 5, 10)
+    beds = [Walls(FLOWERS, crown=BONE), Walls(WOOD, below=WOOD, under=rgb("7A5A3C"), rail=2.75), Walls(STRIPES, below=WOOD, under=WALNUT, strip=WALNUT), Walls(CIRCLES, crown=BONE), Walls(DAMASK, below=WOOD, under=WALNUT, strip=WALNUT),
+            Walls(FLOWERS, rgb("D0C8B0"), crown=BONE)]
+    papered(m, [(x0, rooms[0][0] - 0.16, y0, y1, B, B + H, Walls(STUCCO, rgb("A8B08E"), below=WOOD, under=rgb("7A5A3C"), rail=1.05, strip=WALNUT))]
+            + [(x - 0.04, x + 5.94, y0, y1, B, B + H, beds[i]) for x, i in rooms])
     return m.finish(sag=0, dirt_most=0.5), 38.0, 3.2
 
 
@@ -674,11 +944,18 @@ def barn():
         m.box((x, 1.05, z + 0.5), (0.08, 0.08, 1.0), m.jit(DRY))
     hay = rgb("B49A58")
     for i, (x, y, k, t) in enumerate(((4.6, 6.8, 0, 0.1), (4.7, 5.6, 0, -0.1), (4.6, 6.3, 1, 0.3), (3.2, 7.4, 0, 1.4), (-4.6, 6.0, 0, 0.2), (-3.4, 7.6, 0, 1.5), (-4.4, 7.4, 1, 0.5))):
-        with m.made_of(CLOTH):
-            m.box((x, y, z + 0.28 + k * 0.5), (1.2, 0.6, 0.5), m.jit(hay, 0.12), rot=(0, 0, t))
+        fit(m, "HayBale", x, y, z + 0.06 + k * 0.47, math.degrees(t))
     for x, y, k, t in ((4.8, -6.9, 0, 0), (4.8, -5.7, 0, 0.06), (4.8, -6.3, 1, 0.1), (3.6, -7.4, 0, 1.5), (4.8, -2.6, 0, 0.2)):
-        with m.made_of(CLOTH):
-            m.box((x, y, B + 0.26 + k * 0.5), (0.6, 1.2, 0.5), m.jit(hay, 0.12), rot=(0, 0, t))
+        fit(m, "HayBale", x, y, B + 0.02 + k * 0.47, 90 + math.degrees(t))
+    for name, x, y, t in (("Barrel", 5.6, -8.4, 0), ("Barrel", 4.8, -8.7, 0), ("SeedBags", -5.3, -8.7, 6), ("RustyDrum", 5.8, -0.6, 0), ("HandTruck", 5.6, -4.3, -100), ("Rack", -5.9, 8.6, 90), ("Chest", 5.6, 8.6, -90), ("WoodStool", 4.0, 2.7, 0),
+                          ("Barrel", -5.6, 6.0, 0), ("Trolley", 2.7, 8.7, 4), ("SeedBags", 5.3, 5.9, -90), ("HayBale", -5.4, 3.2, 80)):
+        fit(m, name, x, y, B, t)
+    filled(m, -5.9, 8.6, 90, (B + 0.43, B + 0.92, B + 1.41), 0.8, (("Jerrycan", 0.36), ("Toolbox", 0.42), ("Lantern", 0.24), ("SprayCans", 0.18), ("WateringCan", 0.24), ("Pot", 0.28)), 0.0)
+    for name, x, y, up, t in (("Bucket", 4.5, 3.1, 0, 0), ("Bucket", -4.6, -8.2, 0, 30), ("WateringCan", 3.9, -8.5, 0, 60), ("Basket", 4.8, -8.7, 0.9, 10), ("Toolbox", -5.3, -4.6, 0.66, 85), ("Broom", 5.9, 1.2, 0, 70), ("Jerrycan", -5.7, -5.4, 0, 80),
+                              ("Lantern", 5.6, 8.6, 0.36, 0), ("PlasticCrate", 2.85, 8.7, 0.9, 5), ("Apple", 4.75, -8.65, 1.0, 0), ("Vice", 2.4, 8.55, 0.95, 160)):
+        small(m, name, x, y, B + up, t)
+    for name, x, y, up, t in (("Spade", x0, -7.9, 1.3, 90), ("Sledge", x0, -7.55, 1.4, 90), ("Handsaw", x0, -7.2, 1.6, 90), ("Hose", x1, -1.4, 1.5, -90), ("Crowbar", x0, -6.9, 1.5, 90), ("Spade", x1, -4.9, 1.4, -90), ("Hose", x0, -5.8, 1.6, 90)):
+        hang(m, name, x, y, B + up, t)
     for y0_, y1_ in ((1.6, 4.0), (4.2, 6.8)):  # stalls
         for s in (-1, 1):
             for yy in (y0_, y1_):
@@ -972,8 +1249,42 @@ def camp_lodge():
         counter(m, x0 + 0.1, -6.0, y0 + 0.2, y0 + 0.9, 0.92, SAGE, ENAMEL)
         with at(m, x0 + 0.5, cy + 0.6, 0, math.pi / 2):
             iron_stove(m, H)
-        with at(m, x0 + 0.45, cy + 2.6, 0, math.pi / 2):
-            fridge(m)
+        fit(m, "Fridge", x0 + 0.41, cy + 2.7, 0, 90)
+        fit(m, "WhiteCabinet", x0 + 0.3, 0.3, 0, 90)
+        small(m, "Kettle", x0 + 0.32, 0.5, 0.98, 70)
+        small(m, "Bowl", x0 + 0.32, 0.12, 0.98)
+        small(m, "Pot", x0 + 0.5, cy + 0.6, 1.0, 40)
+        small(m, "Sink", x0 + 0.62, y0 + 0.55, 0.97)
+        fit(m, "BlueDresser", -5.0, 5.0, 0, -90)
+        small(m, "Pot", -5.2, 5.0, 0.97, 200)
+        fit(m, "TrashBag", -5.05, 1.6, 0, 10)
+        fit(m, "PlasticCrate", -7.3, y1 - 0.4, 0, 5)
+        fit(m, "PlasticCrate", -7.3, y1 - 0.4, 0.26, -6)
+        small(m, "Food", -6.4, y1 - 0.45, 0.47, 5)
+        hang(m, "WallClock", -4.75, 0.9, 2.2, -90)
+        # In the hall: what fifty children leave behind.
+        woven(m, RUG_BROWN, 6.55, cy + 0.9, 1.5, 2.3)
+        fit(m, "RockingChair", 6.55, 0.35, 0, 165)
+        fit(m, "Bookshelf", -4.2, 4.95, 0, 90)
+        filled(m, -4.2, 4.95, 90, (0.11, 0.39, 0.67, 0.96, 1.28, 1.66), 1.2, (("Books", 0.44), ("Books", 0.44), ("Football", 0.24), ("Basket", 0.54), ("Duck", 0.12), ("Lantern", 0.24)))
+        fit(m, "Chest", 7.4, -1.6, 0, -90)
+        fit(m, "Chest", 7.4, -2.6, 0, -90)
+        small(m, "Football", 7.4, -1.5, 0.36)
+        for x, y in ((-1.4, cy - 1.9), (3.9, cy - 1.9), (0.4, cy + 1.7), (4.4, cy + 1.7)):
+            small(m, "Lantern", x, y, 0.8, x * 50)
+        small(m, "Chess", 2.4, cy - 1.9, 0.8, 4)
+        small(m, "Bowl", 2.6, cy + 1.7, 0.8)
+        small(m, "Apple", 3.0, cy + 1.62, 0.8)
+        small(m, "Ukulele", -3.9, -3.3, 0.0, 170)
+        small(m, "OldBat", -4.3, -3.3, 0.0)
+        small(m, "Basket", 7.4, -2.6, 0.36, 90)
+        hang(m, "Dartboard", -4.45, 1.35, 1.75, 90)
+        hang(m, "Postcards", 3.3, y1 - 0.05, 1.7, 0, 1.3)
+        printed(m, facing(x1, -2.1, -90), 0, 1.75, "pikes", 0.6, 1)
+        printed(m, facing(x1, 5.4, -90), 0, 1.7, "visit", 0.65, -2)
+        hang(m, "OldTown", -0.05, y1 - 0.05, 1.8)
+        hang(m, "Landscape", 6.4, y1 - 0.05, 1.8)
+        hang(m, "Hose", x0, 1.2, 1.4, 90)
         shelves(m, left_wall(x0, y0), 0.15, 2.4, (1.6, 2.0), 0.3, PINE)
         L = Frame((-4.54, y0, 0), (1, 0, 0))
         V = Frame((-4.54, y1, 0), (0, -1, 0)) if False else Frame((-4.6 + 0.07, y0, 0), (0, 1, 0))
@@ -1020,6 +1331,18 @@ def cabin(name, seed, words, up):
                             for py in (-0.98, 0.98):
                                 m.box((px, py, 1.05), (0.08, 0.08, 2.1), m.jit(DRY))
             thing(m, "Crate", 1.9, cy - 1.2, 0, 90)
+            k = seed % 4
+            woven(m, (RUG_RED, RUG_BLUE, RUG_BROWN, RUG_BLUE)[k], 0.0, cy + 0.3, 1.3, 2.0)
+            fit(m, "Chest", 0.0, h.y1 - T - 0.26)
+            fit(m, ("Suitcase1", "Suitcase2")[k % 2], 2.35, cy - 2.3, 0, 150)
+            fit(m, ("WoodStool", "Stool", "WoodStool", "SchoolChair")[k], 1.0, cy + 2.4, 0, 30)
+            small(m, "Lantern", 1.9, cy - 1.58, 0.47, 20)
+            small(m, "Pillows", -2.2, cy + 2.5, 0.7, 4, 0.8)
+            small(m, ("Football", "Boombox", "Basket", "Duck")[k], 0.1, h.y1 - T - 0.26, 0.36, 8)
+            small(m, ("Ukulele", "OldBat", "TapePlayer", "OldBat")[k], -1.4, cy + 2.95, 0.0, 10)
+            small(m, ("Books", "Duck", "Chess", "Books")[k], -2.2, cy - 1.7, 0.7, 80)
+            hang(m, ("Dartboard", "Postcards", "Mirror", "Postcards")[k], 0.35, h.y1 - T - 0.03, 1.55)
+            printed(m, facing(h.x1 - T, cy - 1.7, -90), 0, 1.55, ("fair", "deep six", "pikes", "glass harbor")[k], 0.5, 2 - k)
             bulb(m, 0, cy, H, 0.4, on=seed % 3 == 0, strength=3, reach=5.5, bad=True)
             loot(m, ("Bandage", "Knife", "Shells", "Cartridges")[seed % 4], 1.9, cy - 1.2, 0.47, 30)
             m.text(Frame((h.x1 - T, h.y0 + T, 0), (0, 1, 0)) if False else Frame((h.x0 + T, h.y1 - T, 0), (1, 0, 0)), ("MOLLY WAS HERE", "3 MORE DAYS", "WHO KEEPS KNOCKING", "GO HOME")[seed % 4], 2.8, 2.1, 0.13, 0.008, ENAMEL, thick=0.001)

@@ -210,7 +210,7 @@ class House:
             m.planks(*a, z - 0.02, wood, along="x", width=0.17)
         else:
             floor(m, *a, z + 0.002, ground or LINO, checks)
-        floor(m, *a, z + self.H, ceiling, tile=1.1, down=True)
+        floor(m, *a, z + self.H, ceiling, tile=1.1, kind=STUCCO, down=True)
         for side in self.gaps:  # thresholds
             for a0, a1, z0, _ in self.gaps[side]:
                 if z0 <= 0.01:

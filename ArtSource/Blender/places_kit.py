@@ -70,12 +70,223 @@ def loot(m, kind, x, y, z, turn=0.0):
     note(m, "loot", (x, y, z), name=kind, turn=turned(m, turn))
 
 
+# ---- what makes a room somebody's room ----
+# Everything here is only awake while somebody is near enough to see it. What one could need from further away is a `thing`.
+
+def fit(m, name, x, y, z=0.0, turn=0.0, size=1.0):
+    """Furniture one walks round, from ArtSource/Blender/furniture.py or town_props.py. Its front is at -Y."""
+    note(m, "fits", (x, y, z), name=name, turn=turned(m, turn), size=size)
+
+
+def small(m, name, x, y, z=0.0, turn=0.0, size=1.0):
+    """Something one could take in a hand. `z` need not be exact: Unity lets it down on whatever is under it."""
+    note(m, "smalls", (x, y, z), name=name, turn=turned(m, turn), size=size)
+
+
+def hang(m, name, x, y, z, turn=0.0, size=1.0):
+    """On a wall, its middle at `z`. `turn` as for furniture: it looks into the room. Unity presses it against the wall."""
+    note(m, "hangs", (x, y, z), name=name, turn=turned(m, turn), size=size)
+
+
+def facing(x, y, turn=0.0):
+    """The bit of wall at this place that looks the way furniture with this turn looks."""
+    t = math.radians(turn)
+    return Frame((x, y, 0), (math.cos(t), math.sin(t), 0))
+
+
+def filled(m, x, y, turn, levels, wide, what, back=0.1, gaps=0.18):
+    """Puts things side by side on shelves that stand here. `what` lists names and how wide they are."""
+    t = math.radians(turn)
+    for z in levels:
+        a = -wide / 2
+        while True:
+            name, w = m.rng.choice(what)
+            if a + w > wide / 2:
+                break
+            if m.rng.random() > gaps:
+                along = a + w / 2
+                small(m, name, x + math.cos(t) * along - math.sin(t) * back, y + math.sin(t) * along + math.cos(t) * back, z + 0.01, turn + m.rng.uniform(-4, 4))
+            a += w + m.rng.uniform(0.02, 0.1)
+
+
+def above(m, name, x, y, z, turn=0.0, size=1.0):
+    """From the ceiling, which is at `z`."""
+    note(m, "above", (x, y, z), name=name, turn=turned(m, turn), size=size)
+
+
+def shade_(m, x, y, z, low, high, tall, colour, on=True):
+    """Cloth round a bulb."""
+    with m.made_of(SHADE if on else CLOTH):
+        for inside in (False, True):
+            m.tube([(x, y, z), (x, y, z + tall * 0.5), (x, y, z + tall)], [low - 0.003 * inside, (low + high) / 2, high - 0.003 * inside], m.jit(colour, 0.03), 20, caps=False, inside=inside)
+
+
+def table_lamp(m, x, y, z, on=True, strength=2.2, reach=4.5, colour=rgb("E8D2A8"), bad=False):
+    small(m, "LampFoot", x, y, z)
+    shade_(m, x, y, z + 0.29, 0.17, 0.10, 0.20, colour, on)
+    if on:
+        lamp(m, x, y, z + 0.52, "lamp", strength, reach, bad)
+
+
+def floor_lamp(m, x, y, on=True, strength=4.0, reach=7.0, colour=rgb("E8D2A8"), bad=False):
+    fit(m, "FloorLamp", x, y)
+    shade_(m, x, y, 1.30, 0.24, 0.13, 0.28, colour, on)
+    if on:
+        lamp(m, x, y, 1.72, "lamp", strength, reach, bad)
+
+
+def laid(m, kind, x0, x1, y0, y1, z=0.016, colour=(1, 1, 1), cell=0.7):
+    """Carpet or linoleum from wall to wall."""
+    nx, ny = max(1, math.ceil((x1 - x0) / cell)), max(1, math.ceil((y1 - y0) / cell))
+    with m.made_of(kind):
+        for i in range(nx):
+            for j in range(ny):
+                a0, a1, b0, b1 = x0 + (x1 - x0) * i / nx, x0 + (x1 - x0) * (i + 1) / nx, y0 + (y1 - y0) * j / ny, y0 + (y1 - y0) * (j + 1) / ny
+                m.poly([(a0, b0, z), (a1, b0, z), (a1, b1, z), (a0, b1, z)], colour)
+
+
+def pictured(m, kind, corners, u0, v0, u1, v1, colour=(1, 1, 1), cells=(1, 1)):
+    """A flat picture between four corners (lower left first, then to the right), cut into cells so that it can take soft shadow."""
+    a, b, c, d = (Vector(p) for p in corners)
+    at_ = lambda s, t: a.lerp(b, s).lerp(d.lerp(c, s), t)  # noqa: E731
+    with m.made_of(kind):
+        for i in range(cells[0]):
+            for j in range(cells[1]):
+                s0, s1, t0, t1 = i / cells[0], (i + 1) / cells[0], j / cells[1], (j + 1) / cells[1]
+                m.uv[len(m.f)] = [(u0 + (u1 - u0) * s, v0 + (v1 - v0) * t) for s, t in ((s0, t0), (s1, t0), (s1, t1), (s0, t1))]
+                m.poly([at_(s0, t0), at_(s1, t0), at_(s1, t1), at_(s0, t1)], colour)
+
+
+def woven(m, kind, x, y, w=2.0, d=3.0, turn=0.0, z=0.022):
+    """A rug with a pattern, the long way along Y before it is turned."""
+    with at(m, x, y, z, math.radians(turn)):
+        pictured(m, kind, [(-w / 2, -d / 2, 0), (w / 2, -d / 2, 0), (w / 2, d / 2, 0), (-w / 2, d / 2, 0)], 0, 0, 1, 1, cells=(3, 5))
+        for s in (-1, 1):  # it is as thick as a finger
+            m.poly([(s * w / 2, s * -d / 2, 0), (s * w / 2, s * d / 2, 0), (s * w / 2, s * d / 2, -0.02), (s * w / 2, s * -d / 2, -0.02)][::-1], rgb("4A3A2C"))
+
+
+PRINTS = {"glass harbor": (0, 0), "ferry": (1, 0), "deep six": (2, 0), "visit": (3, 0), "radio": (0, 1), "fair": (1, 1), "siren": (2, 1), "pikes": (3, 1)}
+
+
+def printed(m, F, a, z, which, w=0.56, tilt=0.0):
+    """One of the eight posters painted in ArtSource/Materials/make_insides.py."""
+    i, j = PRINTS[which]
+    h, e = w * 1.5, math.radians(tilt)
+    turn = lambda x, y: F.pt(a + x * math.cos(e) - y * math.sin(e), z + x * math.sin(e) + y * math.cos(e), 0.008)  # noqa: E731
+    pictured(m, POSTERS, [turn(-w / 2, -h / 2), turn(w / 2, -h / 2), turn(w / 2, h / 2), turn(-w / 2, h / 2)], i / 4 + 0.002, 0.5 - j / 2 + 0.002, (i + 1) / 4 - 0.002, 1 - j / 2 - 0.002)
+
+
+BOOKS = (("Books", 0.44), ("Books", 0.44), ("Books", 0.44), ("Books", 0.44), ("Binders", 0.6), ("Books", 0.44), ("Photo1", 0.22), ("Vase2", 0.24), ("MantelClock", 0.36))
+
+
+class Walls:
+    """How a room is papered: `paper` above, and below the rail at `rail` metres boards, tiles or a darker paint."""
+
+    def __init__(self, paper, colour=(1, 1, 1), below=None, under=WALNUT, rail=0.95, strip=None, crown=None):
+        self.paper, self.colour, self.below, self.under, self.rail, self.strip, self.crown = paper, colour, below, under, rail, strip, crown
+
+
+def papered(m, rooms):
+    """Gives each room walls of its own. Rooms are (x0, x1, y0, y1, z0, z1, Walls), measured on the bare walls. Call it last, before finish()."""
+    faces = list(zip(m.f, m.c, m.m, m.s, m.k, m.w))
+    uv = {}
+    m.f, m.c, m.m, m.s, m.k, m.w, before, m.uv, m.M = [], [], [], [], [], [], m.uv, uv, Matrix.Identity(4)
+    done = [0] * len(rooms)
+    for index, (f, c, mat, smooth, kind, whole) in enumerate(faces):
+        points = [m.v[i] for i in f]
+        flat_ = kind in (STUCCO, TILES) and len(f) == 4 and mat == PAINTED
+        n = (points[1] - points[0]).cross(points[2] - points[0]) if flat_ else None
+        if flat_ and n.length > 1e-6 and abs(n.normalized().z) < 0.01 and max(abs(n.normalized().x), abs(n.normalized().y)) > 0.999:
+            n.normalize()
+            axis = 1 if abs(n.x) > 0.5 else 0
+            lo, hi = min(p[axis] for p in points), max(p[axis] for p in points)
+            low, top, depth = min(p.z for p in points), max(p.z for p in points), points[0][1 - axis]
+            rest = [(lo, hi)]
+            for k, (x0, x1, y0, y1, z0, z1, how) in enumerate(rooms):
+                r0, r1, d0, d1 = (y0, y1, x0, x1) if axis else (x0, x1, y0, y1)
+                inside = depth + n[1 - axis] * 0.06
+                if how is None or not (d0 - 0.02 < inside < d1 + 0.02) or abs(min(abs(depth - d0), abs(depth - d1))) > 0.03 or not (z0 - 0.05 < (low + top) / 2 < z1 + 0.05):
+                    continue
+                left = []
+                for a, b in rest:
+                    p, q = max(a, r0 - 0.03), min(b, r1 + 0.03)
+                    if q - p < 0.004:
+                        left.append((a, b))
+                        continue
+                    left += [(s, t) for s, t in ((a, p), (q, b)) if t - s > 0.004]
+                    _wall(m, axis, depth, n, p, q, low, top, z0, z1, how)
+                    done[k] += 1
+                rest = left
+            if rest == [(lo, hi)]:
+                pass
+            else:
+                for a, b in rest:
+                    _piece(m, axis, depth, n, a, b, low, top, c, kind)
+                continue
+        if index in before:
+            uv[len(m.f)] = before[index]
+        m.f.append(f)
+        m.c.append(c)
+        m.m.append(mat)
+        m.s.append(smooth)
+        m.k.append(kind)
+        m.w.append(whole)
+    if 0 in [d for d, r in zip(done, rooms) if r[6]]:
+        raise ValueError("%s: room %d has no walls to paper" % (m.name, done.index(0)))
+
+
+def _piece(m, axis, depth, n, a, b, z0, z1, colour, kind, out=0.0):
+    """An upright rectangle that looks along `n`."""
+    at_ = lambda s, z: (depth + n.x * out, s, z) if axis else (s, depth + n.y * out, z)  # noqa: E731
+    right = (n.x > 0) if axis else (n.y < 0)  # seen from inside, `a` is on the left
+    if not right:
+        a, b = b, a
+    if kind == TILES:  # on a wall they are as big as a hand
+        size = ACROSS[TILES] * 0.42
+        m.uv[len(m.f)] = [(s / size, z / size) for s, z in ((a, z0), (b, z0), (b, z1), (a, z1))]
+    with m.made_of(kind):
+        m.poly([at_(a, z0), at_(b, z0), at_(b, z1), at_(a, z1)], colour)
+
+
+def _strip(m, axis, depth, n, a, b, z0, z1, out, colour):
+    lo, hi = sorted((depth, depth + (n.x if axis else n.y) * out))
+    p = (lo, a, hi, b) if axis else (a, lo, b, hi)
+    with m.made_of(WOOD):
+        m.box(((p[0] + p[2]) / 2, (p[1] + p[3]) / 2, (z0 + z1) / 2), (p[2] - p[0], p[3] - p[1], z1 - z0), m.jit(colour, 0.05))
+
+
+def _wall(m, axis, depth, n, a, b, low, top, z0, z1, how):
+    rail = z0 + how.rail if how.below is not None else low
+    if top > rail + 0.004:
+        _piece(m, axis, depth, n, a, b, max(low, rail), top, how.colour, how.paper)
+    if how.below is not None and low < rail - 0.004:
+        t = min(top, rail)
+        if how.below == WOOD:
+            k0, k1 = math.floor(a / 0.14 + 1e-6), math.ceil(b / 0.14 - 1e-6)
+            for k in range(k0, k1):
+                p, q = max(a, k * 0.14), min(b, (k + 1) * 0.14)
+                if q - p > 0.004:
+                    random_ = 1 + 0.14 * math.sin(k * 12.9898 + depth * 3.1)
+                    _piece(m, axis, depth, n, p, q - 0.003 if q - p > 0.02 else q, low, t, tuple(v * random_ for v in how.under), WOOD, 0.004)
+        else:
+            _piece(m, axis, depth, n, a, b, low, t, how.under, how.below)
+        if top > rail - 0.004 and how.strip:
+            _strip(m, axis, depth, n, a, b, rail - 0.03, rail + 0.025, 0.018, how.strip)
+    if how.crown and top > z1 - 0.02:
+        _strip(m, axis, depth, n, a, b, z1 - 0.075, z1 + 0.002, 0.035, how.crown)
+
+
 def leaf(m, F, a, z, w, h, kind="DoorWood", locked=False, back=False, d=-T / 2, ajar=False):
     """A door that moves. It hangs on the left as seen from outside, or on the right with `back`, and opens inwards."""
     hinge = F.pt(a + w / 2 if back else a - w / 2, z, d)
     ax, ay = way(m, -F.u if back else F.u)
     nx, ny = way(m, F.n)
     note(m, "doors", hinge, ax=ax, ay=ay, nx=nx, ny=ny, w=round(w, 3), h=h, kind=kind, locked=locked, ajar=ajar)
+
+
+def mirror(m, F, a0, a1, z0, z1, u0, v0, u1, v1, d=0.034):
+    """What hangs opposite is photographed in the game itself (Mirrors.jpg): looked at from the front it is as good as a mirror."""
+    pictured(m, MIRRORS, [F.pt(a0, z0, d), F.pt(a1, z0, d), F.pt(a1, z1, d), F.pt(a0, z1, d)], u0, v0, u1, v1, (1, 1, 1), (4, 2))
 
 
 def pane(m, F, a, z, w, h, d=-0.085, strong=False):

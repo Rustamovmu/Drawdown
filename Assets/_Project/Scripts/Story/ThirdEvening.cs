@@ -134,7 +134,7 @@ namespace Drawdown
             saidLine = Has(happened, Fact.Ashore);
             saidNell = false;
             rounds.enabled = !over;
-            it.gameObject.SetActive(!over);
+            it.gameObject.SetActive(!over && !rounds.Gone);
             lanterns.Light(over ? roll.Known.Count + 2 : 0);
         }
 

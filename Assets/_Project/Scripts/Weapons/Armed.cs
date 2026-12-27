@@ -20,7 +20,7 @@ namespace Drawdown
         const float NoticesPeople = 45f;
         const int MostGlass = 3;
         const float StrikesWithin = 0.8f, LetsItDown = 0.3f; // seconds
-        const float StaysUp = 2f;                            // after a shot, for the next one
+        const float StaysUp = 2f, StaysUpOnTheRun = 0.65f;   // after a shot, for the next one
 
         [SerializeField] Weapon[] rack = new Weapon[0];
         [SerializeField] RecorderCarrier carrier;
@@ -34,7 +34,7 @@ namespace Drawdown
         Weapon last;
         Fists fists;
         Struggle struggle;
-        bool wantsToAim, means, hurried;
+        bool wantsToAim, means, hurried, runs;
         float ready, pause, loading, swing = -1f;
         bool landed;
         Vector3 eye, look = Vector3.forward, blow = Vector3.forward;
@@ -62,8 +62,13 @@ namespace Drawdown
         public Vector3 Mark { get; private set; }
         public Weapon[] Rack => rack;
 
-        /// <summary>She aims, and in the middle of the picture is something that can be hit, and is known for what it is.</summary>
+        /// <summary>In the middle of the picture is something that a shot would hit, and it is known for what it is.</summary>
         public bool OnTarget { get; private set; }
+        /// <summary>And it lives, or something like it.</summary>
+        public bool OnLife { get; private set; }
+
+        /// <summary>The trigger is held down. Only what fires by itself cares about that, and only after a press.</summary>
+        public bool Holding { get; set; }
 
         /// <summary>A shot has left the barrel, or a swing has begun.</summary>
         public event Action<Weapon, int> Fired;
@@ -122,7 +127,7 @@ namespace Drawdown
                 }
             }
             ready -= deltaTime;
-            if (means && !Free || hurried && !means && InHand != null && !InHand.Can.Swings) ready = 0f; // with it at her shoulder nobody runs
+            if (means && !Free || hurried && !means && SinceShot > StaysUpOnTheRun && InHand != null && !InHand.Can.Swings) ready = 0f; // she gets away faster without it at her shoulder
             Look();
             bool up = Aiming || Striking;
             float goal = up && !Lowered ? 1f : 0f;
@@ -130,6 +135,9 @@ namespace Drawdown
             motor.Facing = up ? Quaternion.LookRotation(swing >= 0f && InHand.Can.Swings ? blow : Flat(look)).eulerAngles.y : fists != null ? fists.Faces : null;
             if (means && !Striking) means = false;
             if (means && CanStrike) Strike();
+            if (!Holding || InHand == null || !InHand.Can.Runs) runs = false;
+            else if (runs && CanStrike && Levelled) Strike();
+            if (InHand != null && InHand.Made != Weapon.Make.Plain && InHand.Loaded == 0 && pause <= 0f) Reload(); // these she knows how to keep ready
             if (swing < 0f) return;
             swing += deltaTime;
             if (!landed && swing >= (InHand != null && InHand.Is == Weapon.Kind.Knife ? StabLands : BlowLands)) Land();
@@ -166,7 +174,7 @@ namespace Drawdown
         {
             if (Near == null || (rider != null && rider.Riding != null)) return false;
             Found found = Near;
-            Weapon weapon = Array.Find(rack, w => w.Is == found.Is);
+            Weapon weapon = Array.Find(rack, w => w.Is == found.Is && w.Made == Weapon.Make.Plain);
             if (weapon == null) return false;
             Near = null;
             if (found.OnlyRounds) weapon.Find(0, found.Rounds);
@@ -184,11 +192,22 @@ namespace Drawdown
         /// <summary>Something that is hers from the start. She does not take it in her hand for that.</summary>
         public void Own(Weapon.Kind kind, int rounds)
         {
-            Weapon weapon = Array.Find(rack, w => w.Is == kind);
+            Weapon weapon = Array.Find(rack, w => w.Is == kind && w.Made == Weapon.Make.Plain);
             if (weapon == null) return;
             last ??= weapon; // also what she has from an evening before: it is the first thing she reaches for
             if (weapon.Hers) return;
             weapon.Receive(rounds);
+        }
+
+        /// <summary>One of those that have to be earned. It is full, and she has it in her hands at once if they are free. False if she has it already.</summary>
+        public bool Earn(Weapon.Make make)
+        {
+            Weapon weapon = Array.Find(rack, w => w.Made == make);
+            if (weapon == null || weapon.Hers) return false;
+            weapon.Receive(weapon.Can.Holds);
+            Hold(weapon);
+            last = weapon;
+            return true;
         }
 
         public void PutAwayOrDraw()
@@ -244,14 +263,16 @@ namespace Drawdown
         /// <summary>Finds the point in the middle of the picture, and who stands there.</summary>
         void Look()
         {
-            Lowered = OnTarget = false;
+            Lowered = OnTarget = OnLife = false;
             if (InHand == null) return;
             // What stands between the camera and her does not count: she is the one who aims.
             float skip = Mathf.Max(0f, Vector3.Dot(transform.position + Vector3.up * Shoulder - eye, look));
             Vector3 from = eye + look * skip;
             bool something = First(from, look, Furthest, out RaycastHit there);
             Mark = something ? there.point : from + look * Furthest;
-            OnTarget = something && Levelled && Marked(there) != null;
+            ITakesAHit whom = something && (Levelled || !InHand.Can.Swings) ? Marked(there) : null;
+            OnTarget = whom != null;
+            OnLife = OnTarget && !(whom is Lantern);
             if (!wantsToAim && !Striking) return;
             Vector3 sight = Sight;
             if (InHand.Can.Swings)
@@ -321,7 +342,8 @@ namespace Drawdown
                 Empty?.Invoke(InHand);
                 return false;
             }
-            pause = can.Pause;
+            pause = can.Runs && runs ? Mathf.Max(pause, -can.Pause) + can.Pause : can.Pause; // as fast on a slow machine as on a fast one
+            runs = can.Runs;
             SinceShot = 0f;
             int take = AnyTake;
             InHand.Spend();
@@ -349,11 +371,12 @@ namespace Drawdown
                 if (hit.collider.GetComponentInParent<ISpared>() != null) return; // it goes past them
                 gone += hit.distance;
                 float fades = 1f / (1f + Mathf.Pow(gone / can.Fades, 2f));
-                var blow = new Blow(hit.point, way, can.Power * fades);
+                var blow = new Blow(hit.point, way, can.Power * fades, InHand.With);
                 var alive = hit.collider.GetComponentInParent<ITakesAHit>();
                 var gives = alive != null ? null : hit.collider.GetComponentInParent<IBreaks>();
                 alive?.Struck(blow);
                 gives?.Struck(blow);
+                if (InHand.With == Means.Fire && alive is Component burns) Burning.Light(burns.gameObject, hit.point);
                 Landed?.Invoke(InHand, hit);
                 if (!(gives is Pane pane) || !pane.Broken) return;
                 from = hit.point + way * 0.02f;
@@ -362,6 +385,8 @@ namespace Drawdown
 
         /// <summary>Nothing holds her, and she is on her feet.</summary>
         bool Free => motor.Doing == PlayerMotor.Act.None && !(struggle != null && struggle.Held);
+        /// <summary>A press would be a shot at once.</summary>
+        public bool Ready => InHand != null && CanStrike && Levelled;
         bool CanStrike => Free && !Lowered && !Loading && pause <= 0f && Raise >= Raised;
         int AnyTake => InHand.Report != null && InHand.Report.clips.Length > 0 ? Random.Range(0, InHand.Report.clips.Length) : 0;
 

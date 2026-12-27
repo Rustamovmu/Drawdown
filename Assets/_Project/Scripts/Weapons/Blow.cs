@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Drawdown
 {
     /// <summary>What a blow is dealt with.</summary>
-    public enum Means { Shot, Blunt, Edge, Fist }
+    public enum Means { Shot, Blunt, Edge, Fist, Ram, Fire, Bell }
 
     /// <summary>A bullet, a handful of pellets or a bat, as whoever is hit by it feels it.</summary>
     public readonly struct Blow
@@ -41,6 +41,15 @@ namespace Drawdown
     public interface IBreaks
     {
         void Struck(Blow blow);
+    }
+
+    /// <summary>A car can run into it.</summary>
+    public interface IRammed
+    {
+        /// <summary>False while it is dead, or somewhere else.</summary>
+        bool There { get; }
+        /// <summary>True if it is thrown out of the way, false if it stands like a wall.</summary>
+        bool Rammed(Blow blow);
     }
 
     /// <summary>Wren will not point anything at this, whatever the player does.</summary>

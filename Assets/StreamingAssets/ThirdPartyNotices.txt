@@ -15,6 +15,11 @@ The bones and gaits of the dogs: Husky by Quaternius, public domain (CC0 1.0), h
 Their skulls: scanned by the Smithsonian National Museum of Natural History, public domain (CC0 1.0), https://3d.si.edu
 The paper the Tenant wears: Cooper Hewitt, Smithsonian Design Museum, public domain (CC0 1.0), https://collection.cooperhewitt.org
 
+Steps backwards: "100STYLE" by Ian Mason, Sebastian Starke and Taku Komura, https://zenodo.org/records/8127870
+(https://www.ianxmason.com/100style), used under the Creative Commons Attribution 4.0 International licence,
+https://creativecommons.org/licenses/by/4.0/. Changed: two short pieces were cut out, straightened, closed to loops
+and given another skeleton. The authors have not endorsed this game.
+
 
 ------------------------------------------------------------------------
 Microsoft Rocketbox (Wren's body, the people of Pell Lake, how they, Wren and the Lamplighter move, the empty clothes in Low Town, the Drowned, the Echo and the Tenant, changed for this game)

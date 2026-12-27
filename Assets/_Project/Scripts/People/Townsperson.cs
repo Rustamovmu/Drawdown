@@ -8,12 +8,12 @@ namespace Drawdown
     /// Somebody who lives in Pell Lake. They go about their round, look up when Wren comes by, have a word with her,
     /// jump out of the way of cars, and run home when they hear a shot.
     /// </summary>
-    public class Townsperson : MonoBehaviour, ISpared
+    public class Townsperson : MonoBehaviour, ISpared, IRammed
     {
         /// <summary>People are on a layer of their own, so that neither wheels nor the camera bump into them.</summary>
         public const int Layer = 8;
 
-        public enum Doing { Idle, Breathe, LookAround, Wait, TouchFace, Talk1, Talk2, Sit, SitLook, SitTable }
+        public enum Doing { Idle, Breathe, LookAround, Wait, TouchFace, Talk1, Talk2, Sit, SitLook, SitTable, Down, GetUp }
 
         [Serializable]
         public struct Stop
@@ -29,6 +29,8 @@ namespace Drawdown
         const float SpeaksFrom = 3f, ForgetsFrom = 6f, SpeaksAgainAfter = 5f;
         const float Alarming = 60f, HeardWell = 0.12f;                      // what carries this far is a shot, or worse
         const float HidesFor = 16f;
+        const float FreezeLeast = 0.05f, FreezeMost = 0.5f, SeenLate = 1.1f; // seconds: somebody grown stares at a car before they jump, a child does not
+        const float LiesLeast = 2.2f, LiesMost = 3.6f, GetsUpFor = 2.2f;
         const float CarsTooFast = 2.5f, CarsAhead = 1.5f, CarsWide = 1.7f, JumpsAside = 2.6f;
         const float KeepsAway = 0.95f;
         const float WavesFrom = 9f, WavesAgainAfter = 90f;
@@ -55,8 +57,12 @@ namespace Drawdown
         [SerializeField] SkinnedMeshRenderer face;
         [Tooltip("Nothing frightens them, and they get out of nobody's way.")]
         [SerializeField] bool calm;
+        [Tooltip("Always out of the way in time.")]
+        [SerializeField] bool child;
 
-        enum Mind { Busy, OnTheWay, Afraid, Hiding, Dodging }
+        static readonly string[] Curses = { "ARE YOU OUT OF YOUR MIND?", "THAT WAS MY GOOD COAT!", "I SAW YOU. THE WHOLE TOWN SAW YOU.", "LOOK AT THE ROAD, FOR GOD'S SAKE!", "NOTHING BROKEN. NO THANKS TO YOU." };
+
+        enum Mind { Busy, OnTheWay, Afraid, Hiding, Dodging, Down }
 
         Animator body;
         Transform hips, head;
@@ -67,6 +73,7 @@ namespace Drawdown
         float left, speed, sinceSpoke = 99f, sinceWaved, talking, attention, listens;
         bool metHer;
         Vector3 aside, noise;
+        float frozen = -1f, down, lies;
         int leftLid = -1, rightLid = -1, jaw = -1;
         float nextBlink = 2f, blink = 1f;
 
@@ -91,6 +98,45 @@ namespace Drawdown
             transform.SetPositionAndRotation(stops[0].at, Quaternion.Euler(0f, stops[0].yaw, 0f));
         }
 
+        public bool IsChild => child;
+        public void Grows(bool up) => child = !up;
+
+        // ---- a car ----
+
+        /// <summary>A car has thrown them over.</summary>
+        public bool Lies => mind == Mind.Down;
+        public bool There => mind != Mind.Down && !seated && isActiveAndEnabled;
+
+        public bool Rammed(Blow blow)
+        {
+            Vector3 way = new Vector3(blow.Way.x, 0f, blow.Way.z).normalized;
+            mind = Mind.Down;
+            down = 0f;
+            lies = Random.Range(LiesLeast, LiesMost);
+            speed = 0f;
+            transform.rotation = Quaternion.LookRotation(-way);
+            return true;
+        }
+
+        void LieThere(float deltaTime)
+        {
+            down += deltaTime;
+            Notices = false;
+            if (down < lies + GetsUpFor) return;
+            mind = Mind.Afraid;
+            left = HidesFor;
+            noise = transform.position;
+            Said?.Invoke(this, Curses[Random.Range(0, Curses.Length)]);
+        }
+
+        /// <summary>They say something to her, whatever else they do.</summary>
+        public void Say(string words)
+        {
+            sinceSpoke = 0f;
+            talking = 1.4f + words.Length * 0.07f;
+            Said?.Invoke(this, words);
+        }
+
         public void Knows(Transform player) => wren = player;
 
         /// <summary>Wren has stopped to talk with them: they stay, turn to her and leave everything else.</summary>
@@ -102,7 +148,7 @@ namespace Drawdown
             speed = 0f;
             metHer = true; // no passing remark on top of it
             sinceSpoke = 0f;
-            if (Afraid || mind == Mind.Dodging) mind = Mind.OnTheWay;
+            if (Afraid || mind == Mind.Dodging || mind == Mind.Down) mind = Mind.OnTheWay;
         }
 
         /// <summary>They say something for so many seconds.</summary>
@@ -172,7 +218,7 @@ namespace Drawdown
             if (loud > 0.3f) listens = 2.4f;
             if (sound.Carry < Alarming || sound.Echo) return;
             listens = 4f;
-            if (seated || calm || InTalk || watchesFrom != null) return;
+            if (seated || calm || InTalk || watchesFrom != null || mind == Mind.Down) return;
             mind = mind == Mind.Hiding ? Mind.Hiding : Mind.Afraid;
             left = HidesFor;
         }
@@ -187,7 +233,7 @@ namespace Drawdown
                 Stay(deltaTime);
                 return;
             }
-            if (!seated && !calm) Dodge();
+            if (!seated && !calm && mind != Mind.Down) Dodge(deltaTime);
             float wanted = 0f;
             switch (mind)
             {
@@ -219,16 +265,17 @@ namespace Drawdown
                     left -= deltaTime;
                     if (left <= 0f) mind = Mind.OnTheWay;
                     break;
+                case Mind.Down: LieThere(deltaTime); break;
                 case Mind.Dodging:
                     if (Go(aside, Runs, ref wanted, deltaTime)) mind = Mind.OnTheWay;
                     break;
             }
             if (wanted <= 0f) speed = 0f;
-            Meet(deltaTime);
+            if (mind != Mind.Down) Meet(deltaTime);
             listens -= deltaTime;
             if (body == null) return;
             body.SetFloat(SpeedValue, speed, 0.09f, deltaTime);
-            body.SetInteger(DoingNumber, mind == Mind.Busy ? (int)(seated && listens > 0f ? Doing.SitLook : round[stop].doing) : mind == Mind.Hiding ? (int)Doing.LookAround : (int)Doing.Idle);
+            body.SetInteger(DoingNumber, mind == Mind.Busy ? (int)(seated && listens > 0f ? Doing.SitLook : round[stop].doing) : mind == Mind.Down ? (int)(down < lies ? Doing.Down : Doing.GetUp) : mind == Mind.Hiding ? (int)Doing.LookAround : (int)Doing.Idle);
         }
 
         void Stay(float deltaTime)
@@ -281,9 +328,10 @@ namespace Drawdown
             return Mathf.Abs(to.y) < 1.5f && new Vector2(to.x, to.z).magnitude < KeepsAway && Vector3.Dot(to.normalized, along) > 0.3f;
         }
 
-        void Dodge()
+        void Dodge(float deltaTime)
         {
             if (mind == Mind.Dodging) return;
+            float sees = child ? CarsAhead : SeenLate;
             foreach (Vehicle one in Vehicle.All)
             {
                 float pace = Mathf.Abs(one.Speed);
@@ -291,7 +339,14 @@ namespace Drawdown
                 Vector3 ahead = Vector3.ProjectOnPlane(one.transform.forward * Mathf.Sign(one.Speed), Vector3.up).normalized, right = new Vector3(ahead.z, 0f, -ahead.x);
                 Vector3 off = transform.position - one.transform.position;
                 float along = Vector3.Dot(off, ahead), beside = Vector3.Dot(off, right);
-                if (Mathf.Abs(off.y) > 3f || along < -1f || along > pace * CarsAhead + 3f || Mathf.Abs(beside) > CarsWide) continue;
+                if (Mathf.Abs(off.y) > 3f || along < -1f || along > pace * sees + 3f || Mathf.Abs(beside) > CarsWide) continue;
+                if (!child)
+                {
+                    if (frozen < 0f) frozen = Random.Range(FreezeLeast, FreezeMost);
+                    frozen = Mathf.Max(0f, frozen - deltaTime);
+                    if (frozen > 0f) return;
+                    frozen = -1f;
+                }
                 float side = beside >= 0f ? 1f : -1f;
                 Vector3 jump = right * (side * (JumpsAside - Mathf.Abs(beside)));
                 if (Physics.Raycast(transform.position + Vector3.up * 0.8f, jump.normalized, jump.magnitude, Solid, QueryTriggerInteraction.Ignore)) jump = right * (-side * (JumpsAside + Mathf.Abs(beside)));
@@ -334,7 +389,7 @@ namespace Drawdown
 
         void OnAnimatorIK(int layer)
         {
-            bool sound = !Notices && (watched != null || listens > 0f);
+            bool sound = !Notices && mind != Mind.Down && (watched != null || listens > 0f);
             attention = Mathf.MoveTowards(attention, Notices || sound ? 1f : 0f, 2.6f * Time.deltaTime);
             if (attention <= 0f) return;
             float share = Mathf.SmoothStep(0f, 1f, attention);

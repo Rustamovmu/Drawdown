@@ -223,6 +223,45 @@ namespace Drawdown.Tests
             Assert.Greater(motor.Speed, 4f, "she stays behind with it at her shoulder");
         }
 
+        /// <summary>Whoever shoots has to get out of the way as well.</summary>
+        [TestCase(0f, 1f, 2f, 3.2f), TestCase(1f, 0f, 1.9f, 3f), TestCase(-1f, 0f, 1.9f, 3f), TestCase(0f, -1f, 1.6f, 2.4f)]
+        public void SheIsQuickOnHerFeetWhileSheAims(float right, float ahead, float walks, float hurries)
+        {
+            var motor = wren.GetComponent<PlayerMotor>();
+            Give(Weapon.Kind.Pistol, 8);
+            foreach (bool hurry in new[] { false, true })
+            {
+                for (int i = 0; i < 50; i++)
+                {
+                    wren.Point(true, wren.transform.position + Vector3.up * 1.5f, Vector3.forward);
+                    wren.Tick(Step);
+                    motor.Tick(new Vector2(right, ahead), hurry, false, 0f, Step);
+                }
+                Assert.Greater(motor.Speed, hurry ? hurries : walks, hurry ? "in a hurry" : "without hurrying");
+                Assert.Less(motor.Speed, 4f);
+                Assert.Less(Vector3.Angle(wren.transform.forward, Vector3.forward), 4f, "she looks away from what she aims at");
+            }
+        }
+
+        [Test]
+        public void WhoeverShootsOnTheRunKeepsItUp()
+        {
+            var motor = wren.GetComponent<PlayerMotor>();
+            Give(Weapon.Kind.Pistol, 8);
+            float lowest = 1f;
+            for (int i = 0; i < 100; i++)
+            {
+                if (i % 20 == 0) wren.Trigger();
+                wren.Point(false, wren.transform.position + Vector3.up * 1.3f, Vector3.right, hurries: true);
+                wren.Tick(Step);
+                motor.Tick(new Vector2(0f, 1f), true, false, 0f, Step);
+                if (i > 30) lowest = Mathf.Min(lowest, wren.Raise);
+            }
+            Assert.AreEqual(1f, lowest, 0.01f, "it goes up and down between two shots");
+            Assert.Less(wren.InHand.Loaded, 5);
+            Assert.Greater(motor.Speed, 2.9f, "she stands and shoots");
+        }
+
         [Test]
         public void SheLetsItDownToLoadIt()
         {
@@ -471,7 +510,7 @@ namespace Drawdown.Tests
         }
 
         [Test]
-        public void FacesWhereSheAimsAndDoesNotRunThere()
+        public void FacesWhereSheAimsAndHurriesWithoutSprinting()
         {
             var motor = wren.GetComponent<PlayerMotor>();
             Give(Weapon.Kind.Rifle, 5);
@@ -483,7 +522,7 @@ namespace Drawdown.Tests
             }
             Assert.Less(Vector3.Angle(wren.transform.forward, Vector3.right), 4f);
             Assert.Greater(wren.transform.position.z, 0.8f);
-            Assert.Less(motor.Speed, 2f, "nobody runs with a rifle at the shoulder");
+            Assert.That(motor.Speed, Is.InRange(2.9f, 4f), "she creeps, or she sprints with a rifle at her shoulder");
             wren.Point(false, Vector3.up, Vector3.right);
             for (int i = 0; i < 60; i++) { wren.Tick(Step); motor.Tick(new Vector2(0f, 1f), true, false, 0f, Step); }
             Assert.Less(Vector3.Angle(wren.transform.forward, Vector3.forward), 4f);

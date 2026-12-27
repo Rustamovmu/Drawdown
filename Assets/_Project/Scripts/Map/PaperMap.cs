@@ -14,6 +14,8 @@ namespace Drawdown
         [SerializeField] CanvasGroup all;
         [SerializeField] MapPage page;
         [SerializeField] HandLettering goalWords, closerWords, cornerWords, moveKeys, moveWords, ringWords;
+        [Tooltip("The sign of the one she hunts, and what it means.")]
+        [SerializeField] GameObject[] hunted = new GameObject[0];
         [SerializeField] PlayerInputReader wren;
         [SerializeField] GoalHud goal;
         [Tooltip("What only keys need, and what only fingers need.")]
@@ -162,6 +164,7 @@ namespace Drawdown
             page.Draw(centre, across, across < (Whole + Close) * 0.5f, wren.transform.position, goal != null ? goal.Place : null);
             goalWords.Words = goal != null ? goal.Words : "";
             ringWords.Words = MapPage.RingsMean;
+            foreach (GameObject one in hunted) one.SetActive(MapPage.Hunted.HasValue);
             closerWords.Words = Fingers.On ? Closer ? "TOUCH IT TO SEE ALL OF IT" : "TOUCH IT TO LOOK CLOSER" : Closer ? "ALL OF IT" : "LOOK CLOSER";
             cornerWords.Words = CornerMap.Wanted ? "HIDE THE SMALL MAP" : "SHOW THE SMALL MAP";
             moveKeys.Words = Closer && !Fingers.On ? "W A S D" : "";

@@ -134,6 +134,9 @@ namespace Drawdown.EditorTools
             it.transform.SetPositionAndRotation(hit.point, Quaternion.FromToRotation(Vector3.up, hit.normal) * Quaternion.Euler(0f, yaw, 0f));
         }
 
+        /// <summary>A box of rounds that is only to be seen.</summary>
+        internal static void Boxed(Transform parent, Vector3 at, float yaw) => Model("AmmoBox", parent, Town.PellLake).transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+
         static GameObject Thing(Transform parent, Weapon.Kind kind, int rounds, bool onlyRounds)
         {
             var it = new GameObject(onlyRounds ? "Box of " + Weapon.Of(kind).Rounds.ToLowerInvariant() : "A " + kind.ToString().ToLowerInvariant());
@@ -169,7 +172,7 @@ namespace Drawdown.EditorTools
                 Hold(wren, Weapon.Kind.Hatchet, thud, Vector3.zero, down, right, V(0f, 0f, -0.05f), down, -right, V(0f, -0.05f, 0.29f)),
                 Hold(wren, Weapon.Kind.Bat, thud, Vector3.zero, down, right, V(0f, 0f, -0.082f), down, -right, V(0f, 0f, 0.70f)),
                 Hold(wren, Weapon.Kind.Knife, thud, Vector3.zero, down, right, V(0f, 0f, -0.05f), down, -right, V(0f, 0f, 0.183f)),
-            };
+            }.Concat(ToBeEarned(wren, shot)).ToArray();
             // Slung across her back while she does not need them.
             Slung(rack[0], chest, body, V(0.10f, -0.20f, -0.150f), V(-0.34f, 0.94f, 0f));
             Slung(rack[4], chest, body, V(-0.14f, -0.20f, -0.150f), V(0.42f, 0.90f, 0.02f));
@@ -197,7 +200,77 @@ namespace Drawdown.EditorTools
             var swell = glint.sizeOverLifetime;
             swell.enabled = true;
             swell.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.4f, 1f), new Keyframe(1f, 0f)));
+            RecorderSetup.Wire(wren.GetComponent<WeaponView>(), ("flames", Flames(wren)));
             RecorderSetup.Wire(wren.AddComponent<Glints>(), ("wren", wren.transform), ("glint", glint));
+        }
+
+        /// <summary>What the ten have kept. Where her hands go was measured on each of them.</summary>
+        static Weapon[] ToBeEarned(GameObject wren, SoundCue[] shot)
+        {
+            Vector3 right = Vector3.right, down = Vector3.down;
+            var war = RecorderSetup.Cue("WarShot", "PISTOL SHOT", 130f, "Weapons/WarShot1", "Weapons/WarShot2");
+            var burst = RecorderSetup.Cue("BurstShot", "GUNFIRE", 125f, "Weapons/BurstShot1", "Weapons/BurstShot2", "Weapons/BurstShot3");
+            var assault = RecorderSetup.Cue("AssaultShot", "GUNFIRE", 160f, "Weapons/AssaultShot1", "Weapons/AssaultShot2", "Weapons/AssaultShot3");
+            var flare = RecorderSetup.Cue("FlareShot", "A FLARE", 90f, "Weapons/FlareShot1", "Weapons/FlareShot2");
+            var bell = RecorderSetup.Cue("BellShot", "THE BELL GUN", 180f, "Weapons/BellShot1", "Weapons/BellShot2");
+            var cut = RecorderSetup.Cue("SwordHit", "A CUT", 8f, "Weapons/SwordHit1", "Weapons/SwordHit2", "Weapons/SwordHit3");
+            Weapon Long(Weapon.Make make, SoundCue sound, Vector3 support, Vector3 muzzle) =>
+                Hold(wren, Weapon.BuiltOn(make), sound, V(0f, -0.004f, 0.004f), V(-0.10f, -0.42f, 0.90f), right + Vector3.up * 0.28f, support, V(0.55f, 0.16f, 0.80f), down, muzzle, make);
+            Weapon Short(Weapon.Make make, SoundCue sound, Vector3 muzzle) =>
+                Hold(wren, Weapon.BuiltOn(make), sound, V(0f, 0f, 0f), V(-0.10f, -0.16f, 0.98f), right + Vector3.up * 0.12f, V(-0.016f, -0.026f, 0.018f), V(0.40f, -0.12f, 0.90f), V(-0.85f, -0.45f, 0.20f), muzzle, make);
+            return new[]
+            {
+                Short(Weapon.Make.WarPistol, war, V(0f, 0.065f, 0.184f)),
+                Long(Weapon.Make.PumpGun, shot[1], V(0f, -0.003f, 0.390f), V(0f, 0.057f, 0.766f)),
+                Long(Weapon.Make.GreaseGun, burst, V(0f, 0.030f, 0.260f), V(0f, 0.105f, 0.508f)),
+                Hold(wren, Weapon.Kind.Bat, cut, Vector3.zero, down, right, V(0f, 0f, -0.082f), down, -right, V(0f, 0f, 0.85f), Weapon.Make.Sword),
+                Short(Weapon.Make.FlareGun, flare, V(0f, 0.050f, 0.199f)),
+                Long(Weapon.Make.LongRifle, shot[0], V(0f, 0.008f, 0.268f), V(0f, 0.065f, 0.824f)),
+                Long(Weapon.Make.DrumGun, burst, V(0f, 0.020f, 0.220f), V(0f, 0.072f, 0.599f)),
+                Long(Weapon.Make.AssaultRifle, assault, V(0f, 0.043f, 0.320f), V(0f, 0.077f, 0.586f)),
+                Hold(wren, Weapon.Kind.Shotgun, bell, V(0f, 0f, 0f), V(-0.08f, -0.42f, 0.90f), right + Vector3.up * 0.25f, V(0f, 0.004f, 0.300f), V(0.55f, 0.12f, 0.80f), down, V(0f, 0.040f, 0.518f), Weapon.Make.BellGun),
+            };
+        }
+
+        /// <summary>What a flare sets on fire. It is laid on whatever burns.</summary>
+        internal static ParticleSystem Flames(GameObject wren, float wide = 0.26f, float many = 13f, float least = 0.45f, float most = 0.95f, Town town = Town.Both)
+        {
+            const int beside = 16, below = 4;       // pictures on the sheet
+            const float lasts = 1.1f, aSecond = 30f; // seconds, pictures
+            var it = Particles(wren, "Flames", Fire(town), 0f, 1f, 1f, 0f);
+            var main = it.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(lasts * 0.7f, lasts);
+            main.startSize3D = true;
+            main.startSizeX = new ParticleSystem.MinMaxCurve(least * 0.5f, most * 0.5f);
+            main.startSizeY = new ParticleSystem.MinMaxCurve(least, most);
+            main.startSizeZ = 1f;
+            main.maxParticles = 24;
+            var emission = it.emission;
+            emission.enabled = true;
+            emission.rateOverTime = many;
+            var shape = it.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = wide;
+            var film = it.textureSheetAnimation;
+            film.enabled = true;
+            film.numTilesX = beside;
+            film.numTilesY = below;
+            film.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.999f);
+            film.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, lasts * aSecond / (beside * below)));
+            var fade = it.colorOverLifetime;
+            fade.enabled = true;
+            var comes = new Gradient();
+            comes.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(1f, 0.65f), new GradientAlphaKey(0f, 1f) });
+            fade.color = comes;
+            var shown = it.GetComponent<ParticleSystemRenderer>();
+            shown.renderMode = ParticleSystemRenderMode.VerticalBillboard;
+            shown.pivot = new Vector3(0f, 0.38f, 0f); // it stands on what burns
+            shown.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream>
+                { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.UV2, ParticleSystemVertexStream.AnimBlend });
+            it.gameObject.SetActive(false);
+            return it;
         }
 
         /// <summary>What she can do without a weapon, and what can be done to her.</summary>
@@ -228,12 +301,13 @@ namespace Drawdown.EditorTools
 
         static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
 
-        static Weapon Hold(GameObject wren, Weapon.Kind kind, SoundCue sound, Vector3 grip, Vector3 fingers, Vector3 back, Vector3 support, Vector3 otherFingers, Vector3 otherBack, Vector3 muzzle)
+        static Weapon Hold(GameObject wren, Weapon.Kind kind, SoundCue sound, Vector3 grip, Vector3 fingers, Vector3 back, Vector3 support, Vector3 otherFingers, Vector3 otherBack, Vector3 muzzle, Weapon.Make make = Weapon.Make.Plain)
         {
-            var weapon = new GameObject(kind.ToString()).AddComponent<Weapon>();
+            string name = make == Weapon.Make.Plain ? kind.ToString() : make.ToString();
+            var weapon = new GameObject(name).AddComponent<Weapon>();
             weapon.transform.SetParent(wren.transform, false);
-            weapon.Configure(kind, sound);
-            var held = Model(kind.ToString(), weapon.transform, Town.Both);
+            weapon.Configure(kind, sound, make);
+            var held = Model(name, weapon.transform, Town.Both);
             held.SetActive(false);
             RecorderSetup.Wire(weapon, ("held", held), ("grip", Point(weapon.transform, "Grip", grip, Quaternion.LookRotation(fingers, back))),
                 ("support", Point(weapon.transform, "Support", support, Quaternion.LookRotation(otherFingers, otherBack))), ("muzzle", Point(weapon.transform, "Muzzle", muzzle, Quaternion.identity)));
@@ -401,6 +475,25 @@ namespace Drawdown.EditorTools
             look.maxParticleSize = 2f;
             look.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.StableRandomX });
             return it;
+        }
+
+        static Material Fire(Town town)
+        {
+            string sheet = Folder + "/FlameSheet.png";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(sheet) ?? throw new System.IO.FileNotFoundException("Run ArtSource/Fire/flames.py first", sheet);
+            if (importer.wrapMode != TextureWrapMode.Clamp || importer.maxTextureSize != 1024)
+            {
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.maxTextureSize = 1024;
+                importer.alphaSource = TextureImporterAlphaSource.None;
+                importer.SaveAndReimport();
+            }
+            var paint = PellLakeArt.MaterialAt(Folder + (town == Town.Both ? "/Flame.mat" : "/Flame" + town + ".mat"), Shader.Find("Drawdown/Flame"));
+            paint.SetFloat("_World", (float)town);
+            paint.SetTexture("_Sheet", AssetDatabase.LoadAssetAtPath<Texture2D>(sheet));
+            paint.SetColor("_Colour", new Color(1.5f, 1.25f, 1.05f));
+            EditorUtility.SetDirty(paint);
+            return paint;
         }
 
         internal static Material Puff(string name, int what, Color colour, bool adds)

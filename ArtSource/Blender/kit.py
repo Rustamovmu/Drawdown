@@ -29,6 +29,10 @@ PAINTED, GLOW, GLASS, OLDGLOW, NEONRED, NEONBLUE = 0, 1, 2, 3, 4, 5
 # What a piece is made of: the layer it takes from the scanned surfaces (see ArtSource/Materials/make_surfaces.py).
 WOOD, BARE, SHINGLE, BRICKS, ROCK, CONCRETE, ENAMELLED, RUSTED, CLOTH, SOIL, PLAIN = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15
 TILES, TIN, STUCCO, REDBRICK, BLOCKWORK = 10, 11, 12, 13, 14
+# What covers walls and floors inside has materials of its own (see ArtSource/Materials/make_insides.py), and each picture is this wide in metres.
+COVERS = {16: ("Paper1", 1.06), 17: ("Paper2", 1.06), 18: ("Paper3", 0.90), 19: ("Paper4", 1.06), 20: ("Carpet", 1.0), 21: ("Lino", 1.9),
+          22: ("Posters", 1.0), 23: ("RugRed", 1.0), 24: ("RugBlue", 1.0), 25: ("RugBrown", 1.0), 26: ("LampShade", 1.0), 27: ("Mirrors", 1.0)}
+FLOWERS, STRIPES, CIRCLES, DAMASK, CARPET, CHECKED, POSTERS, RUG_RED, RUG_BLUE, RUG_BROWN, SHADE, MIRRORS = range(16, 28)
 ACROSS = {SHINGLE: 0.55, BRICKS: 0.6, ROCK: 0.9, CONCRETE: 1.8, ENAMELLED: 1.1, RUSTED: 0.9, CLOTH: 0.45, SOIL: 1.4,
           TILES: 1.7, TIN: 2.0, STUCCO: 2.4, REDBRICK: 2.6, BLOCKWORK: 2.0}  # metres per picture
 # Where single planks lie in the two photos of wood, from the top, so every board gets a real board.
@@ -96,6 +100,7 @@ class Model:
         self.name, self.rng = name, random.Random(seed)
         self.v, self.f, self.c, self.m, self.s, self.k, self.w = [], [], [], [], [], [], []
         self.kind = None
+        self.uv = {}  # where a face lies on its picture, when somebody has said so
         self.whole = None  # set to a direction, and the picture runs on from piece to piece along it
         self.M = Matrix.Identity(4)
 
@@ -390,6 +395,12 @@ class Model:
         """Where each corner lies on the photo of what it is made of. Grain runs along the longest side."""
         if kind == PLAIN:
             return kind, [(0, 0)] * len(corners)
+        if kind in COVERS:  # upright, and going on from one piece to the next
+            across = COVERS[kind][1]
+            if abs(normal.z) > 0.7:
+                return PLAIN, [(p.x / across, p.y / across) for p in corners]
+            along = Vector((-normal.y, normal.x, 0)).normalized()
+            return PLAIN, [(p.dot(along) / across, p.z / across) for p in corners]
         sides = [b - a for a, b in zip(corners, corners[1:] + corners[:1])]
         along = max(sides, key=lambda s: s.length)
         if along.length < 1e-6 or normal.length < 1e-6:
@@ -442,12 +453,15 @@ class Model:
         layer = mesh.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
         grain = mesh.uv_layers.new(name="Grain")
         k = 0
+        covers = sorted({c for c in self.k if c in COVERS})
         for poly in mesh.polygons:
             kind, places = self.lay([self.v[i] for i in poly.vertices], poly.normal, self.k[poly.index], self.w[poly.index])
-            for loop, place in zip(poly.loop_indices, places):
+            for loop, place in zip(poly.loop_indices, self.uv.get(poly.index, places)):
                 grain.data[loop].uv = place
             base, n, mid = self.c[poly.index], poly.normal, poly.center
             poly.material_index, poly.use_smooth = self.m[poly.index], self.s[poly.index]
+            if self.k[poly.index] in covers:
+                poly.material_index = 6 + covers.index(self.k[poly.index])
             t1 = n.orthogonal().normalized()
             t2 = n.cross(t1)
             for vi in poly.vertices:
@@ -472,7 +486,7 @@ class Model:
                     out.append(max(0, v * (0.9 + 0.2 * blotch) * light))
                 layer.data[k].color = (*out, kind / 15)
                 k += 1
-        for name in ("Painted", "Glow", "Glass", "OldGlow", "NeonRed", "NeonBlue"):
+        for name in ("Painted", "Glow", "Glass", "OldGlow", "NeonRed", "NeonBlue", *(COVERS[c][0] for c in covers)):
             mesh.materials.append(material(name))
         ob = bpy.data.objects.new(self.name, mesh)
         bpy.context.scene.collection.objects.link(ob)

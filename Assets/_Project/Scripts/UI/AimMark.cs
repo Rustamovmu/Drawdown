@@ -7,7 +7,7 @@ namespace Drawdown
     [RequireComponent(typeof(CanvasRenderer))]
     public class AimMark : MaskableGraphic
     {
-        const float Long = 7f, Half = 1.1f;
+        const float Long = 10f, Half = 1.5f;
         float gap = 8f;
 
         public float Gap

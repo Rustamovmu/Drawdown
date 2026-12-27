@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Carpet
+    second: {fileID: 2100000, guid: 1a076bdd2d3204669adb937aabfabc01, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Glass
     second: {fileID: 2100000, guid: 746047ab36fbe4b7eb9f3b966defb692, type: 2}
   - first:
@@ -34,6 +39,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Painted
     second: {fileID: 2100000, guid: d29ab841d6fb44210bb7b794aae7feda, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Paper4
+    second: {fileID: 2100000, guid: d72b3d5b005b840d6b26c8acc1c8c3dc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Posters
+    second: {fileID: 2100000, guid: f9a38c021a60d4d7c9ac5a8ed9fb9a28, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

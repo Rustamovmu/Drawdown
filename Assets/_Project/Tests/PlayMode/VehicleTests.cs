@@ -1,9 +1,11 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 
 namespace Drawdown.Tests
 {
@@ -44,9 +46,9 @@ namespace Drawdown.Tests
         }
 
         [Test]
-        public void AParkedCarStaysWhereItIsOnAHill()
+        public void AParkedCarStaysWhereItIsOnAHill([Values(8f, 20f, 28f)] float steep)
         {
-            Floor(8f);
+            Floor(steep);
             var car = NewCar(0.4f);
             Run(car, 2f);
             Vector3 at = car.transform.position;
@@ -176,6 +178,373 @@ namespace Drawdown.Tests
             Assert.Less(Mathf.Abs(car.Speed), 0.05f);
         }
 
+        /// <summary>Whoever drives with thumbs brushes against something every minute.</summary>
+        [Test]
+        public void AWallLeadsACarAlongAndDoesNotHoldIt([Values(10f, 20f, 30f, 45f)] float degrees)
+        {
+            Floor();
+            var car = Manned(0.4f);
+            Vector3 along = LongWall(degrees);
+            car.Body.linearVelocity = Vector3.forward * 10f;
+            car.Drive(0f, 1f, false);
+            Run(car, 5f);
+            Assert.Greater(Vector3.Dot(car.Body.linearVelocity, along), 8f, "the wall holds it");
+            Assert.Less(Vector3.Angle(car.transform.forward, along), 8f, "it does not turn along the wall");
+            Assert.Greater(car.transform.up.y, 0.98f, "it climbs the wall");
+        }
+
+        [Test]
+        public void AWallStraightAheadStopsACar()
+        {
+            Floor();
+            var car = Manned(0.4f);
+            Box("Wall", new Vector3(0f, 1.5f, 24f), new Vector3(30f, 3f, 0.5f));
+            car.Body.linearVelocity = Vector3.forward * 10f;
+            car.Drive(0f, 1f, false);
+            Run(car, 4f);
+            Assert.Less(car.Body.linearVelocity.magnitude, 0.5f, "it slides on along the wall");
+            Assert.Less(car.transform.position.z, 21.5f, "it is in the wall");
+        }
+
+        [Test]
+        public void TheHarderItHitsTheFurtherItIsHeard()
+        {
+            Floor();
+            var (brush, _) = Hits(10f, 10f);
+            var (slow, near) = Hits(4f, 90f);
+            var (fast, far) = Hits(14f, 90f);
+            Assert.That(slow, Is.InRange(0.2f, 0.6f));
+            Assert.Greater(fast, 0.9f);
+            Assert.Less(brush, slow, "a brush is as loud as a crash");
+            Assert.That(near, Is.InRange(12f, 40f), "metres");
+            Assert.That(far, Is.InRange(near + 10f, 70f), "metres");
+        }
+
+        /// <summary>How hard it hits a wall, 0 to 1, and how far away that is heard.</summary>
+        (float hard, float carries) Hits(float speed, float degrees)
+        {
+            var car = Manned(0.4f);
+            LongWall(degrees);
+            float hard = 0f, carries = 0f;
+            car.Crashed += (clip, how) => hard = Mathf.Max(hard, how);
+            Action<WorldSound> heard = sound => { if (sound.Position.z > car.transform.position.z + 1f) carries = Mathf.Max(carries, sound.Carry); };
+            WorldSound.Made += heard;
+            for (float t = 0f; t < 25f / speed + 1f && hard == 0f; t += Physical)
+            {
+                car.Body.linearVelocity = new Vector3(car.Body.linearVelocity.x, car.Body.linearVelocity.y, speed);
+                Run(car, Physical);
+            }
+            WorldSound.Made -= heard;
+            foreach (var one in spawned.Where(o => o != null && o.name != "Floor").ToArray()) Object.DestroyImmediate(one);
+            return (hard, carries);
+        }
+
+        [Test]
+        public void ABumpInTheRoadIsNoCrash()
+        {
+            Floor();
+            var car = Manned(0.4f);
+            Box("Kerb", new Vector3(0f, 0.06f, 20f), new Vector3(30f, 0.12f, 6f));
+            bool crashed = false;
+            car.Crashed += (clip, how) => crashed = true;
+            car.Body.linearVelocity = Vector3.forward * 9f;
+            car.Drive(0f, 0.3f, false);
+            Run(car, 4f);
+            Assert.Greater(car.transform.position.z, 26f, "it did not get over it");
+            Assert.IsFalse(crashed);
+        }
+
+        [Test]
+        public void ItScrapesForAsLongAsItTouchesTheWall()
+        {
+            Floor();
+            var car = Manned(0.4f);
+            Vector3 along = LongWall(20f);
+            car.Body.linearVelocity = Vector3.forward * 10f;
+            car.Drive(0f, 1f, false);
+            Run(car, 1f);
+            Assert.AreEqual(0f, car.Scraping, "there is nothing beside it yet");
+            float most = 0f;
+            for (float t = 0f; t < 2f; t += Physical)
+            {
+                Run(car, Physical);
+                most = Mathf.Max(most, car.Scraping);
+            }
+            Assert.Greater(most, 0.3f, "one does not hear it");
+            car.Body.position += Vector3.Cross(along, Vector3.up) * 3f; // away from the wall
+            Run(car, 1f);
+            Assert.AreEqual(0f, car.Scraping, 0.001f, "it scrapes along nothing");
+        }
+
+        // ---- what a car takes along ----
+
+        GivesWay Meter(Vector3 foot)
+        {
+            var meter = Box("Meter", foot + Vector3.up * 0.7f, new Vector3(0.12f, 1.4f, 0.12f)).AddComponent<GivesWay>();
+            Physics.SyncTransforms();
+            return meter;
+        }
+
+        void Run(Car car, GivesWay thing, float seconds)
+        {
+            for (float t = 0f; t < seconds - 0.001f; t += Physical)
+            {
+                thing.Step(Physical);
+                Run(car, Physical);
+            }
+        }
+
+        [Test]
+        public void AParkingMeterGoesDownAndTheCarGoesOn([Values(0f, 0.6f, -0.9f)] float beside)
+        {
+            Floor();
+            var car = Manned(0.4f);
+            var meter = Meter(new Vector3(beside, 0f, 20f));
+            float loud = 0f, slowest = float.MaxValue;
+            car.Crashed += (clip, how) => loud = Mathf.Max(loud, how);
+            car.Body.linearVelocity = Vector3.forward * 10f;
+            car.Drive(0f, 1f, false);
+            for (int i = 0; i < 80; i++)
+            {
+                Run(car, meter, Physical);
+                slowest = Mathf.Min(slowest, car.Speed);
+            }
+            Assert.IsTrue(meter.Down);
+            Assert.Greater(slowest, 8f, "it holds the car up");
+            Assert.Greater(loud, 0.15f, "nobody hears it");
+            Run(car, meter, 6f);
+            Assert.Less(Mathf.Abs(meter.transform.up.y), 0.4f, "it still stands");
+            Assert.That(meter.transform.position.y, Is.InRange(0f, 0.5f), "it does not lie on the ground");
+            Assert.IsTrue(meter.GetComponent<Rigidbody>().isKinematic, "it never comes to rest");
+        }
+
+        [Test]
+        public void ACarThatOnlyCreepsIsHeldByItUntilShePressesOn()
+        {
+            Floor();
+            var car = Manned(0.4f);
+            var meter = Meter(new Vector3(0f, 0f, 6f));
+            car.Body.linearVelocity = Vector3.forward * 1.5f;
+            for (float t = 0f; t < 5f; t += Physical)
+            {
+                car.Drive(0f, car.Speed < 1.5f ? 0.2f : 0f, false);
+                Run(car, meter, Physical);
+            }
+            Assert.IsFalse(meter.Down);
+            Assert.Less(car.transform.position.z, 4f);
+            car.Drive(0f, -1f, false);
+            Run(car, meter, 0.5f);
+            Assert.IsFalse(meter.Down, "she backs away from it");
+            car.Drive(0f, 1f, false);
+            Run(car, meter, 3f);
+            Assert.IsTrue(meter.Down, "it holds her for good");
+            Assert.Greater(car.transform.position.z, 7f);
+        }
+
+        [Test]
+        public void BackwardsItTakesItAlongToo()
+        {
+            Floor();
+            var car = Manned(0.4f);
+            var meter = Meter(new Vector3(0.3f, 0f, -14f));
+            car.Drive(0f, -1f, false);
+            Run(car, meter, 5f);
+            Assert.IsTrue(meter.Down);
+            Assert.Less(car.transform.position.z, -15f);
+        }
+
+        [Test]
+        public void IfTheOtherTownComesWhileItFliesItLiesOnTheGroundAfterwards()
+        {
+            Floor();
+            var car = Manned(0.4f);
+            var meter = Meter(new Vector3(0f, 0f, 12f));
+            car.Body.linearVelocity = Vector3.forward * 10f;
+            car.Drive(0f, 1f, false);
+            for (int i = 0; i < 200 && !meter.Down; i++) Run(car, meter, Physical);
+            Run(car, meter, 0.2f);
+            var solid = meter.GetComponent<Collider>();
+            solid.enabled = false; // as TwoTowns does it
+            Run(car, meter, 3f);
+            solid.enabled = true;
+            Physics.SyncTransforms();
+            Run(car, meter, 1f);
+            Assert.That(meter.transform.position.y, Is.InRange(0f, 0.5f));
+            Assert.Less(Mathf.Abs(meter.transform.up.y), 0.4f, "it stands again");
+        }
+
+        [Test]
+        public void ALampPostGoesOverAndItsLightGoesOut()
+        {
+            Floor();
+            var car = Manned(0.4f);
+            var light = new GameObject("Light");
+            spawned.Add(light);
+            var post = new GameObject("Post");
+            post.SetActive(false);
+            spawned.Add(post);
+            post.transform.position = new Vector3(0.4f, 0f, 20f);
+            var solid = post.AddComponent<BoxCollider>();
+            solid.center = Vector3.up * 2.1f;
+            solid.size = new Vector3(0.2f, 4.2f, 0.2f);
+            var thin = post.AddComponent<GivesWay>();
+            thin.Burns(light);
+            post.SetActive(true);
+            Physics.SyncTransforms();
+            car.Body.linearVelocity = Vector3.forward * 10f;
+            car.Drive(0f, 1f, false);
+            Run(car, thin, 1f);
+            Assert.IsTrue(light.activeSelf);
+            Run(car, thin, 4f);
+            Assert.IsFalse(light.activeSelf);
+            Assert.Less(Mathf.Abs(post.transform.up.y), 0.3f, "it still stands");
+            Assert.Less(Mathf.Abs(post.transform.position.z - 20f), 12f, "something as heavy as that does not fly");
+            Assert.Greater(car.transform.position.z, 35f);
+        }
+
+        /// <summary>For a moment at the top of a bounce nothing moves. That is not lying still.</summary>
+        [Test]
+        public void ALampPostLiesFlatHoweverSlowlyItWasHit([Values(3.2f, 5f, 8f, 14f)] float speed)
+        {
+            Floor();
+            var post = Box("Post", new Vector3(0f, 2.1f, 0f), new Vector3(0.2f, 4.2f, 0.2f)).AddComponent<GivesWay>();
+            Assert.IsTrue(post.Fall(Vector3.forward * speed));
+            Assert.IsFalse(post.Fall(Vector3.forward * speed), "it cannot be knocked over while it falls");
+            for (float t = 0f; t < 9f; t += Physical)
+            {
+                post.Step(Physical);
+                Physics.Simulate(Physical);
+            }
+            Assert.Less(Mathf.Abs(post.transform.up.y), 0.05f, "it hangs in the air");
+            Assert.That(post.transform.position.y, Is.InRange(0.05f, 0.2f));
+            Assert.IsTrue(post.Fall(Vector3.back * speed), "it cannot be pushed out of the way any more");
+        }
+
+        /// <summary>Its foot is in the earth, and the earth is as thin as paper: whatever turns over down there stays under it.</summary>
+        [Test]
+        public void ASignLiesOnTheGrassAndNotUnderIt([Values(5f, 12f, 20f)] float speed, [Values(0f, 180f, 90f)] float from)
+        {
+            var grass = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            grass.transform.localScale = Vector3.one * 10f;
+            spawned.Add(grass);
+            var sign = Box("Sign", new Vector3(0f, 1.15f, 0f), new Vector3(1f, 3f, 0.06f)).AddComponent<GivesWay>(); // 35 cm deep
+            Physics.SyncTransforms();
+            sign.Fall(Quaternion.Euler(0f, from, 0f) * Vector3.forward * speed);
+            for (float t = 0f; t < 9f; t += Physical)
+            {
+                sign.Step(Physical);
+                Physics.Simulate(Physical);
+            }
+            Assert.Less(Mathf.Abs(sign.transform.up.y), 0.1f, "it still stands");
+            Assert.That(sign.transform.position.y, Is.InRange(0f, 0.2f));
+        }
+
+        [Test]
+        public void AParkingMeterDoesNotFlyDownTheWholeStreet([Values(10f, 25f)] float speed)
+        {
+            Floor();
+            var meter = Meter(Vector3.zero);
+            meter.Fall(Vector3.forward * speed);
+            for (float t = 0f; t < 9f; t += Physical)
+            {
+                meter.Step(Physical);
+                Physics.Simulate(Physical);
+            }
+            Assert.That(new Vector2(meter.transform.position.x, meter.transform.position.z).magnitude, Is.InRange(1f, 22f));
+        }
+
+        /// <summary>Or it would hang in the air as soon as somebody drives the car away.</summary>
+        [Test]
+        public void NothingEverComesToRestOnAParkedCar()
+        {
+            Floor();
+            var parked = NewCar(0.4f);
+            parked.transform.position = new Vector3(0f, 0.4f, 7f);
+            Physics.SyncTransforms();
+            Run(parked, 3f);
+            var meter = Meter(new Vector3(0f, 0f, 3.8f));
+            meter.Fall(Vector3.forward * 5f);
+            for (float t = 0f; t < 9f; t += Physical)
+            {
+                meter.Step(Physical);
+                Physics.Simulate(Physical);
+            }
+            Assert.Less(meter.transform.position.y, 0.2f, "it lies on the car");
+        }
+
+        [Test]
+        public void AParkedCarIsPushedAlong()
+        {
+            Floor();
+            var other = NewCar(0.4f);
+            other.transform.position = new Vector3(0.3f, 0.4f, 18f);
+            Physics.SyncTransforms();
+            Run(other, 3f);
+            var car = NewCar(0.4f);
+            void Both(float seconds)
+            {
+                for (float t = 0f; t < seconds - 0.001f; t += Physical)
+                {
+                    other.Step(Physical);
+                    Run(car, Physical);
+                }
+            }
+            Both(1f);
+            Assert.IsTrue(other.Body.isKinematic, "it is not parked");
+            car.GetIn();
+            float from = other.transform.position.z;
+            car.Drive(0f, 1f, false);
+            Both(7f);
+            Assert.Greater(other.transform.position.z - from, 5f, "it stands like a house");
+            Assert.Greater(car.Speed, 1.5f, "she stands");
+            car.Drive(0f, -1f, false);
+            Both(1f);
+            car.GetOut();
+            Both(4f);
+            Vector3 rests = other.transform.position;
+            Both(2f);
+            Assert.Less(Vector3.Distance(rests, other.transform.position), 0.03f, "it rolls away");
+            Assert.IsTrue(other.Body.isKinematic, "it is never parked again");
+        }
+
+        /// <summary>Upside down there is no way out of it.</summary>
+        [Test]
+        public void ACarThatHasTippedOverComesBackOntoItsWheels([Values(180f, 130f, -130f)] float degrees)
+        {
+            Floor();
+            var car = Manned(0.4f);
+            car.Body.position = new Vector3(0f, 1.6f, 0f);
+            car.Body.rotation = Quaternion.Euler(0f, 30f, degrees);
+            car.transform.SetPositionAndRotation(car.Body.position, car.Body.rotation);
+            Physics.SyncTransforms();
+            Run(car, 0.6f);
+            Assert.Less(car.transform.up.y, 0.4f, "it has not tipped over");
+            Run(car, 5f);
+            Assert.Greater(car.transform.up.y, 0.99f, "it stays on its roof");
+            foreach (var wheel in car.Wheels) Assert.AreEqual(car.WheelRadius, wheel.position.y, 0.06f, wheel.name + " is not on the ground");
+            Assert.AreEqual(30f, car.transform.eulerAngles.y, 25f, "it looks somewhere else");
+            car.Drive(0f, 1f, false);
+            Run(car, 2f);
+            Assert.Greater(car.Speed, 4f, "it does not go any more");
+        }
+
+        [Test]
+        public void WhatIsPutOnAParkedCarStaysThere()
+        {
+            Floor(14f);
+            var car = Manned(0.4f);
+            car.GetOut();
+            Run(car, 2f);
+            var recorder = Box("Recorder", car.transform.TransformPoint(new Vector3(0f, 1.15f, 0.8f)), new Vector3(0.2f, 0.1f, 0.3f));
+            recorder.transform.rotation = car.transform.rotation;
+            recorder.AddComponent<Rigidbody>().mass = 1f;
+            Run(car, 1f);
+            Vector3 lies = recorder.transform.position;
+            Assert.Greater(car.transform.InverseTransformPoint(lies).y, 1f, "it is not on the car");
+            Run(car, 3f);
+            Assert.Less(Vector3.Distance(lies, recorder.transform.position), 0.05f, "it slides off");
+        }
+
         // ---- bicycle ----
 
         [Test]
@@ -236,6 +605,41 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void AWallLeadsABicycleAlongAndDoesNotHoldIt([Values(10f, 20f, 30f, 45f)] float degrees)
+        {
+            Floor();
+            Vector3 along = LongWall(degrees);
+            var bike = NewBicycle();
+            bike.GetIn();
+            bike.Drive(0f, 1f, true);
+            Pedal(bike, 6f);
+            Vector3 ahead = bike.transform.forward;
+            ahead.y = 0f;
+            Assert.Greater(bike.Speed, 4f, "the wall holds her");
+            Assert.Less(Vector3.Angle(ahead, along), 5f, "she does not turn along the wall");
+        }
+
+        /// <summary>She stands with the front wheel against a wall, and presses forwards and to one side. She should not have to back away first.</summary>
+        [Test]
+        public void WhoStandsBeforeAWallGetsRoundWithoutBackingAway([Values(-1f, 1f)] float way, [Values(0f, 7f)] float askew)
+        {
+            Floor();
+            Box("Wall", new Vector3(0f, 1.5f, 6f), new Vector3(60f, 3f, 0.5f)).transform.rotation = Quaternion.Euler(0f, askew, 0f);
+            var bike = NewBicycle();
+            bike.GetIn();
+            bike.Drive(0f, 1f, false);
+            Pedal(bike, 4f);
+            Assert.Less(Mathf.Abs(bike.Speed), 0.5f, "it does not stand");
+            float from = bike.transform.position.x;
+            bike.Drive(way, 1f, false);
+            Pedal(bike, 0.7f);
+            bike.Drive(0f, 1f, false);
+            Pedal(bike, 2f);
+            Assert.Greater((bike.transform.position.x - from) * way, 2f, "she stands there and pedals");
+            Assert.Greater(bike.Speed, 2f);
+        }
+
+        [Test]
         public void ItStopsWhenOneBrakesAndCreepsBackwards()
         {
             Floor();
@@ -249,6 +653,23 @@ namespace Drawdown.Tests
             Assert.Less(bike.transform.position.z - from, 7f);
             Pedal(bike, 2f);
             Assert.That(bike.Speed, Is.InRange(-1.5f, -0.3f));
+        }
+
+        /// <summary>She backs away from a wall and wants to ride on. It went on rolling backwards, all along the street, until she let go of the pedals.</summary>
+        [Test]
+        public void WhoRollsBackwardsAndPushesForwardsRidesForwards([Values(0f, -7f)] float degrees)
+        {
+            Floor(degrees);
+            var bike = NewBicycle();
+            bike.GetIn();
+            bike.Drive(0f, -1f, false);
+            Pedal(bike, 1.5f);
+            Assert.Less(bike.Speed, -0.6f, "it does not roll backwards at all");
+            float from = bike.transform.position.z;
+            bike.Drive(0f, 1f, false);
+            Pedal(bike, 1.5f);
+            Assert.Greater(bike.Speed, 1f, "she pushes forwards and it goes on rolling backwards");
+            Assert.Greater(bike.transform.position.z, from + 0.4f);
         }
 
         // ---- getting in and out ----
@@ -434,6 +855,15 @@ namespace Drawdown.Tests
             floor.transform.rotation = Quaternion.Euler(degrees, 0f, 0f);
             floor.transform.position = -floor.transform.up * 0.5f;
             Physics.SyncTransforms();
+        }
+
+        /// <summary>Whoever goes straight on from the middle meets it after some twenty metres, at this angle. Returns which way it runs.</summary>
+        Vector3 LongWall(float degrees)
+        {
+            Quaternion turn = Quaternion.Euler(0f, -degrees, 0f);
+            Box("Wall", new Vector3(3f, 1.5f, 24f) + turn * new Vector3(0.25f, 0f, 40f), new Vector3(0.5f, 3f, 140f)).transform.rotation = turn;
+            Physics.SyncTransforms();
+            return turn * Vector3.forward;
         }
 
         GameObject Box(string name, Vector3 centre, Vector3 size)

@@ -67,6 +67,9 @@ namespace Drawdown.EditorTools
             Town town = file.StartsWith("LowTown") ? Town.LowTown : file.StartsWith("Tape") ? Town.Both : Town.PellLake;
             var wanted = Paints.ToDictionary(p => p, p => Paint(p, town));
             if (file.StartsWith("LowTownCoat")) wanted["Coats"] = Coats();
+            var notes = AssetDatabase.LoadAssetAtPath<TextAsset>(System.IO.Path.ChangeExtension(path, ".json"));
+            if (notes != null)
+                foreach (string cover in JsonUtility.FromJson<Covered>(notes.text).covers) wanted[cover] = Cover(cover);
             var current = importer.GetExternalObjectMap();
             bool upToDate = importer.addCollider && wanted.All(w =>
                 current.TryGetValue(new AssetImporter.SourceAssetIdentifier(typeof(Material), w.Key), out var m) && m == w.Value);
@@ -77,6 +80,40 @@ namespace Drawdown.EditorTools
             importer.addCollider = true;
             importer.importAnimation = false;
             importer.SaveAndReimport();
+        }
+
+        [System.Serializable] class Covered { public string[] covers = new string[0]; }
+
+        const string Inside = "Assets/_Project/Art/Inside/";
+
+        /// <summary>Wallpaper, carpet, a rug or a poster: a picture of its own instead of a colour. Shadow and dirt are still in the corners of the model. kit.py calls them COVERS.</summary>
+        static Material Cover(string name)
+        {
+            var material = MaterialAt(Inside + name + ".mat", Shader.Find("Drawdown/Lifelike"));
+            bool shade = name == "LampShade", floor = name == "Lino" || name == "Carpet" || name.StartsWith("Rug");
+            if (!shade) material.SetTexture("_BaseMap", Flat(Inside + name + ".jpg", false));
+            if (name == "Lino" || name == "Carpet") material.SetTexture("_BumpMap", Flat(Inside + name + "_Normal.jpg", true));
+            material.SetFloat("_Smoothness", name == "Lino" ? 0.62f : name == "Posters" ? 0.42f : name == "Mirrors" ? 0.88f : floor || shade ? 0.05f : 0.22f);
+            material.SetFloat("_Kinds", 0.4f);
+            material.SetColor("_Emission", shade ? new Color(1f, 0.60f, 0.27f) : Color.black);
+            material.SetFloat("_Glow", shade ? 1.5f : 0f);
+            material.SetFloat("_World", (float)Town.PellLake);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        static Texture2D Flat(string path, bool bumps)
+        {
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) throw new System.IO.FileNotFoundException("Run ArtSource/Materials/make_insides.py first", path);
+            if (importer.anisoLevel != 8 || bumps && importer.textureType != TextureImporterType.NormalMap)
+            {
+                if (bumps) importer.textureType = TextureImporterType.NormalMap;
+                importer.anisoLevel = 8; // one looks along walls and floors
+                importer.filterMode = FilterMode.Trilinear;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         static readonly string[] Paints = { "Painted", "Glow", "OldGlow", "Glass", "NeonRed", "NeonBlue" };
@@ -259,6 +296,18 @@ namespace Drawdown.EditorTools
         {
             float sag = 0.45f + 0.12f * ((pole * 3 + wire * 5) % 4);
             return Vector3.Lerp(anchors[pole][wire], anchors[pole + 1][wire], t) + Vector3.down * (sag * 4f * t * (1f - t));
+        }
+
+        /// <summary>A shape made by a builder, as a file of its own. Made again, it stays the same file.</summary>
+        public static Mesh Keep(Mesh made, string name)
+        {
+            string path = Root + "/" + name + ".asset";
+            made.RecalculateBounds();
+            var kept = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (kept == null) AssetDatabase.CreateAsset(kept = made, path);
+            else EditorUtility.CopySerialized(made, kept);
+            kept.name = name;
+            return kept;
         }
 
         /// <summary>One mesh for every power line, sagging between the poles.</summary>

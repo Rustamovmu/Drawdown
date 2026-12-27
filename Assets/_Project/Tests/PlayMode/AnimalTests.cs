@@ -114,7 +114,7 @@ namespace Drawdown.Tests
             var deer = One(Animal.Kind.Deer, Vector3.zero);
             Make(new Vector3(0f, 0f, -12f), 14f);
             Assert.AreEqual(Animal.Mood.Listening, deer.State, "just about to be heard");
-            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(180f, AfterTurning(deer))), 40f, "it looks to where the sound was");
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(180f, AfterTurning(deer, 2.6f))), 40f, "it looks to where the sound was"); // first with its head, then it turns
             Make(new Vector3(0f, 0f, -12f), 40f);
             Assert.AreEqual(Animal.Mood.Fleeing, deer.State);
         }
@@ -373,9 +373,9 @@ namespace Drawdown.Tests
             return 0f;
         }
 
-        static float AfterTurning(Animal one)
+        static float AfterTurning(Animal one, float seconds)
         {
-            Run(one, 1.2f);
+            Run(one, seconds);
             return one.transform.eulerAngles.y;
         }
 

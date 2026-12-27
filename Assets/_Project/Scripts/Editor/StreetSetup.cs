@@ -33,8 +33,9 @@ namespace Drawdown.EditorTools
             }
 
             Vector3 Kerbside(float side, float z, float from = 5.55f) => new Vector3(side * from, Top, z);
-            for (int i = 0; i < 9; i++) PellLakeArt.Place("ParkingMeter", things, Kerbside(-1f, -73.5f - i * 6.5f), 90f);
-            for (int i = 0; i < 6; i++) PellLakeArt.Place("ParkingMeter", things, Kerbside(1f, -74f - i * 6.5f), -90f);
+            void Thin(string model, float side, float z, float from = 5.55f) => PlacesSetup.GivesWay(PellLakeArt.Place(model, things, Kerbside(side, z, from), side * -90f));
+            for (int i = 0; i < 9; i++) Thin("ParkingMeter", -1f, -73.5f - i * 6.5f);
+            for (int i = 0; i < 6; i++) Thin("ParkingMeter", 1f, -74f - i * 6.5f);
             foreach (var (name, side, z, from, yaw) in new[]
             {
                 ("Hydrant", -1f, -68.6f, 5.6f, 90f), ("Hydrant", 1f, -118.8f, 5.6f, -90f), ("Hydrant", -1f, -166.5f, 5.6f, 90f),
@@ -42,9 +43,9 @@ namespace Drawdown.EditorTools
                 ("Bench", -1f, -97.2f, 8.1f, 90f), ("Bench", 1f, -92.5f, 8.1f, -90f), ("Bench", 1f, -111f, 8.0f, -90f), ("Bench", -1f, -143.6f, 7.9f, 90f),
                 ("Crate", -1f, -118.1f, 13.2f, 24f), ("Crate", -1f, -116.2f, 15f, 70f), ("Carton", -1f, -117.8f, 14.4f, 50f), ("MeterBox", -1f, -115.35f, 17f, 0f)
             }) PlacesSetup.Thing(name, things, Kerbside(side, z, from), yaw);
-            PellLakeArt.Place("NewsBox", things, Kerbside(-1f, -81.6f, 8.2f), 90f);
-            PellLakeArt.Place("NewsBox", things, Kerbside(1f, -89.2f, 8.2f), -90f);
-            PellLakeArt.Place("NewsBox", things, Kerbside(1f, -89.8f, 8.2f), -90f);
+            Thin("NewsBox", -1f, -81.6f, 8.2f);
+            Thin("NewsBox", 1f, -89.2f, 8.2f);
+            Thin("NewsBox", 1f, -89.8f, 8.2f);
             PellLakeArt.Place("PhoneBox", things, Kerbside(-1f, -145.8f, 7.6f), 90f);
             GreyboxStreetBuilder.PointLight(things, "Phone box light", Kerbside(-1f, -145.8f, 7.6f) + Vector3.up * 2.1f, new Color(1f, 0.86f, 0.64f), 2.4f, 4.5f).gameObject.AddComponent<BadContact>();
             foreach (var (x, z, yaw) in new[] { (15f, -125f, 92f), (22.5f, -133f, 84f) }) PlacesSetup.Thing("CoveredCar", things, new Vector3(x, Top - 0.05f, z), yaw);
@@ -79,6 +80,7 @@ namespace Drawdown.EditorTools
             bulb.GetComponent<MeshRenderer>().sharedMaterial = PellLakeArt.Paint("Glow", Town.PellLake);
             var lamp = GreyboxStreetBuilder.PointLight(parent, "Lamp light", at + Vector3.up * BulbAt, Amber, 20f, 14f);
             if (bad) lamp.gameObject.AddComponent<BadContact>();
+            PlacesSetup.GivesWay(post.gameObject, bulb, lamp.gameObject);
         }
 
         const float BulbAt = 3.95f;

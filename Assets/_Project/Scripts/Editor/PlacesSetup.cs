@@ -14,17 +14,18 @@ namespace Drawdown.EditorTools
     /// </summary>
     static class PlacesSetup
     {
-        const string Models = "Assets/_Project/Art/PellLake/Models/", Town_ = "Assets/_Project/Art/Town";
+        internal const string Models = "Assets/_Project/Art/PellLake/Models/", Town_ = "Assets/_Project/Art/Town";
         const float Sill = 0.1f;                                                         // the shops are level with the pavement, not with the road
         const float LeafWide = 1.04f, LeafHigh = 2.12f;                                  // as main_street.py builds them
-        const float SeesHouses = 300f, SeesLamps = 170f, SeesInside = 95f, SeesSmall = 150f;
+        const float SeesHouses = 300f, SeesLamps = 170f, SeesInside = 95f, SeesSmall = 150f, SeesRooms = 40f;
         static readonly Color Lamp = new Color(1f, 0.70f, 0.40f), Tube = new Color(1f, 0.86f, 0.64f), Red = new Color(1f, 0.22f, 0.12f), Blue = new Color(0.30f, 0.52f, 1f), Screen = new Color(0.55f, 0.72f, 1f);
 
         [Serializable] class Note { public float x, y, z, ax, ay, nx, ny, w, h, turn, size = 1f, strength, range, speed; public string name, kind; public bool locked, ajar, strong, bad; }
-        [Serializable] class Notes { public Note[] doors = new Note[0], panes = new Note[0], lamps = new Note[0], things = new Note[0], loot = new Note[0], blinks = new Note[0], turns = new Note[0], cars = new Note[0]; }
+        [Serializable] class Notes { public Note[] doors = new Note[0], panes = new Note[0], lamps = new Note[0], things = new Note[0], loot = new Note[0], blinks = new Note[0], turns = new Note[0], cars = new Note[0], fits = new Note[0], smalls = new Note[0], hangs = new Note[0], above = new Note[0]; }
 
         static readonly List<Pieces.Piece> pieces = new List<Pieces.Piece>();
         static readonly List<(Transform place, Transform inside, Note note)> found = new List<(Transform, Transform, Note)>();
+        static readonly List<string> loose = new List<string>();
         static Transform all;
 
         public static void Add(Transform parent)
@@ -32,6 +33,7 @@ namespace Drawdown.EditorTools
             all = parent;
             pieces.Clear();
             found.Clear();
+            loose.Clear();
             Sounds();
 
             // ---- Main Street ----
@@ -75,6 +77,7 @@ namespace Drawdown.EditorTools
         /// <summary>Once everything stands, somebody looks after what is awake.</summary>
         public static void Finish()
         {
+            if (loose.Count > 0) throw new InvalidOperationException(string.Join("\n", loose));
             all.gameObject.AddComponent<Pieces>().Configure(pieces.ToArray());
             Debug.Log($"[Drawdown] {pieces.Count} pieces, {all.GetComponentsInChildren<Door>().Length} doors, {all.GetComponentsInChildren<Pane>().Length} panes, {all.GetComponentsInChildren<Light>().Length} lamps, {found.Count} things to find");
         }
@@ -112,15 +115,75 @@ namespace Drawdown.EditorTools
             foreach (Note thing in notes.things) Thing(thing.name, inside, In(place, thing), yaw - thing.turn, thing.size);
             foreach (Note thing in notes.loot) found.Add((place, inside, thing));
             foreach (Note lamp in notes.blinks) Blinking(lamps, In(place, lamp), found.Count * 0.37f % 1f, lamp.z > 3f ? 0.376f : 0.16f);
+            if (notes.fits.Length + notes.smalls.Length + notes.hangs.Length > 0) Furnish(place, notes, yaw);
             if (inside.childCount > 0) Asleep(inside.gameObject, SeesInside);
             if (lamps.childCount > 0) Asleep(lamps.gameObject, SeesLamps);
             foreach (Note wheel in notes.turns) Wheel(place, wheel);
             return place;
         }
 
+        /// <summary>What makes it somebody's room: furniture, what lies on it and what hangs on the walls. All of it is only there for somebody who stands before the window or comes in.</summary>
+        static void Furnish(Transform place, Notes notes, float yaw)
+        {
+            Transform Room(string name, Transform parent)
+            {
+                var room = GreyboxStreetBuilder.Group(name, parent);
+                room.SetPositionAndRotation(place.position, place.rotation);
+                return room;
+            }
+            Transform rooms = Room("Rooms", place), stands = Room("Stands", rooms), hangs = Room("Hangs", rooms), above = Room("Above", rooms);
+            var exact = new List<Component>();
+            foreach (var part in place.Find("Inside").GetComponentsInChildren<MeshFilter>())
+                if (part.GetComponentInParent<Door>() == null && part.GetComponentInParent<Pane>() == null) exact.Add(AsDrawn(part));
+
+            foreach (var (some, group, small) in new[] { (notes.fits, stands, false), (notes.hangs, hangs, true), (notes.above, above, true), (notes.smalls, stands, true) })
+                foreach (Note n in some)
+                {
+                    Transform it = Thing(n.name, group, In(place, n), yaw - n.turn, n.size);
+                    if (small)
+                    {
+                        foreach (var part in it.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(part); // nobody stumbles over a cup
+                        foreach (var part in it.GetComponentsInChildren<Renderer>()) part.shadowCastingMode = ShadowCastingMode.Off;
+                    }
+                    if (group == above) it.position += Vector3.up * (In(place, n).y - it.GetComponentsInChildren<Renderer>().Max(r => r.bounds.max.y)); // the note says where the ceiling is
+                    Physics.SyncTransforms();
+                    if (!LetGo(it, place, group == hangs ? -it.forward : group == above ? Vector3.up : Vector3.down))
+                        loose.Add($"{place.name}: nothing holds the {n.name} at ({n.x}, {n.y}, {n.z})");
+                    exact.AddRange(it.GetComponentsInChildren<MeshFilter>().Select(AsDrawn));
+                }
+            foreach (var part in exact) Object.DestroyImmediate(part);
+            Asleep(rooms.gameObject, SeesRooms);
+        }
+
+        static Component AsDrawn(MeshFilter part)
+        {
+            var solid = part.gameObject.AddComponent<MeshCollider>();
+            solid.sharedMesh = part.sharedMesh;
+            return solid;
+        }
+
+        /// <summary>Moves it along `way` until it touches something, up to fourteen centimetres back or half a metre on. Boxes do not count: they are bigger than what is in them.</summary>
+        static bool LetGo(Transform it, Transform place, Vector3 way)
+        {
+            const float back = 0.14f, on = 0.5f;
+            var points = it.GetComponentsInChildren<MeshFilter>().SelectMany(m => m.sharedMesh.vertices.Select(m.transform.TransformPoint)).ToArray();
+            float low = points.Max(p => Vector3.Dot(p, way)), best = float.MaxValue;
+            var touching = points.Where(p => Vector3.Dot(p, way) > low - 0.012f).ToArray();
+            for (int i = 0; i < touching.Length; i += Mathf.Max(1, touching.Length / 40))
+            {
+                Vector3 from = touching[i] + way * (low - Vector3.Dot(touching[i], way) - back);
+                foreach (var hit in Physics.RaycastAll(from, way, back + on, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+                    if (hit.collider is MeshCollider && hit.transform.IsChildOf(place) && !hit.transform.IsChildOf(it)) best = Mathf.Min(best, hit.distance - back);
+            }
+            if (best > 9f) return false;
+            it.position += way * best;
+            Physics.SyncTransforms();
+            return true;
+        }
+
         internal static void Asleep(GameObject thing, float reach)
         {
-            var parts = thing.GetComponentsInChildren<Renderer>();
+            var parts = thing.GetComponentsInChildren<Renderer>().Where(r => !(r is ParticleSystemRenderer)).ToArray(); // smoke that has not risen yet is nowhere
             var around = parts.Length > 0 ? parts[0].bounds : new Bounds(thing.transform.childCount > 0 ? thing.transform.GetChild(0).position : thing.transform.position, Vector3.one);
             foreach (var part in parts) around.Encapsulate(part.bounds);
             foreach (var lamp in thing.GetComponentsInChildren<Light>()) around.Encapsulate(lamp.transform.position);
@@ -220,7 +283,20 @@ namespace Drawdown.EditorTools
                 foreach (var part in it.GetComponentsInChildren<MeshFilter>()) part.gameObject.AddComponent<MeshCollider>().sharedMesh = part.sharedMesh;
             }
             if (name == "Sconce" || name == "Crutches" || name == "Lifebuoy") Object.DestroyImmediate(it.GetComponent<Collider>()); // nobody stumbles over these
+            if (name == "TrashCan") GivesWay(it.gameObject);
             return it;
+        }
+
+        /// <summary>Too thin to stop a car. What burns on it goes out when it falls.</summary>
+        internal static void GivesWay(GameObject thing, params GameObject[] burning)
+        {
+            foreach (var part in thing.GetComponentsInChildren<MeshCollider>())
+            {
+                Mesh drawn = part.sharedMesh, thick = Bodywork.Thick(drawn, 0.16f); // or it would slip through the ground when it lands flat
+                if (thick != drawn) part.sharedMesh = PellLakeArt.Keep(thick, drawn.name + "Thick");
+                part.convex = true; // or it could not fall
+            }
+            thing.AddComponent<GivesWay>().Burns(burning);
         }
 
         static Vector3 Beside(string plotName, float x, float y, float up = 0f)

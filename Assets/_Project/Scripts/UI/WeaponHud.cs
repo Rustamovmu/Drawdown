@@ -6,6 +6,7 @@ namespace Drawdown
     public class WeaponHud : MonoBehaviour
     {
         const float FadePerSecond = 6f, TellsFor = 3f, ExplainsFor = 12f, BeforeTheWords = 80f, RemindsFor = 25f;
+        const float Waits = 0.7f; // how clear the sight is while the gun is down
         const float ReddensBy = 20f, Within = 30f; // shares a second; metres: what is further away she has to see herself
 
         [SerializeField] Armed armed;
@@ -43,9 +44,20 @@ namespace Drawdown
                 everDrawn = true;
             };
             Bandage.Took += Keep;
+            Supplies.Took += Stock;
         }
 
-        void OnDestroy() => Bandage.Took -= Keep;
+        void OnDestroy()
+        {
+            Bandage.Took -= Keep;
+            Supplies.Took -= Stock;
+        }
+
+        void Stock(Supplies _)
+        {
+            news = "ROUNDS FOR EVERY GUN";
+            told = 0f;
+        }
 
         void Keep(Bandage _)
         {
@@ -73,14 +85,16 @@ namespace Drawdown
 
             Weapon weapon = armed.InHand;
             Fade(hand, weapon != null);
-            Fade(aim, armed.Levelled && armed.Raise > 0.6f && !armed.Lowered);
+            // Before she shoots it is already there, a little paler. Where it would go is no secret.
+            bool gun = weapon != null && !weapon.Can.Swings && rider.Riding == null && !armed.Loading;
+            Fade(aim, armed.Lowered ? 0f : armed.Levelled && armed.Raise > 0.6f ? 1f : gun ? Waits : 0f);
             mark.Gap = Mathf.Lerp(mark.Gap, (weapon != null ? 5f + weapon.Can.Spread * 7f : 6f) + 26f * Mathf.Exp(-armed.SinceShot * 6f), 1f - Mathf.Exp(-22f * dt));
             bool hits = armed.OnTarget && Vector3.Distance(armed.Mark, armed.transform.position) < Within;
             mark.color = Color.Lerp(mark.color, hits ? wouldHit : usual, 1f - Mathf.Exp(-ReddensBy * dt));
             if (weapon == null) return;
             label.Words = weapon.Can.Label;
-            rounds.Show(weapon.Is, weapon.Loaded, weapon.Can.Holds);
-            spare.Words = weapon.Can.Swings ? "" : weapon.Spare > 0 ? "AND " + weapon.Spare : "NO MORE";
+            rounds.Show(weapon.Can.Pellets > 1 ? Weapon.Kind.Shotgun : weapon.Is, weapon.Loaded, weapon.Can.Holds);
+            spare.Words = weapon.Can.Swings ? "" : weapon.Can.Holds > RoundsDrawn.Most ? weapon.Loaded + " OF " + weapon.Can.Holds : weapon.Endless ? "NO LIMIT" : weapon.Spare > 0 ? "AND " + weapon.Spare : "NO MORE";
 
             bool explains = drawn < ExplainsFor;
             Show(0, explains ? "RIGHT" : "", weapon.Can.Swings ? "RAISE IT" : "AIM");
@@ -116,6 +130,7 @@ namespace Drawdown
             hints[row].Words = key == "" ? "" : hint;
         }
 
-        static void Fade(CanvasGroup group, bool visible) => group.alpha = Mathf.MoveTowards(group.alpha, visible ? 1f : 0f, FadePerSecond * Time.deltaTime);
+        static void Fade(CanvasGroup group, bool visible) => Fade(group, visible ? 1f : 0f);
+        static void Fade(CanvasGroup group, float to) => group.alpha = Mathf.MoveTowards(group.alpha, to, FadePerSecond * Time.deltaTime);
     }
 }

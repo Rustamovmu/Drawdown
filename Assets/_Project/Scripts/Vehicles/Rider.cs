@@ -6,7 +6,7 @@ namespace Drawdown
     [RequireComponent(typeof(PlayerMotor))]
     public class Rider : MonoBehaviour
     {
-        const float Reach = 1.25f;
+        const float Reach = 1.25f, HurtsFrom = 13f;     // metres; metres a second at once
 
         [SerializeField] RecorderCarrier carrier;
         [SerializeField] Crossing crossing;
@@ -40,7 +40,7 @@ namespace Drawdown
             float best = Reach;
             foreach (Vehicle one in Vehicle.All)
             {
-                if (one.Occupied || one.Barred || one.transform.up.y < 0.6f) continue;
+                if (one.Occupied || one.Barred || !one.CanBeTaken) continue;
                 float away = one.From(transform.position);
                 if (away >= best) continue;
                 best = away;
@@ -86,12 +86,20 @@ namespace Drawdown
             }
             if (carrier != null && vehicle.Shelf != null) carrier.Stow(vehicle.Shelf);
             vehicle.GetIn();
+            if (vehicle is Car car) car.Jolted += Jolt;
+        }
+
+        /// <summary>So hard that she hits the wheel. It hurts, but a car alone is never the end of her.</summary>
+        void Jolt(float lost)
+        {
+            if (lost > HurtsFrom && TryGetComponent(out Wounds wounds) && wounds.Level == 0) wounds.Hurt(1);
         }
 
         void Leave(Vector3 feet)
         {
             Vector3 looks = Vector3.ProjectOnPlane(Riding.transform.forward, Vector3.up);
             for (int i = 0; i < shell.Length; i++) shell[i].tag = tags[i];
+            if (Riding is Car car) car.Jolted -= Jolt;
             Riding.GetOut();
             Riding = null;
             transform.SetParent(null, true);

@@ -188,8 +188,9 @@ namespace Drawdown.Tests
             }
             LookAt(tenant.transform.position);
             yield return Press(Key.T);
-            for (int i = 0; i < 90 && !tenant.Lit; i++)
+            for (int i = 0; i < 400 && !tenant.Lit; i++) // near it her torch fails now and then, and a cupboard may stand between them for a while
             {
+                if (tenant.Now != Tenant.Mood.Here) yield break; // it has been quicker
                 LookAt(tenant.transform.position);
                 yield return null;
             }

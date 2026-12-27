@@ -100,7 +100,7 @@ namespace Drawdown
             picked = -1;
             Selected = 0;
             shownFor = 0f;
-            Choices = Array.ConvertAll(options, o => o.Line.TextWithoutCharacterName.Text.ToUpperInvariant());
+            Choices = Array.ConvertAll(options, o => Hero.Calls(o.Line.TextWithoutCharacterName.Text.ToUpperInvariant()));
             await YarnTask.WaitUntil(() => this == null || picked >= 0 || token.IsNextContentRequested);
             Choices = new string[0];
             return picked >= 0 && picked < options.Length ? options[picked] : null;
@@ -131,8 +131,8 @@ namespace Drawdown
 
         public void Show(string speaker, string words, float seconds)
         {
-            Speaker = speaker.ToUpperInvariant();
-            Words = words.ToUpperInvariant();
+            Speaker = Hero.Calls(speaker.ToUpperInvariant());
+            Words = Hero.Calls(words.ToUpperInvariant());
             caption.Write(Speaker, Words);
             letters = Words.Length;
             shownFor = 0f;

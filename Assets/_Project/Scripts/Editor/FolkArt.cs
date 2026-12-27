@@ -40,10 +40,7 @@ namespace Drawdown.EditorTools
             var importer = (ModelImporter)AssetImporter.GetAtPath(path) ?? throw new System.IO.FileNotFoundException("Run ArtSource/Blender/townspeople.py first", path);
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            HumanDescription person = importer.humanDescription;
-            person.human = Array.Empty<HumanBone>();
-            person.skeleton = Array.Empty<SkeletonBone>();
-            importer.humanDescription = person;
+            Measure(importer);
             importer.importBlendShapeNormals = ModelImporterNormals.None;
             importer.animationCompression = ModelImporterAnimationCompression.Optimal;
             importer.animationRotationError = 0.2f;
@@ -51,17 +48,34 @@ namespace Drawdown.EditorTools
             return importer;
         }
 
+        /// <summary>
+        /// Which bone is which, and how long. Unity finds that out by itself, but keeps the first skeleton it ever measured, so it has to do it again when there is another one in the file.
+        /// On a skeleton like these it also lets the bones move apart, and then every other import leaves rubbish in single frames of the moves: a shin of twice its length, a hop of ten centimetres.
+        /// </summary>
+        internal static void Measure(ModelImporter importer)
+        {
+            string file = Hash128.Compute(System.IO.File.ReadAllBytes(importer.assetPath)).ToString();
+            HumanDescription person = importer.humanDescription;
+            if (importer.userData != file || person.human.Length == 0)
+            {
+                person.human = Array.Empty<HumanBone>();
+                person.skeleton = Array.Empty<SkeletonBone>();
+                importer.humanDescription = person;
+                importer.userData = file;
+                importer.SaveAndReimport();
+                person = importer.humanDescription;
+            }
+            person.hasTranslationDoF = false;
+            importer.humanDescription = person;
+        }
+
         /// <summary>One of them, standing where they were put, with their own clothes, face and way of moving.</summary>
         public static GameObject Person(string name, bool woman, Transform parent, Town town = Town.PellLake)
         {
             string path = Folder + "/" + name + ".fbx";
-            // The pictures first: importing them would make the model's importer forget what it has just been told.
-            var clothes = new[] { "body", "head", "opacity", "glasses", "helmet", "equipment" }.ToDictionary(part => name + "_" + part, part => Clothes(name, part, town));
-            var importer = Skeleton(path);
-            importer.importAnimation = false;
-            foreach (var pair in clothes)
-                if (pair.Value != null) importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), pair.Key), pair.Value);
-            importer.SaveAndReimport();
+            string file = path + Hash128.Compute(System.IO.File.ReadAllBytes(path)) + town;
+            // A model that is brought in again takes from those who already stand there what they were told. So it happens once, however many of them there are.
+            if (brought.Add(file)) BringIn(name, path, town);
             var it = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path), parent);
             it.name = name;
             var animator = it.GetComponent<Animator>();
@@ -69,6 +83,19 @@ namespace Drawdown.EditorTools
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullCompletely;
             return it;
+        }
+
+        static readonly System.Collections.Generic.HashSet<string> brought = new System.Collections.Generic.HashSet<string>();
+
+        static void BringIn(string name, string path, Town town)
+        {
+            // The pictures first: importing them would make the model's importer forget what it has just been told.
+            var clothes = new[] { "body", "head", "opacity", "glasses", "helmet", "equipment" }.ToDictionary(part => name + "_" + part, part => Clothes(name, part, town));
+            var importer = Skeleton(path);
+            importer.importAnimation = false;
+            foreach (var pair in clothes)
+                if (pair.Value != null) importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), pair.Key), pair.Value);
+            importer.SaveAndReimport();
         }
 
         static Material Clothes(string name, string part, Town town)
@@ -137,7 +164,7 @@ namespace Drawdown.EditorTools
             machine.defaultState = going;
             foreach (Townsperson.Doing doing in Enum.GetValues(typeof(Townsperson.Doing)))
             {
-                if (doing == Townsperson.Doing.Idle) continue;
+                if (doing == Townsperson.Doing.Idle || doing >= Townsperson.Doing.Down) continue;
                 var state = machine.AddState(doing.ToString());
                 state.motion = Move(set, doing.ToString());
                 bool sits = doing >= Townsperson.Doing.Sit;
@@ -151,11 +178,22 @@ namespace Drawdown.EditorTools
                 WrenSetup.Go(state, going, 0.3f, (AnimatorConditionMode.Greater, "Speed", 0.2f));
                 WrenSetup.Go(state, going, 0.45f, (AnimatorConditionMode.Equals, "Doing", 0f));
             }
+            foreach (var (doing, clip, into) in new[] { (Townsperson.Doing.Down, "KnockedDown", 0.05f), (Townsperson.Doing.GetUp, "GetUp", 0f) }) // Wren's own: people fall alike
+            {
+                var state = machine.AddState(doing.ToString());
+                state.motion = WrenSetup.Clip("Climbing", clip);
+                var begin = machine.AddAnyStateTransition(state);
+                begin.hasExitTime = begin.canTransitionToSelf = false;
+                begin.hasFixedDuration = true;
+                begin.duration = into;
+                begin.AddCondition(AnimatorConditionMode.Equals, (int)doing, "Doing");
+                WrenSetup.Go(state, going, 0.3f, (AnimatorConditionMode.Less, "Doing", (int)Townsperson.Doing.Down));
+            }
             var wave = machine.AddState("Waving");
             wave.motion = Move(set, "Wave");
             WrenSetup.Go(going, wave, 0.35f, (AnimatorConditionMode.If, "Wave", 0f));
             foreach (var other in machine.states)
-                if (other.state != going && other.state != wave && !other.state.name.StartsWith("Sit") && !other.state.name.StartsWith("Talk")) WrenSetup.Go(other.state, wave, 0.35f, (AnimatorConditionMode.If, "Wave", 0f));
+                if (other.state != going && other.state != wave && other.state.name != "Down" && other.state.name != "GetUp" && !other.state.name.StartsWith("Sit") && !other.state.name.StartsWith("Talk")) WrenSetup.Go(other.state, wave, 0.35f, (AnimatorConditionMode.If, "Wave", 0f));
             var done = wave.AddTransition(going);
             done.hasExitTime = true;
             done.exitTime = 0.92f;

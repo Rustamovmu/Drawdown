@@ -63,6 +63,9 @@ namespace Drawdown
         [SerializeField] ThirdEvening friday;
         [SerializeField] GunClub club;
         [SerializeField] NightShift night;
+        [SerializeField] Shop shop;
+        [SerializeField] Hunt hunt;
+        [SerializeField] LamplighterRounds rounds;
 
         [Header("Talking")]
         [SerializeField] DialogueRunner overTheAir;
@@ -96,6 +99,7 @@ namespace Drawdown
         [SerializeField] Pack pack;
         [SerializeField] VoicePage microphone;
         [SerializeField] SettingsPage settings;
+        [SerializeField] KidPage kids;
 
         static readonly string[] Thoughts = { "Tore", "Murmur", "BrokeOff", "TheTapeRan", "HeIsGone", "UnderTheBoat", "SomebodyIsHere", "OnlyAPuddle", "NotHer", "CloserToTheCottage" }; // nobody hears those
 
@@ -108,9 +112,11 @@ namespace Drawdown
         Fact happened;
         List<string> taken = new List<string>(), fallen = new List<string>();
         Wounds wounds;
+        Purse purse;
         Struggle struggle;
         float untilCall, blackGoal;
         bool saidMud, saidMurmur, paused, reading, choosing;
+        Action staying; // what happens if she does not leave after all; nothing while nobody asks
         int typed; // the number of a friend's night
         int began = -1; // the frame in which the key opened a talk or a page; the same press must not answer it
         Action putDown; // what happens when she has read it
@@ -127,6 +133,9 @@ namespace Drawdown
         public bool OnShift { get; private set; }
         /// <summary>Nothing of it is part of any evening, and nothing of it is kept.</summary>
         bool Aside => Practising || OnShift;
+        /// <summary>She chooses from a list, at the gun club or at a machine.</summary>
+        bool AtAList => club.Choosing || shop.IsOpen;
+        public Shop Shop => shop;
         public bool Reading => reading;
         /// <summary>She looks at something from close by, until she has seen enough.</summary>
         public bool Looking => looksThrough != null;
@@ -170,7 +179,13 @@ namespace Drawdown
             adaTalks.Used += () => TalkTo(ada, "Ada");
             notice.Used += () => Read(noticeSheet, TearItOff);
             crossing.Crossed += Arrive;
-            armed.Took += found => taken.Add(Found.KeyOf(found));
+            armed.Took += found =>
+            {
+                if (!found.OnlyRounds) taken.Add(Found.KeyOf(found)); // rounds lie there again before long
+            };
+            Coins.Took += Pocket;
+            Machine.Asked += Buy;
+            purse = wren.GetComponent<Purse>();
             wounds = wren.GetComponent<Wounds>();
             struggle = wren.GetComponent<Struggle>();
             Bandage.Took += Keep;
@@ -184,16 +199,20 @@ namespace Drawdown
             tenant.Creaks += Boards;
             pack.Says += Dogs;
             night.Says += Call;
+            hunt.Won += Rises;
         }
 
         void OnDestroy()
         {
             Bandage.Took -= Keep;
+            Coins.Took -= Pocket;
+            Machine.Asked -= Buy;
             Mortals.Died -= Remember;
             echo.Left -= Wonder;
             WireBirds.Told -= Birds;
             tenant.Creaks -= Boards;
             pack.Says -= Dogs;
+            hunt.Won -= Rises;
             if (keys == null) return; // it never began
             keys.Dispose();
             // The commands belong to the whole game, not to this street: the next evening brings its own.
@@ -202,10 +221,30 @@ namespace Drawdown
             AudioListener.pause = false;
         }
 
+        /// <summary>One of the ten has fallen. That is kept at once.</summary>
+        void Rises(HuntLadder.Rung rung)
+        {
+            if (Now == Part.Playing && !Aside && crossing.Here == Town.PellLake) Save();
+        }
+
+        /// <summary>They wait while she is in the other town, on the water in the third night, or in the middle of something.</summary>
+        bool Hunts => Now == Part.Playing && !Aside && crossing.Here == Town.PellLake && !crossing.Underway && !thursday.Busy && !friday.Busy
+            && !(happened.HasFlag(Fact.AtTheDam) && !happened.HasFlag(Fact.Ashore)) && !(armed.GetComponent<Rider>().Riding is Rowboat);
+
         void Keep(Bandage one) => taken.Add(Bandage.KeyOf(one));
+        void Pocket(Coins one)
+        {
+            if (one.Lost && !Aside) taken.Add(Coins.KeyOf(one));
+        }
+
+        void Buy(Machine from)
+        {
+            if (Now == Part.Playing && !Talking && !paused && !reading && !Looking && !map.IsOpen && !wake.Happening && !struggle.Held) shop.Open(from);
+        }
+
         void Remember(IMortal one)
         {
-            if (Aside) return;
+            if (Aside || one is IHunted { Hunted: true }) return; // the ten are counted by themselves
             fallen.Add(one.name);
             if (saidMurmur || roll.Known.Count > 0 || Lost.Of(one.name) == null) return; // the others leave no voice behind
             saidMurmur = true;
@@ -240,12 +279,25 @@ namespace Drawdown
             KeepWhatCanBeKept();
         }
 
+        /// <summary>What comes after the town has been loaded again.</summary>
+        enum Then { Title, GoOn, Begin, Practise }
+        static Then then;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Fresh() => then = Then.Title;
+
         void Start()
         {
             int next = NightShift.Next;
+            Then now = then;
             NightShift.Next = 0;
+            then = Then.Title;
+            SavedGame saved = now == Then.GoOn ? SavedGame.Load() : null;
             if (next > 0) GoOut(next);
-            else ShowTitle();
+            else if (saved != null) Continue(saved);
+            else if (now == Then.Practise) Practise();
+            else if (now == Then.Title) ShowTitle();
+            else Begin();
         }
 
         void ShowTitle()
@@ -263,7 +315,8 @@ namespace Drawdown
             SavedGame saved = SavedGame.Load();
             var rows = new List<Menu.Row>();
             if (saved != null) rows.Add(new Menu.Row("GO ON", () => Continue(saved)));
-            rows.Add(new Menu.Row(saved != null ? "START AGAIN" : "START", Begin));
+            rows.Add(saved != null ? new Menu.Row("START AGAIN", AskWhetherToForget) : new Menu.Row("START", Begin));
+            rows.Add(new Menu.Row(KidPage.Row, MeetThem));
             rows.Add(new Menu.Row("NIGHT SHIFT", ShowTheNights));
             rows.Add(new Menu.Row("SHOOTING RANGE", Practise));
             rows.Add(new Menu.Row(SettingsRow, () => settings.Open(() =>
@@ -271,9 +324,30 @@ namespace Drawdown
                 ShowTheList();
                 menu.Select(SettingsRow);
             })));
-            rows.Add(new Menu.Row("QUIT", Quit));
+            rows.Add(new Menu.Row(LeaveRow, Leave));
             menu.Open(rows.ToArray());
             choosing = false;
+        }
+
+        void AskWhetherToForget()
+        {
+            Action back = menu.Aside();
+            menu.Open(Menu.Row.Question("THROW YOUR GAME AWAY?"), new Menu.Row("KEEP MY GAME", back), new Menu.Row("START FROM NOTHING", Begin));
+        }
+
+        /// <summary>The picture leaves the lake and finds her where she will begin. Both times it is dark for a moment.</summary>
+        void MeetThem()
+        {
+            foreach (Pieces around in FindObjectsByType<Pieces>(FindObjectsSortMode.None)) around.Look(wren.transform.position, true);
+            black.alpha = 1f;
+            kids.Open(() =>
+            {
+                black.alpha = 1f;
+                ShowTheList();
+                menu.Select(KidPage.Asks);
+                Forget();
+            });
+            Forget();
         }
 
         // ---- the night shift ----
@@ -344,7 +418,7 @@ namespace Drawdown
             Now = Part.Card;
             string kept = "KEEP THE PICTURE";
             menu.Open(new Menu.Row(() => kept, () => kept = KeepThePicture(result)), new Menu.Row("ANOTHER NIGHT", () => Again(AnyNight)),
-                new Menu.Row("THE SAME NIGHT AGAIN", () => Again(result.number)), new Menu.Row("BACK TO THE TITLE", Restart), new Menu.Row("QUIT", Quit));
+                new Menu.Row("THE SAME NIGHT AGAIN", () => Again(result.number)), new Menu.Row(HomeRow, GoHome), new Menu.Row(LeaveRow, Leave));
         }
 
         /// <summary>Beside the other pictures, and the words that go with it can be pasted into a message.</summary>
@@ -367,13 +441,14 @@ namespace Drawdown
         void Again(int number)
         {
             NightShift.Next = number;
-            Restart();
+            GoHome();
         }
 
         public void Begin()
         {
             SavedGame.Forget();
             happened = 0;
+            hunt.Restore(0);
             HerOwn();
             thursday.Set(happened);
             friday.Set(happened);
@@ -402,18 +477,22 @@ namespace Drawdown
             recorder.ChangeTape(saved.selected - recorder.Selected);
             foreach (SavedGame.Arm arm in saved.weapons)
             {
-                Weapon weapon = Array.Find(armed.Rack, w => w.Is == arm.kind);
+                Weapon weapon = Array.Find(armed.Rack, w => w.Is == arm.kind && w.Made == arm.make);
                 if (weapon == null) continue;
-                weapon.Receive(0);
+                if (!arm.onlyRounds) weapon.Receive(0);
                 weapon.Find(arm.loaded, arm.spare);
             }
             HerOwn();
             taken = saved.taken.ToList();
-            foreach (Found found in Found.Everywhere.Where(f => taken.Contains(Found.KeyOf(f))).ToArray()) found.Take();
+            foreach (Found found in Found.Everywhere.Where(f => !f.OnlyRounds && taken.Contains(Found.KeyOf(f))).ToArray()) found.Take();
             foreach (Bandage one in Bandage.Everywhere.Where(b => taken.Contains(Bandage.KeyOf(b))).ToArray()) one.Take();
+            foreach (Coins one in Coins.Everywhere.Where(c => c.Lost && taken.Contains(Coins.KeyOf(c))).ToArray()) Coins.Forget(one);
+            purse.Restore(saved.coins);
+            hunt.Restore(saved.level);
+            rounds.Gone = hunt.Done;
             fallen = saved.fallen.ToList();
             foreach (IMortal one in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None).OfType<IMortal>())
-                if (fallen.Contains(one.name)) one.Gone();
+                if (fallen.Contains(one.name) && ((Component)one).GetComponentInParent<Hunt>(true) == null) one.Gone();
             wounds.Restore(saved.hurt, saved.bandages);
             roll.Restore(saved.known, saved.written);
             director.Remember(saved.places);
@@ -494,18 +573,20 @@ namespace Drawdown
             black.alpha = Mathf.MoveTowards(black.alpha, blackGoal, Drawdown.Menu.Passing / FadesIn);
             menu.Tick(keys);
             Hold(dt);
-            bool screen = Now == Part.Playing && !Talking && !paused && !reading && !Looking && !map.IsOpen && !club.Choosing;
+            bool screen = Now == Part.Playing && !Talking && !paused && !reading && !Looking && !map.IsOpen && !AtAList;
             map.Allowed = screen && !wake.Happening && !struggle.Held && !thursday.Busy && !friday.Busy;
-            veil.alpha = Mathf.MoveTowards(veil.alpha, paused || club.Choosing ? 1f : 0f, Drawdown.Menu.Passing * 5f);
+            veil.alpha = Mathf.MoveTowards(veil.alpha, paused || AtAList ? 1f : 0f, Drawdown.Menu.Passing * 5f);
             game.alpha = Mathf.MoveTowards(game.alpha, screen || wake.Happening ? 1f : 0f, Drawdown.Menu.Passing * 4f);
             night.Quiet = !screen && !wake.Happening;
             goal.Asked = keys.Goal && screen && !Practising;
-            goal.Quiet = map.IsOpen || Talking || reading || paused || Looking || club.Choosing;
-            air.Quiet = map.IsOpen || paused || club.Choosing;
+            goal.Quiet = map.IsOpen || Talking || reading || paused || Looking || AtAList;
+            air.Quiet = map.IsOpen || paused || AtAList;
+            hunt.Open = Hunts;
+            rounds.Gone = hunt.Done || hunt.Out && hunt.Next.Who == GunClub.Guest.Lamplighter; // there is only one of him
             heard.Quiet = Talking || air.Speaker != "";
-            Cursor.visible = menu.IsOpen || club.Choosing || Fingers.On;
+            Cursor.visible = menu.IsOpen || AtAList || Fingers.On;
             digits.Wanted = choosing && Now == Part.Title;
-            if (paused || club.Choosing) signs.Quiet = club.Choosing && (Choices.Large || Fingers.On);
+            if (paused || AtAList) signs.Quiet = shop.IsOpen || (AtAList || settings.IsOpen) && (Choices.Large || Fingers.On);
             Listen();
             Frighten();
             microphone.Voice.Quiet = !screen || wake.Happening;
@@ -519,7 +600,13 @@ namespace Drawdown
                 if (keys.Back) settings.Close();
                 return;
             }
+            if (kids.IsOpen)
+            {
+                if (keys.Back) kids.Close();
+                return;
+            }
             if (choosing && Now == Part.Title) Type();
+            else if (keys.PhonesBack && (Now == Part.Title || Now == Part.Card)) PhonesBack();
             if (OnShift && Now == Part.Playing)
             {
                 night.Tick(dt);
@@ -532,8 +619,14 @@ namespace Drawdown
                 if (Time.frameCount > began && (keys.Choose || keys.Click || keys.Back)) LookAt(null);
                 return;
             }
-            if (keys.Back && !reading && !club.Choosing) Pause(!paused);
+            if (keys.PhonesBack && !reading && !AtAList) PhonesBack();
+            else if (keys.Back && !reading && !AtAList) Pause(!paused);
             if (paused) return;
+            if (shop.IsOpen)
+            {
+                shop.Tick(keys);
+                return;
+            }
             if (Practising)
             {
                 club.Tick(keys, screen && !wake.Happening);
@@ -557,7 +650,7 @@ namespace Drawdown
         /// <summary>While something else has her attention she stands where she is, with her feet on the ground.</summary>
         void Hold(float dt)
         {
-            bool free = Now == Part.Playing && !paused && !club.Choosing && !reading && !Talking && !Looking && !wake.Happening && !map.IsOpen;
+            bool free = Now == Part.Playing && !paused && !AtAList && !reading && !Talking && !Looking && !wake.Happening && !map.IsOpen;
             if (input.enabled != free) input.enabled = free;
             if (free || wake.Happening) return;
             if (Talking) wren.Facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(Partner.position - wren.transform.position, Vector3.up)).eulerAngles.y;
@@ -671,7 +764,9 @@ namespace Drawdown
                 happened = happened,
                 selected = recorder.Selected,
                 tapes = Enumerable.Range(0, TapeRecorder.TapeCount).Select(i => SavedGame.Pack(recorder.TapeAt(i))).ToArray(),
-                weapons = armed.Rack.Where(w => w.Hers).Select(w => new SavedGame.Arm { kind = w.Is, loaded = w.Loaded, spare = w.Spare }).ToArray(),
+                weapons = armed.Rack.Where(w => w.Hers || w.Spare > 0).Select(w => new SavedGame.Arm { kind = w.Is, make = w.Made, loaded = w.Loaded, spare = w.Spare, onlyRounds = !w.Hers }).ToArray(),
+                coins = purse.Coins,
+                level = hunt.Level,
                 taken = taken.ToArray(),
                 fallen = fallen.ToArray(),
                 known = roll.Known.ToArray(),
@@ -787,7 +882,7 @@ namespace Drawdown
         void Speaking(string who, float seconds)
         {
             if (!Talking) return;
-            if (who == "WREN")
+            if (who == Hero.Name)
             {
                 shoulders.Look(wren.transform);
                 return;
@@ -890,7 +985,7 @@ namespace Drawdown
             for (int i = 0; i < cardLines.Length; i++) cardLines[i].Words = lines[i];
             Now = Part.Card;
             card.alpha = 1f;
-            menu.Open(which < 3 ? new Menu.Row("GO ON", GoOn) : new Menu.Row("WALK ON", WalkOn), new Menu.Row("BACK TO THE TITLE", Restart), new Menu.Row("QUIT", Quit));
+            menu.Open(which < 3 ? new Menu.Row("GO ON", GoOn) : new Menu.Row("WALK ON", WalkOn), new Menu.Row(HomeRow, GoHome), new Menu.Row(LeaveRow, Leave));
         }
 
         IEnumerator Darken(float to)
@@ -929,6 +1024,7 @@ namespace Drawdown
             AudioListener.pause = paused;
             if (!paused)
             {
+                staying = null;
                 menu.Close();
                 return;
             }
@@ -941,22 +1037,71 @@ namespace Drawdown
             if (!away || menu == null) return;
             KeepWhatCanBeKept();
             PlayerPrefs.Save();
-            if (!map.IsOpen && !club.Choosing && !reading && !Looking) Pause(true);
+            if (!map.IsOpen && !AtAList && !reading && !Looking) Pause(true);
         }
 
         void ShowTheStops() => menu.Open(
             new Menu.Row("GO ON", () => Pause(false)),
+            new Menu.Row("RESTART", Restart),
+            new Menu.Row(HomeRow, GoHome),
             new Menu.Row(SettingsRow, () => settings.Open(() =>
             {
                 ShowTheStops();
                 menu.Select(SettingsRow);
             })),
-            new Menu.Row("BACK TO THE TITLE", Restart),
-            new Menu.Row("QUIT", Quit));
+            new Menu.Row(LeaveRow, Leave));
 
-        const string SettingsRow = "SETTINGS";
+        const string SettingsRow = "SETTINGS", HomeRow = "HOME", LeaveRow = "LEAVE THE GAME";
 
+        /// <summary>At the range and on a night there is only one beginning. An evening has two, and one of them forgets everything.</summary>
         void Restart()
+        {
+            if (Practising) Again(Then.Practise);
+            else if (OnShift) Again(night.Plan.Number);
+            else menu.Open(Menu.Row.Question("RESTART FROM WHERE?"), new Menu.Row("FROM MY LAST STOP", () => Again(Then.GoOn)),
+                new Menu.Row("FROM THE VERY BEGINNING", () => Again(Then.Begin)), new Menu.Row("GO ON PLAYING", () => Pause(false)));
+        }
+
+        void Again(Then what)
+        {
+            then = what;
+            GoHome();
+        }
+
+        /// <summary>A computer has a mouse, and nobody hits this by accident. A thumb is asked first.</summary>
+        void Leave()
+        {
+            if (Phone.Here) AskWhetherToLeave(menu.Aside());
+            else Quit();
+        }
+
+        void AskWhetherToLeave(Action stay)
+        {
+            staying = stay;
+            menu.Open(Menu.Row.Question("LEAVE THE GAME?"), new Menu.Row("STAY", Stay), new Menu.Row("LEAVE", Quit));
+        }
+
+        void Stay()
+        {
+            Action stay = staying;
+            staying = null;
+            stay?.Invoke();
+        }
+
+        /// <summary>Somebody has swiped from the edge of a phone, or touched its own button. Back from that question is staying.</summary>
+        void PhonesBack()
+        {
+            if (staying != null) Stay();
+            else if (menu.IsOpen && !paused) AskWhetherToLeave(menu.Aside());
+            else if (paused) Pause(false);
+            else
+            {
+                Pause(true);
+                if (paused) AskWhetherToLeave(() => Pause(false));
+            }
+        }
+
+        void GoHome()
         {
             KeepWhatCanBeKept();
             Time.timeScale = 1f;

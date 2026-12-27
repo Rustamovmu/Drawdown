@@ -16,7 +16,7 @@ namespace Drawdown.EditorTools
         const string ControllerPath = People + "/Wren.controller";
         const string RightFingers = People + "/RightFingers.mask", LeftFingers = People + "/LeftFingers.mask";
 
-        static readonly string[] Borrowed = { "Sneaking", "Fighting", "Climbing" }; // recorded on another body
+        static readonly string[] Borrowed = { "Sneaking", "Fighting", "Climbing", "Stepping" }; // recorded on other bodies
 
         public static void AddBody(GameObject player)
         {
@@ -43,6 +43,52 @@ namespace Drawdown.EditorTools
             Limb(wren, "rightArm", animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
             Limb(wren, "leftArm", animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
             LetThingsSwing(animator);
+            AddJay(body, wren);
+        }
+
+        /// <summary>He is a skin on her bones. Blender has fitted him to them (people.py), so every grip and every seat that was measured for her is right for him.</summary>
+        static void AddJay(GameObject body, WrenBody wren)
+        {
+            var importer = (ModelImporter)AssetImporter.GetAtPath(People + "/Jay.fbx") ?? throw new System.IO.FileNotFoundException("Run ArtSource/Blender/people.py first", "Jay");
+            importer.animationType = ModelImporterAnimationType.Generic;
+            importer.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
+            importer.importAnimation = false;
+            importer.importBlendShapeNormals = ModelImporterNormals.None;
+            foreach (string part in new[] { "Jay_Body", "Jay_Head" }) Remap(importer, part, Cloth(part, part.EndsWith("Head") ? 0.26f : 0.12f));
+            Remap(importer, "Satchel", Canvas());
+            importer.SaveAndReimport();
+
+            var hers = body.GetComponentsInChildren<SkinnedMeshRenderer>().OrderByDescending(s => s.sharedMesh.blendShapeCount).ToArray();
+            var bones = new System.Collections.Generic.Dictionary<string, Transform>();
+            var rests = new System.Collections.Generic.Dictionary<string, Matrix4x4>();
+            foreach (SkinnedMeshRenderer one in hers)
+                for (int i = 0; i < one.bones.Length; i++)
+                {
+                    bones[one.bones[i].name] = one.bones[i];
+                    rests[one.bones[i].name] = one.sharedMesh.bindposes[i];
+                }
+            var his = AssetDatabase.LoadAssetAtPath<GameObject>(People + "/Jay.fbx").GetComponentsInChildren<SkinnedMeshRenderer>().OrderByDescending(s => s.sharedMesh.blendShapeCount).Select(skin =>
+            {
+                var it = new GameObject(skin.name + " (Jay)").AddComponent<SkinnedMeshRenderer>();
+                it.transform.SetParent(body.transform, false);
+                it.sharedMesh = skin.sharedMesh;
+                it.sharedMaterials = skin.sharedMaterials;
+                Matrix4x4[] rest = skin.sharedMesh.bindposes;
+                it.bones = skin.bones.Select((bone, i) =>
+                {
+                    if (!bones.TryGetValue(bone.name, out Transform same)) throw new System.InvalidOperationException("She has no " + bone.name);
+                    Vector3 apart = rest[i].inverse.GetColumn(3) - rests[bone.name].inverse.GetColumn(3);
+                    float turned = Quaternion.Angle(rest[i].rotation, rests[bone.name].rotation);
+                    if (apart.magnitude > 0.005f || turned > 1f) throw new System.InvalidOperationException($"His {bone.name} is {apart.magnitude:0.000} m and {turned:0.0} degrees away from hers");
+                    return same;
+                }).ToArray();
+                SkinnedMeshRenderer like = hers.FirstOrDefault(h => h.sharedMesh.blendShapeCount > 0 == skin.sharedMesh.blendShapeCount > 0) ?? hers[0];
+                it.rootBone = like.rootBone;
+                it.localBounds = like.localBounds;
+                it.updateWhenOffscreen = like.updateWhenOffscreen;
+                return it;
+            }).ToArray();
+            RecorderSetup.Wire(body.AddComponent<Skins>(), ("body", wren), ("hers", hers), ("his", his));
         }
 
         /// <summary>A point in one of her palms: right runs along her knuckles, forward to her fingertips.</summary>
@@ -152,6 +198,13 @@ namespace Drawdown.EditorTools
             standing.speedParameter = crouching.speedParameter = "Way";
             crouching.iKOnFeet = true; // recorded on another body, so her feet need to be told where they were
             controller.layers[0].stateMachine.defaultState = standing;
+            // Backwards, with her eyes on something. Somebody really did this, so it is not her walk played the wrong way round.
+            controller.AddParameter("Backing", AnimatorControllerParameterType.Bool);
+            var backing = Blend(controller, "Backing", ("Wren", "Idle", 0f, 1f), ("Stepping", "BackWalk", 0.66f, 1f), ("Stepping", "BackRun", 1.7f, 0.97f), ("Stepping", "BackRun", 2.7f, 1.54f));
+            backing.iKOnFeet = true;
+            Go(standing, backing, 0.16f, (AnimatorConditionMode.If, "Backing", 0f), (AnimatorConditionMode.IfNot, "Limping", 0f));
+            Go(backing, standing, 0.16f, (AnimatorConditionMode.IfNot, "Backing", 0f));
+            Go(backing, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));
             Go(standing, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));
             Go(crouching, standing, 0.28f, (AnimatorConditionMode.IfNot, "Crouching", 0f));
 
@@ -173,6 +226,7 @@ namespace Drawdown.EditorTools
             limping.speedParameterActive = true;
             limping.speedParameter = "Way";
             Go(standing, limping, 0.3f, (AnimatorConditionMode.If, "Limping", 0f));
+            Go(backing, limping, 0.3f, (AnimatorConditionMode.If, "Limping", 0f));
             Go(limping, crouching, 0.28f, (AnimatorConditionMode.If, "Crouching", 0f));
             Go(limping, standing, 0.4f, (AnimatorConditionMode.IfNot, "Limping", 0f));
             var winded = controller.layers[0].stateMachine.AddState("Winded");
@@ -281,7 +335,7 @@ namespace Drawdown.EditorTools
             return mask;
         }
 
-        static AnimationClip Clip(string file, string name) =>
+        internal static AnimationClip Clip(string file, string name) =>
             AssetDatabase.LoadAllAssetsAtPath(People + "/" + file + ".fbx").OfType<AnimationClip>().First(c => c.name == name);
 
         // ---- files from Blender ----
@@ -292,11 +346,7 @@ namespace Drawdown.EditorTools
             if (importer == null) throw new System.IO.FileNotFoundException("Run ArtSource/Blender/people.py first", model);
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            // Unity keeps the first skeleton it ever measured, so forget it and measure the one that is in the file now.
-            HumanDescription person = importer.humanDescription;
-            person.human = System.Array.Empty<HumanBone>();
-            person.skeleton = System.Array.Empty<SkeletonBone>();
-            importer.humanDescription = person;
+            FolkArt.Measure(importer);
             importer.importBlendShapeNormals = ModelImporterNormals.None;
             importer.animationCompression = ModelImporterAnimationCompression.Optimal;
             importer.animationRotationError = 0.1f;
@@ -316,7 +366,7 @@ namespace Drawdown.EditorTools
                 clip.lockRootHeightY = clip.keepOriginalPositionY = true;
                 clip.lockRootPositionXZ = clip.keepOriginalPositionXZ = !travels;
             }
-            if (Borrowed.Contains(model))
+            if (Borrowed.Contains(model) && model != "Stepping")
                 foreach (var clip in clips)
                 {
                     clip.rotationOffset = 180f;   // that library faces the other way
@@ -353,7 +403,7 @@ namespace Drawdown.EditorTools
 
         static void PrepareTextures()
         {
-            foreach (string part in new[] { "Wren_Body", "Wren_Head" })
+            foreach (string part in new[] { "Wren_Body", "Wren_Head", "Jay_Body", "Jay_Head" })
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath(People + "/" + part + "_Normal.png");
                 if (importer.textureType == TextureImporterType.NormalMap) continue;

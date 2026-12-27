@@ -60,6 +60,70 @@ def prop(name, folder, triangles, size=HALF, scale=1.0, only=None, never=(), par
     return make
 
 
+def coins(name, count, spread):
+    """A little heap: half of them silver, half of them copper. Each has a rim, a ring of beads and a star, drawn here."""
+    import bpy
+    import numpy as np
+
+    def make():
+        size = 256
+        weapons.SIZE = size
+        rng = np.random.default_rng(1987 + count)
+        v, u = np.mgrid[0:size, 0:size] / (size - 1.0)
+        x, y = (u * 2 % 1) * 2 - 1, v * 4 - 1          # the lower half of the sheet: two faces beside each other
+        r, a = np.hypot(x, y), np.arctan2(y, x)
+        height = np.clip((r - 0.86) / 0.04, 0, 1) * 1.0
+        height += 0.6 * np.clip((0.035 - np.hypot((r - 0.76), (np.mod(a + np.pi / 36, np.pi / 18) - np.pi / 36) * 0.76)) / 0.015, 0, 1)
+        star = 0.52 * np.cos(np.pi / 5) / np.cos(np.mod(a + np.pi / 2, 2 * np.pi / 5) - np.pi / 5) * (0.72 + 0.28 * np.abs(np.cos(2.5 * (a + np.pi / 2))) ** 2)
+        height += 0.8 * np.clip((star - r) / 0.06, 0, 1)
+        height[v >= 0.5] = (np.sin(u[v >= 0.5] * 700) * 0.5 + 0.5) * 0.8  # the upper half: a milled edge
+        gx, gy = np.gradient(height, axis=1) * 5.0, np.gradient(height, axis=0) * 5.0
+        n = np.dstack([-gx, -gy, np.ones_like(gx)])
+        n /= np.linalg.norm(n, axis=2, keepdims=True)
+        worn = weapons.noise(size, 9, 2) * 0.6 + weapons.noise(size, 90, 3) * 0.4
+        silver, copper = np.array([0.80, 0.79, 0.75]), np.array([0.86, 0.60, 0.30])
+        colour = np.where((u < 0.5)[:, :, None], silver, copper) * (0.62 + 0.38 * np.clip(height, 0, 1) + 0.18 * (worn - 0.5))[:, :, None]
+        rough = np.clip(0.42 - 0.20 * np.clip(height, 0, 1) + 0.25 * (worn - 0.5), 0.12, 0.8)
+        sheets = [np.clip(colour, 0, 1).astype(np.float32), (n * 0.5 + 0.5).astype(np.float32), np.dstack([np.ones_like(rough), rough, np.ones_like(rough)]).astype(np.float32)]
+
+        verts, faces, uvs = [], [], []
+        sides, wide, thick = 18, 0.036, 0.0055
+        for i in range(count):
+            t, far = i * 2.399963, spread * math.sqrt((i + 0.3) / count)
+            under = sum(1 for _ in range(1) if i % 4 == 3) * thick
+            at = Matrix.Translation((far * math.cos(t), far * math.sin(t), thick / 2 + under + 0.004 * (i % 3 == 2))) @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z") @ Matrix.Rotation(rng.uniform(-0.16, 0.16) + (0.5 if i % 7 == 6 else 0), 4, "X")
+            if i % 7 == 6:
+                at = Matrix.Translation((0, 0, 0.013)) @ at
+            left = 0.0 if rng.random() < 0.5 else 0.5
+            big = wide * (1.0 if left == 0.0 else 0.86)
+            for z, flip in ((thick / 2, False), (-thick / 2, True)):
+                ringed = [len(verts) + k for k in range(sides)]
+                for k in range(sides):
+                    b = 2 * math.pi * k / sides
+                    verts.append(tuple(at @ Matrix.Translation((big * math.cos(b), big * math.sin(b), z)).to_translation()))
+                face = [(k, (left + 0.25 + 0.245 * math.cos(2 * math.pi * k / sides), 0.25 + 0.245 * math.sin(2 * math.pi * k / sides))) for k in range(sides)]
+                if flip:
+                    face.reverse()
+                faces.append([ringed[k] for k, _ in face])
+                uvs.append([p for _, p in face])
+            top, low = len(verts) - 2 * sides, len(verts) - sides
+            for k in range(sides):
+                j = (k + 1) % sides
+                faces.append([low + k, low + j, top + j, top + k])
+                uvs.append([(left + 0.5 * k / sides, 0.55), (left + 0.5 * (k + 1) / sides, 0.55), (left + 0.5 * (k + 1) / sides, 0.95), (left + 0.5 * k / sides, 0.95)])
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(verts, [], faces)
+        layer = mesh.uv_layers.new(name="UVMap")
+        for poly, places in zip(mesh.polygons, uvs):
+            poly.use_smooth = False
+            for loop, p in zip(poly.loop_indices, places):
+                layer.data[loop].uv = p
+        it = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(it)
+        return it, sheets
+    return make
+
+
 weapons.find = find
 aged = lambda n: n.endswith("_aged")  # noqa: E731
 weapons.MADE = {
@@ -104,6 +168,11 @@ weapons.MADE = {
     "DeskLamp": prop("DeskLamp", "desk_lamp_arm_01", 2200),
     "LifeJacket": prop("LifeJacket", "life_jacket", 2200),
     "Sconce": prop("Sconce", "industrial_caged_sconce", 2400, HALF, only=lambda n: n == "industrial_caged_sconce_c"),
+    "CoinsFew": coins("CoinsFew", 5, 0.075),
+    "Coins": coins("Coins", 12, 0.14),
+    "CoinsMany": coins("CoinsMany", 30, 0.23),
+    "SupplyCrate": prop("SupplyCrate", "wooden_military_crate", 2600, FULL),
     "WatchLamp": prop("WatchLamp", "industrial_wall_lamp", 2400, HALF, less=("industrial_wall_lamp_glass",)),
 }
-weapons.main()
+if __name__ == "__main__":
+    weapons.main()

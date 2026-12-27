@@ -28,8 +28,12 @@ namespace Drawdown
         int nextHole;
         Weapon caseFrom;
 
+        [Tooltip("What a flare lays on whatever it hits.")]
+        [SerializeField] ParticleSystem flames;
+
         void Awake()
         {
+            Burning.Flames = flames;
             armed = GetComponent<Armed>();
             flash.enabled = false;
             armed.Fired += Fire;
@@ -59,12 +63,12 @@ namespace Drawdown
             float size = weapon.Is == Weapon.Kind.Shotgun ? 1.35f : weapon.Is == Weapon.Kind.Pistol ? 0.7f : 1f;
             for (int i = 0; i < 5; i++) Puff(fire, at + way * (0.02f + i * 0.055f) * size, way * 0.5f, (0.24f - i * 0.035f) * size, FlashSeconds, 1); // a tongue, not a star
             for (int i = 0; i < 6; i++) Puff(smoke, at + way * (0.05f + i * 0.09f) * size, way * Random.Range(0.5f, 2.2f) * size + Vector3.up * 0.18f + Random.insideUnitSphere * 0.2f, Random.Range(0.10f, 0.26f) * size, Random.Range(0.8f, 1.9f), 1);
-            if (weapon.Is == Weapon.Kind.Rifle)
+            if (weapon.HasABolt)
             {
                 Later(BoltAfter, hands, bolt, 0.8f);
                 caseIn = BrassAfterBolt;
             }
-            else if (weapon.Is == Weapon.Kind.Pistol) caseIn = BrassAtOnce;
+            else if (weapon.Is != Weapon.Kind.Shotgun) caseIn = BrassAtOnce;
             caseFrom = weapon;
         }
 
@@ -76,7 +80,7 @@ namespace Drawdown
             for (int i = 0; i < rounds; i++) Later(seconds * (0.36f + 0.24f * i), hands, loads[i % loads.Length], 0.9f);
             Later(seconds * 0.86f, hands, weapon.Is == Weapon.Kind.Rifle ? bolt : slide, 0.7f);
             if (weapon.Is != Weapon.Kind.Shotgun) return;
-            for (int i = weapon.Loaded; i < weapon.Can.Holds; i++) Later(0.6f + i * 0.09f, ground, brass[i % brass.Length], 0.6f);
+            for (int i = weapon.Loaded; i < Mathf.Min(weapon.Can.Holds, weapon.Loaded + 6); i++) Later(0.6f + i * 0.09f, ground, brass[i % brass.Length], 0.6f);
         }
 
         void Later(float seconds, AudioSource from, AudioClip clip, float volume) => soon.Add((Time.time + seconds, from, clip, volume));

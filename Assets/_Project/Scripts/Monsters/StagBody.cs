@@ -29,6 +29,7 @@ namespace Drawdown
         Animator moves;
         Collider[] parts;
         MaterialPropertyBlock paint;
+        readonly Slope slope = new Slope(0.55f, 0.22f);
         Stag.Mood last;
         float looks, untilCall, untilBreath = 2f, shine = EyesAtRest;
 
@@ -117,6 +118,8 @@ namespace Drawdown
 
         void LateUpdate()
         {
+            transform.localRotation = slope.Under(mind.transform, Physics.DefaultRaycastLayers & ~(1 << Townsperson.Layer), Time.deltaTime);
+
             // It follows her with its eyes, and nothing else of it moves.
             float wants = 0f;
             if (mind.State == Stag.Mood.Watching && mind.Prey != null)

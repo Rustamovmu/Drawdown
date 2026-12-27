@@ -37,6 +37,8 @@ namespace Drawdown
         const float RunsFor = 6f, RunsAtMost = 13f, FarEnough = 60f, Hurt = 0.75f;
         const float Range = 14f, Fast = 6f, CarWide = 1.9f;
         const float LooksEvery = 0.15f;
+        const float TurnsFrom = 48f, Lately = 1.1f;                             // so far round it looks without moving its feet; and seconds until it does
+        const float Slides = 9f, SlidesAtMost = 8.5f, Knocked = 0.9f, KnockedByACar = 0.55f; // metres a second (each second), and what a blow adds to it
 
         static readonly float[] Around = { 0f, 20f, -20f, 42f, -42f, 66f, -66f, 92f, -92f, 125f, -125f };
         static event Action<Animal> Bolted;
@@ -52,7 +54,7 @@ namespace Drawdown
         [SerializeField] LayerMask ground = Physics.DefaultRaycastLayers;
 
         PlayerMotor hers;
-        Vector3 home, goal, danger, way;
+        Vector3 home, goal, danger, way, thrown;
         float dt, inMood, lasts, untilLook, life, bolts = -1f;
 
         public Nature Is => Natures[(int)kind];
@@ -69,6 +71,13 @@ namespace Drawdown
         public Func<Vector3, bool> MayGo { get; set; }
         /// <summary>What it is looking at while it listens.</summary>
         public Vector3 Attention => danger;
+        /// <summary>How often it has been hit, and which way the last one went.</summary>
+        public int Hits { get; private set; }
+        public Vector3 Pushed { get; private set; }
+        /// <summary>It lives, but not as it did.</summary>
+        public bool Wounded => !Dead && life < Is.Life;
+        public LayerMask Ground => ground;
+        public float Size => size;
 
         public void Configure(Kind which, Transform her, SoundCue[] hearsNot, float asBig = 1f)
         {
@@ -102,6 +111,7 @@ namespace Drawdown
             transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
             home = at;
             life = Is.Life;
+            thrown = Pushed = Vector3.zero;
             Speed = 0f;
             bolts = -1f;
             Stride = UnityEngine.Random.value;
@@ -122,8 +132,13 @@ namespace Drawdown
 
         public void Tick(float deltaTime)
         {
-            if (deltaTime <= 0f || Dead) return;
+            if (deltaTime <= 0f) return;
             dt = deltaTime;
+            if (Dead)
+            {
+                FallOnTheWay();
+                return;
+            }
             inMood += dt;
             if (bolts >= 0f && (bolts -= dt) < 0f) Bolt(danger, false);
             if ((untilLook -= dt) <= 0f)
@@ -141,7 +156,8 @@ namespace Drawdown
                 case Mood.Strolling: Wander(); break;
                 case Mood.Listening:
                     Slow();
-                    Face(danger - transform.position, Is.Turns);
+                    // First its head, and only then its feet, if it cannot see it like that.
+                    if (inMood > Lately || Vector3.Angle(Footpath.Flat(danger - transform.position), transform.forward) > TurnsFrom * 2f) Face(danger - transform.position, Is.Turns * 0.6f);
                     if (inMood > lasts) Turn(Mood.Feeding, UnityEngine.Random.Range(6f, 16f));
                     break;
                 case Mood.Fleeing: Flee(); break;
@@ -257,6 +273,24 @@ namespace Drawdown
 
         void Slow() => Speed = Mathf.MoveTowards(Speed, 0f, Is.Gathers * 1.4f * dt);
 
+        /// <summary>Nothing that runs lies still at once.</summary>
+        void FallOnTheWay()
+        {
+            if (thrown == Vector3.zero) return;
+            thrown = Vector3.MoveTowards(thrown, Vector3.zero, Slides * dt);
+            Speed = thrown.magnitude;
+            Vector3 to = transform.position + thrown * dt;
+            Vector3 chest = transform.position + Vector3.up * (Is.Tall * size * 0.5f);
+            if (Physics.Raycast(chest, thrown, out RaycastHit wall, Is.Tall * size * 0.5f + Speed * dt, ground, QueryTriggerInteraction.Ignore) && wall.normal.y < 0.6f)
+            {
+                thrown = Vector3.zero;
+                Speed = 0f;
+                return;
+            }
+            to.y = Floor(to);
+            transform.position = to;
+        }
+
         void Go(float speed, float gathers, float stride)
         {
             Speed = Mathf.MoveTowards(Speed, speed, gathers * dt);
@@ -294,15 +328,20 @@ namespace Drawdown
         {
             if (Dead) return;
             life -= blow.Power;
+            Hits++;
+            Pushed = Footpath.Flat(blow.Way).normalized;
             if (life > 0f)
             {
                 Bolt(transform.position - Footpath.Flat(blow.Way) * 4f, true);
                 return;
             }
-            Speed = 0f;
+            bool car = blow.With == Means.Blunt || blow.With == Means.Ram;
+            thrown = Vector3.ClampMagnitude(transform.forward * Speed + Pushed * (car ? blow.Power * KnockedByACar : Knocked), SlidesAtMost);
+            Speed = thrown.magnitude;
             Turn(Mood.Dead);
             Bolted?.Invoke(this);
             Fell?.Invoke(this);
+            Bounty.Tell(kind == Kind.Deer ? Quarry.Deer : Quarry.Fox, transform.position);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

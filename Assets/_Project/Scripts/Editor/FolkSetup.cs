@@ -90,6 +90,8 @@ namespace Drawdown.EditorTools
             var person = it.AddComponent<Townsperson>();
             person.Live(calledBy, round, refuge, says);
             RecorderSetup.Wire(person, ("face", it.GetComponentsInChildren<SkinnedMeshRenderer>().First(s => s.sharedMesh.blendShapeCount > 0)));
+            person.Grows(tall > 1.6f);
+            if (tall > 1.6f) it.AddComponent<InTheRoad>().Configure(78f, 0.3f);
             var solid = it.AddComponent<CapsuleCollider>();
             solid.radius = 0.24f;
             solid.height = tall;

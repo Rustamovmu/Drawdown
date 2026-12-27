@@ -221,6 +221,7 @@ namespace Drawdown
                 if (one.Fell[i] >= 0f || (Where(flock, i) - blow.At).sqrMagnitude > Wide * Wide) continue;
                 one.Fell[i] = 0f;
                 one.Alive--;
+                Bounty.Tell(Quarry.WireBird, Where(flock, i));
                 one.Fresh = true;
                 down++;
             }

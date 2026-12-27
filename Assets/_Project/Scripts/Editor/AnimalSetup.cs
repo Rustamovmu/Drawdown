@@ -17,6 +17,7 @@ namespace Drawdown.EditorTools
     {
         const string Folder = "Assets/_Project/Art/Animals";
         const int CrowsInAFlock = 7;
+        const float Edge = 0.5f;
         const float BuckSize = 0.76f, DoeSize = 0.69f;
 
         static readonly string[] Known = { "DogBark", "Boards", "CrowCall", "FoxCall", "DeerSnort" };
@@ -57,7 +58,7 @@ namespace Drawdown.EditorTools
         static Material Painted(string name, float smoothness, Color tint)
         {
             var coat = MonsterSetup.Painted(name, smoothness, tint, Folder);
-            coat.SetFloat("_Rim", 0f); // nobody has to be afraid of a deer
+            coat.SetFloat("_Rim", Edge); // against dark trees a brown animal would be nothing but another shadow
             return coat;
         }
 
@@ -105,7 +106,9 @@ namespace Drawdown.EditorTools
             var hooves = RecorderSetup.Source("Hooves", mind.transform, 4f, 55f, 0f);
             hooves.clip = RecorderSetup.Sound("Monsters/Gallop");
             hooves.loop = hooves.playOnAwake = true;
-            Dress(mind, body, voice, hooves, "Deer_Eyes", 1.35f, ("alarm", snort), ("falls", RecorderSetup.Sound("Fighting/BodyFall1")));
+            Dress(mind, body, voice, hooves, "Deer_Eyes", 1.35f, ("alarm", snort), ("falls", RecorderSetup.Sound("Fighting/BodyFall1")), ("head", Bone("Head")),
+                ("neck", new[] { Bone("Backbone.002") }), ("ears", new[] { Bone("Head_L.001"), Bone("Head_R.001") }));
+            Measure(mind, body, Bone("Frontleg_L"), Bone("Backleg_R"));
 
             var shape = new MonsterSetup.Shape(body.GetComponentInChildren<SkinnedMeshRenderer>());
             shape.Part("Trunk", Bone("Backbone"), Bone("Hip"), Bone("Backbone.002"), "Backbone", "Hip", "Backbone.001");
@@ -123,12 +126,24 @@ namespace Drawdown.EditorTools
             var body = Body(mind, "Fox", size, wears, "Idle", "Sniff", "Walk", "Run");
             body.GetComponent<Animator>().runtimeAnimatorController = moves();
             Transform Bone(string bone) => LamplighterSetup.Bone(body, bone);
-            Dress(mind, body, RecorderSetup.Source("Voice", Bone("Head"), 5f, 120f, 0.9f), null, "Fox_Eyes", 1f, ("alarm", yelp), ("call", scream), ("falls", RecorderSetup.Sound("Fighting/BodyFall2")));
+            Dress(mind, body, RecorderSetup.Source("Voice", Bone("Head"), 5f, 120f, 0.9f), null, "Fox_Eyes", 1f, ("alarm", yelp), ("call", scream), ("falls", RecorderSetup.Sound("Fighting/BodyFall2")), ("head", Bone("Head")),
+                ("neck", new[] { Bone("Neck1"), Bone("Neck2"), Bone("Neck3") }));
+            Measure(mind, body, Bone("FrontUpperLeg.L"), Bone("BackUpperLeg.R"));
             // Small as it is, it is one thing to aim at, and one for its head.
             LamplighterSetup.Between("Trunk", Bone("Torso2"), Bone("Back").position, Bone("Neck2").position, 0.13f);
             LamplighterSetup.Between("Legs", mind.transform, mind.transform.position + new Vector3(0f, 0.12f, -0.18f), mind.transform.position + new Vector3(0f, 0.12f, 0.2f), 0.1f);
             OnlyForShots(mind);
             return mind;
+        }
+
+        /// <summary>How far apart its feet are, so that it can stand on a hill.</summary>
+        static void Measure(Animal mind, GameObject body, Transform front, Transform hind)
+        {
+            Vector3 a = mind.transform.InverseTransformPoint(front.position), b = mind.transform.InverseTransformPoint(hind.position);
+            var values = new SerializedObject(body.GetComponent<AnimalBody>());
+            values.FindProperty("half").floatValue = Mathf.Abs(a.z - b.z) * 0.5f;
+            values.FindProperty("side").floatValue = Mathf.Abs(a.x - b.x) * 0.5f;
+            values.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void Dress(Animal mind, GameObject body, AudioSource voice, AudioSource hooves, string eyes, float pitch, params (string, object)[] more)

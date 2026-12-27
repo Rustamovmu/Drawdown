@@ -18,7 +18,7 @@ namespace Drawdown
         const string Calls = "CALL SOMETHING";
         static string Waits => Fingers.On ? "TOUCH THE GHOST, AND CHOOSE WHO SHALL COME." : "PRESS TAB, AND CHOOSE WHO SHALL COME.";
         const int Most = 5, Loads = 6, Bandages = 2;
-        const float LiesFor = 5f, Aside = 5f, HearsBetter = 1.3f, WalksFaster = 1.25f;
+        const float LiesFor = 5f, Aside = 5f, HearsBetter = 1.3f, WalksFaster = 1.25f, Bells = 10f;
 
         static readonly (string name, string how)[] Guests =
         {
@@ -28,7 +28,7 @@ namespace Drawdown
             ("THE MOSS GIANT", "WHEN ITS FISTS STICK, HIT ITS BACK HARD. THREE TIMES."),
             ("THE TENANT", "IT IS IN THE HOUSE. CUT IT WHILE LIGHT FALLS ON IT."),
             ("THE ECHO", "RECORD IT, PLAY IT ITS OWN VOICE, AND STRIKE."),
-            ("THE LAMPLIGHTER", "NOTHING KILLS IT. THROW IT A SOUND, AND GET AWAY."),
+            ("THE LAMPLIGHTER", "ONLY THE BELL GUN HURTS HIM. SHOOT HIS LAMP OUT FIRST."),
             ("THE WIRE BIRDS", "SHOOT INTO THEM UNTIL SO FEW ARE LEFT THAT THEY GO."),
             ("THREE DEER", "AIM WHERE THE NECK BEGINS. ONE SHOT WITH THE RIFLE."),
             ("A FOX", "ONE SHOT, IF YOU ARE FAST. EVERY NOISE DRIVES IT AWAY."),
@@ -86,7 +86,9 @@ namespace Drawdown
             foreach (IHunter one in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).OfType<IHunter>().ToArray()) ((MonoBehaviour)one).gameObject.SetActive(false);
             woods.SendAway();
             armed.Own(Weapon.Kind.Pistol, Weapon.Of(Weapon.Kind.Pistol).Holds);
-            foreach (Weapon one in armed.Rack) armed.Own(one.Is, one.Can.Holds);
+            foreach (Weapon one in armed.Rack)
+                if (one.Made == Weapon.Make.Plain) armed.Own(one.Is, one.Can.Holds);
+                else if (!one.Hers) one.Receive(one.Can.Holds);
             wake.Shore = stand;
             goal.Hint = Calls;
             goal.Aim(Waits, null);
@@ -184,6 +186,7 @@ namespace Drawdown
                 broken = false;
             }
             if (it.TryGetComponent(out Tenant tenant)) tenant.Called = true;
+            if (it.TryGetComponent(out Lamplighter tall)) tall.Harden(Bells);
             it.SetActive(true);
             // And what it does once it is awake.
             if (it.TryGetComponent(out Drowned drowned)) drowned.Sharpen(HearsBetter, WalksFaster);
@@ -265,6 +268,7 @@ namespace Drawdown
             if (it == null) return false;
             if (who == Guest.Dogs) return it.GetComponentInChildren<Pack>().Beaten;
             if (who == Guest.Echo) return broken;
+            if (who == Guest.Lamplighter) return it.GetComponent<Lamplighter>().Fallen;
             return it.GetComponent<IMortal>() is IMortal one && one.Dead;
         }
 
@@ -287,7 +291,7 @@ namespace Drawdown
         void Refill()
         {
             foreach (Weapon one in armed.Rack)
-                if (one.Hers && !one.Can.Swings && one.Spare < one.Can.Holds * Loads) one.Find(0, one.Can.Holds * Loads - one.Spare);
+                if (one.Hers && !one.Can.Swings && !one.Endless && one.Spare < one.Can.Holds * Loads) one.Find(0, one.Can.Holds * Loads - one.Spare);
             if (wounds.Bandages < Bandages) wounds.Restore(wounds.Level, Bandages);
         }
     }

@@ -138,6 +138,7 @@ namespace Drawdown
             spots = new Spots(wren.transform, eyes, crossing, solid, dice) { Rider = wren.GetComponent<Rider>() };
 
             foreach (Townsperson one in FindObjectsByType<Townsperson>(FindObjectsInactive.Include, FindObjectsSortMode.None)) one.gameObject.SetActive(false); // they have shut their doors
+            foreach (Guard one in Guard.All.ToArray()) one.gameObject.SetActive(false); // and nobody pays the men for a night like this
             Scattered.Change(large, Plan.Large);
             Scattered.Change(small, Plan.Small);
             var armed = wren.GetComponent<Armed>();

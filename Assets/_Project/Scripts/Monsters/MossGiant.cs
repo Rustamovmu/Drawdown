@@ -9,7 +9,7 @@ namespace Drawdown
     /// walks along the one way that is wide enough for it, strikes where it heard something, listens, and goes back to bed.
     /// When it has struck, its fists are stuck for a moment and its back stands open. Three good hits there, and it is a hill for ever.
     /// </summary>
-    public class MossGiant : MonoBehaviour, ITakesAHit, IHunter, IMortal, IUnmarked
+    public class MossGiant : MonoBehaviour, ITakesAHit, IHunter, IMortal, IUnmarked, IRammed, IHunted
     {
         public enum Mood { Sleeping, Stirring, Rising, Walking, Smashing, Listening, GoingHome, LyingDown, Open, Dying, Dead }
 
@@ -38,7 +38,8 @@ namespace Drawdown
         readonly Collider[] touched = new Collider[24];
         Rider rider;
         Quaternion bed = Quaternion.identity;
-        float dt, inMood, disturbed, attention, speed, felt;
+        const float GetsThrough = 0.35f, Hastens = 1.5f;        // when it is one of the ten
+        float dt, inMood, disturbed, attention, speed, felt, skin = 1f;
         bool landed;
 
         public event Action Caught;
@@ -58,6 +59,11 @@ namespace Drawdown
                 return near * (State == Mood.Stirring || State == Mood.LyingDown ? 0.45f : 1f);
             }
         }
+
+        public bool Hunted => skin > 1f;
+        public bool Fallen => Dead;
+        public float Life => Dead ? 0f : Mathf.Clamp01(1f - (Hurts + felt / GoodHit) / Bears);
+        public void Harden(float times) => skin = times;
 
         public bool Dead => State >= Mood.Dying;
         public bool Unmarked => Dead;
@@ -121,7 +127,7 @@ namespace Drawdown
             inMood = 0f;
             landed = false;
             if (mood == Mood.Rising || mood == Mood.LyingDown || mood == Mood.Smashing || mood == Mood.Dying) Progress = 0f;
-            if (mood == Mood.Open) felt = 0f;
+            if (mood == Mood.Open && !Hunted) felt = 0f;
             if (mood == Mood.Sleeping) disturbed = attention = 0f;
             if (hill != null) hill.SetActive(mood <= Mood.Stirring || mood == Mood.Dead);
         }
@@ -156,7 +162,7 @@ namespace Drawdown
                     Progress = Mathf.Lerp(Stuck / SmashesFor, 1f, (inMood - OpenFor) / PullsOut);
                     if (inMood < OpenFor + PullsOut) break;
                     attention = 0f;
-                    Turn(Mood.Listening);
+                    Turn(Hunted ? Mood.Walking : Mood.Listening);
                     break;
                 case Mood.Dying:
                     Progress = Mathf.Clamp01(inMood / DiesFor);
@@ -189,10 +195,43 @@ namespace Drawdown
             if (State == Mood.Listening || State == Mood.GoingHome) Turn(Mood.Walking);
         }
 
+        public bool There => !Dead && State > Mood.Rising;
+
+        public bool Rammed(Blow blow)
+        {
+            if (blow.Power < GoodHit || Hunted)
+            {
+                Struck(blow);
+                return false;
+            }
+            Hurts++;
+            Wounded?.Invoke(blow.At);
+            if (Hurts >= Bears) End();
+            else
+            {
+                attention = 1f;
+                Goal = blow.At;
+                Turn(Mood.Walking);
+            }
+            return false;
+        }
+
         /// <summary>It is stone and earth. It only feels where that came from, unless its back is open.</summary>
         public void Struck(Blow blow)
         {
             if (Dead) return;
+            if (Hunted)
+            {
+                if (blow.With == Means.Fist || State <= Mood.Rising) return;
+                bool soft = State == Mood.Open && Vector3.Dot(Footpath.Flat(blow.Way).normalized, transform.forward) >= FromBehind;
+                felt += blow.Power * (soft ? 1f : GetsThrough) / skin;
+                if (felt < GoodHit) return;
+                felt -= GoodHit;
+                Hurts++;
+                Wounded?.Invoke(blow.At);
+                if (Hurts >= Bears) End();
+                return;
+            }
             if (State == Mood.Open)
             {
                 if (blow.With == Means.Fist || Vector3.Dot(Footpath.Flat(blow.Way).normalized, transform.forward) < FromBehind) return;
@@ -220,6 +259,7 @@ namespace Drawdown
             Hunters.Rests(this);
             Died?.Invoke(this);
             Mortals.End(this);
+            Bounty.Tell(Quarry.Giant, transform.position);
         }
 
         /// <summary>It lies where it always lay, and will not get up again.</summary>
@@ -234,6 +274,11 @@ namespace Drawdown
 
         void GoToTheSound()
         {
+            if (Hunted)
+            {
+                After();
+                return;
+            }
             float along = Nearest(transform.position, out _), there = Nearest(Goal, out Vector3 closest);
             Vector3 left = Footpath.Flat(Goal - transform.position);
             bool inReach = left.magnitude < Reaches + 0.4f;
@@ -245,6 +290,44 @@ namespace Drawdown
             speed = Mathf.MoveTowards(speed, 0f, 3f * dt);
             if (Footpath.Flat(Goal - closest).magnitude > FromItsWay) Turn(Mood.Listening); // the trees are too thick for it there
             else if (Face(Goal, Turns)) Turn(Mood.Smashing);
+        }
+
+        /// <summary>One of the ten goes wherever she goes. Only what people have built is in its way.</summary>
+        void After()
+        {
+            Goal = prey.position;
+            Vector3 left = Footpath.Flat(Goal - transform.position);
+            if (left.magnitude < Reaches + 0.4f)
+            {
+                speed = Mathf.MoveTowards(speed, 0f, 3f * dt);
+                if (Face(Goal, Turns * Hastens)) Turn(Mood.Smashing);
+                return;
+            }
+            Vector3 to = left.normalized;
+            foreach (float aside in Aside)
+            {
+                Vector3 one = Quaternion.Euler(0f, aside, 0f) * to;
+                if (Built(one)) continue;
+                to = one;
+                break;
+            }
+            Walk(transform.position + to * Mathf.Min(left.magnitude, 6f), WalkSpeed * Hastens);
+        }
+
+        static readonly float[] Aside = { 0f, 25f, -25f, 50f, -50f, 80f, -80f, 110f, -110f };
+        static readonly RaycastHit[] ahead = new RaycastHit[12];
+
+        /// <summary>A house or a wall. Trees, cars and fences do not stop it.</summary>
+        bool Built(Vector3 way)
+        {
+            int count = Physics.SphereCastNonAlloc(transform.position + Vector3.up * 2.6f, 1.1f, way, ahead, 4.5f, ground, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider one = ahead[i].collider;
+                if (one.attachedRigidbody != null || one.transform.IsChildOf(transform) || one.CompareTag("Player") || Forest.Here != null && Forest.Here.IsTrunk(one) || ahead[i].normal.y > 0.7f) continue;
+                return true;
+            }
+            return false;
         }
 
         void GoHome()

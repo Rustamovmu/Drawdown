@@ -150,12 +150,46 @@ namespace Drawdown.Tests
             UntilItIsThere();
             Lamp(tenant.transform.position + new Vector3(0.4f, 2.2f, 0.4f));
             Vector3 at = tenant.transform.position;
-            Go(20f);
+            Go(9f);
             Assert.AreEqual(at, tenant.transform.position);
             Assert.AreEqual(0, caught);
             home.Lamps[0].intensity = 0f;
             Go(2f);
             Assert.AreNotEqual(at, tenant.transform.position, "it does not notice that the light is gone");
+        }
+
+        /// <summary>A lamp that hangs over it and that she does not see from where she is would hold it for ever, and she would only wait.</summary>
+        [Test]
+        public void UnderALampThatSheDoesNotSeeItTriesFromAnotherSide()
+        {
+            Map(doorAway: true);
+            UntilItIsThere();
+            Lamp(tenant.transform.position + new Vector3(0.4f, 2.2f, 0.4f));
+            home.Lamps[0].range = 3.4f;
+            Vector3 at = tenant.transform.position;
+            Go(8f);
+            Assert.AreEqual(at, tenant.transform.position, "it is lit and moves");
+            Go(8f);
+            Assert.AreNotEqual(Mood.Here, tenant.Now, "it stands under that lamp for ever");
+            Go(240f, () => caught > 0);
+            Assert.AreEqual(1, caught);
+        }
+
+        /// <summary>What she looks at does not vanish.</summary>
+        [Test]
+        public void UnderALampThatSheLooksAtItStaysWhereItIs()
+        {
+            Map(doorAway: true);
+            UntilItIsThere();
+            Lamp(tenant.transform.position + new Vector3(0.4f, 2.2f, 0.4f));
+            Vector3 at = tenant.transform.position;
+            wren.position = new Vector3(at.x - 1.5f, 0f, at.z - Mathf.Sign(at.z) * 0.2f);
+            eyes.position = wren.position + Vector3.up * 1.5f;
+            eyes.rotation = Quaternion.LookRotation(at + Vector3.up * 1.2f - eyes.position);
+            Physics.SyncTransforms();
+            Go(30f);
+            Assert.AreEqual(Mood.Here, tenant.Now);
+            Assert.AreEqual(at, tenant.transform.position);
         }
 
         [Test]

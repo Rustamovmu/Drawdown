@@ -104,6 +104,7 @@ namespace Drawdown.EditorTools
             it.transform.SetParent(parent, false);
             it.transform.position = Object.FindFirstObjectByType<Home>().transform.position; // it is never there before somebody has come in
             var mind = it.AddComponent<Tenant>();
+            it.AddComponent<InTheRoad>().Configure(30f, 0.5f);
             var boards = RecorderSetup.Cue("Boards", "A BOARD, CREAKING", 6f, Takes("Tenant/Boards", 4));
             mind.Configure(wren.transform, Camera.main.transform, boards, null, null);
 
@@ -215,6 +216,7 @@ namespace Drawdown.EditorTools
             var it = new GameObject("Drowned dog " + number);
             it.transform.SetParent(parent, false);
             var mind = it.AddComponent<Hound>();
+            it.AddComponent<InTheRoad>().Configure(45f, 0.45f);
             var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Folder + "/Hound.fbx"), it.transform);
             model.transform.localScale *= 0.92f + 0.05f * (number % 4);
             var animator = model.TryGetComponent(out Animator there) ? there : model.AddComponent<Animator>();

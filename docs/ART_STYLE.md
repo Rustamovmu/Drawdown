@@ -20,6 +20,7 @@ Since 24 December 2026 the town is no longer painted. Every surface is a photo s
 - **Every piece knows what it is made of.** `kit.py` gives each board, shingle and brick a material (wood, bare wood, shingle, brick, rock, concrete, enamel, rust, cloth, soil or plain) and lays its grain along the longest side. The number travels in the vertex alpha, and the painted colour in the vertex colour still says what paint it wore. A new part needs `with m.made_of(BRICKS):` around it if the colour does not already say so.
 - **The ground is scanned too.** `Ground.shader` mixes two scans, lays each one twice at different angles so the eye never finds the repeat, and puts puddles in the hollows and leaves along the kerbs. `Earth()` in `GreyboxStreetBuilder.cs` says which scans a kind of ground uses.
 - **The sky is a photograph** of a real evening. `Sky.shader` melts it into the mist near the ground and puts it out as Low Town comes. The sun in the game stands where the sun in the photo stands, so shadows, puddles and sky agree.
+- **What shines mirrors the sky that stands there.** `ArtSource/Materials/mirrored_sky.py` makes it from the same photos, with the numbers of `Sky.shader`. Turn or brighten the sky, and this has to run again. `SkyTests` notices.
 - **Glass has a smoothness of 0.97, never 0.95.** Whatever shines mirrors one of several copies of the sky, and only the first is sharp. 0.95 lies exactly half way between the first two, so each machine decides for itself: clear on a Mac, misted over on a phone.
 - **Pack the photos again** with `ArtSource/Materials/make_surfaces.py` and `make_ground.py`. The downloads themselves are not in the repository.
 - **Keep it affordable.** Drawdown > Measure frame cost prints what a frame costs. At 1920 x 1080 on an M3 Pro the street took 7 ms before the forest. The limit is 16.
@@ -29,6 +30,7 @@ Since 24 December 2026 the town is no longer painted. Every surface is a photo s
 `Land.cs` is the only place that knows the shape of the ground. Ground, forest, buildings, poles and (later) cars all ask it, so they cannot disagree. To move a house, change its line in `Land.Plots` and rebuild the street.
 
 - **Forest.** Real scanned plants from Poly Haven, made light in `ArtSource/Blender/forest.py`: up to 12,700 triangles close by, a fifth of that from 22 m, and one of eight pictures from 60 m. Nothing is stored in the scene; `Forest.cs` works out every place from the land and a few fixed numbers.
+- **Eyes get used to the dark.** Two and a half seconds under trees, and there is twice as much light to see by and less mist. Nobody can aim at what they cannot see. `TwoSkies.cs`
 - **Low sun, deep shade.** Trees are dark olive with orange edges. The forest floor is needles and ferns, open ground is tired yellow grass.
 - **Buildings are hollow.** `country.py` has a `House` with a real wall thickness, openings and rooms. A lit window is a room with a lamp in it, not a yellow square. Doors that can be entered stand open.
 - **Nothing shines through a corner.** Where a room is only one skin thick, as under the dam, every wall, floor and ceiling runs on 6 cm behind its neighbour. Two that end on the same line let the sky through as small bright dots.
@@ -74,6 +76,7 @@ A real person among painted houses, so she is painted a little too: her textures
 
 - **Her body and her walk** come from Microsoft Rocketbox, where the motions were recorded from real people. The crouch comes from Quaternius. `people.py` prepares both.
 - **Speed follows the recording.** She walks at 1.7 m/s, runs at 5 and sneaks at 1, because those are the speeds her feet really move at. If a speed changes in `MovementSettings`, change the matching clip speed in `WrenSetup`, or her shoes will skate.
+- **Steps backwards** are recorded too, from 100STYLE (CC BY 4.0). `steps.py` cuts them out, straightens them and gives them her bones. With a gun up her hips turn as far as hips do, her feet step the rest of the way, and her waist turns back to what she aims at.
 - **On top of the recording** she plants each shoe on whatever is under it, holds the recorder by its handle, looks towards sounds, and blinks. Her ponytail and satchel swing. All of that is in `WrenBody.cs`.
 - **The satchel** is ours: canvas, leather straps, and a rolled map that is too long for it.
 
@@ -142,12 +145,28 @@ What people know from the shooters on their phones is right, so it is done their
 - **Rounds and bandages are taken in passing.** A weapon she has to want.
 - **How far it is stands under her goal,** not at the ring. The ring is often at the end of the road, just where the words of the others stand.
 - **Pictures are buttons.** The small map opens the large one, the weapon in the corner is touched for the next weapon, the tape for the next tape.
-- **Whatever she drives has the same four arrows,** forwards and backwards for the left thumb, left and right for the other. A thumb may slide from one to its partner. On a bicycle and in the boat pushing further up means all her strength, as it does on foot. Rowing with all her strength is loud, so it never happens by itself.
+- **Whatever she drives has the same four arrows,** left and right for the left thumb, forwards and backwards for the other. The player asked for it that way round. A thumb may slide from one to its partner. On a bicycle and in the boat pushing further up means all her strength, as it does on foot. Rowing with all her strength is loud, so it never happens by itself.
 - **The camera comes round behind whatever she sits in, at once,** and stays so far back that all of it is in the picture (8.8 m for a car, 5.6 m for the boat). Seen from the front, right would be left. Whoever looks round themselves keeps their view.
+- **Every button can be moved.** SETTINGS, MOVE THE BUTTONS: drag one where the thumb likes it, make it larger or smaller, make it fainter, or put everything back. The words beside a button go to the side that has room.
 - **Getting out while it rolls** slows it down first. Touching an arrow means she has thought better of it.
 - **Nothing narrower than nine millimetres on a phone,** and nothing on anything else, on a long phone, a wide screen and a tablet. `FingersTests` measures it.
 
 `FingerPlan.cs` says which buttons there are and where. Keys and gamepads do what they always did; only the camera behind whatever she sits in is the same for everybody.
+
+## Coins, machines and crates
+
+- **Whatever falls leaves coins,** a few for a crow, a handful for a hound, a heap for the big ones. Some lie about in the open. She takes them in passing, also from a car.
+- **The pistol never runs dry.** It still has to be loaded. Every other gun lives from boxes that are there again after a while, from crates, and from the machines.
+- **A machine looks like 1987:** cream and brown steel, a lamp behind the front, no neon and no floating letters. It stands with its back to a wall, hums, and time stands still while she chooses.
+- **On the map** a machine is a ring in a ring, a crate a small green ring. The goal and the weapons keep their colours.
+
+## When a car hits something
+
+- **Speed decides,** as it does in real life. Below walking pace nothing happens. From there on it is dents and noise, and at full speed into a wall the car is a wreck that still limps.
+- **What gives way flies:** a bicycle, a bin, a sign, a grown person, a hound. **What is heavier stands:** a wall, a thick tree, the stag, the hill. Trees thinner than 27 cm break and lie where they fall.
+- **One sees it on the car:** the sheet metal is pushed in where it was hit, steam comes from under the bonnet, later dark smoke. It pulls worse, and slower. A workshop makes it whole again for nothing.
+- **Monsters are hurt by it** like by any other blow, and it is loud: everything near hears it.
+- **Grown people** jump aside if they have half a second. If not they are thrown over, lie there, get up, swear and run home. Nobody dies of it. **Children and the dog are never hit:** they see every car coming, and it goes round them.
 
 ## The map
 
@@ -322,12 +341,14 @@ A computer that stays below 40 pictures a second gets the next lower one by itse
 
 **A phone shows 30 pictures a second, evenly, until the player asks for 60** (FRAME RATE in the settings). A thumb feels each one that comes sooner, but so does the hand that holds the phone: a Galaxy S22 Ultra stays at 36 degrees with 30, and has 43 after six minutes with 60. With 60 the picture gives way when the phone cannot keep up, never the pace.
 
+**A phone draws fewer lines than its glass has, and makes the picture larger.** At 30 pictures a second on Medium and High it does that with care (FSR by AMD, which is part of Unity), so that needles, grass and edges stay edges. At 60, and on Low, there is no time for it, and the picture is simply pulled larger. `Choices.Fit` decides, `PhoneInTheStreetTests` checks it.
+
 ## Water, leaves and smoke
 
 - **The lake is a dark mirror.** It shows the dam, the jetty, the drowned roofs and the lanterns, broken up by the waves. `Mirror.cs` draws the town a second time from under the water, at half size, without shadows, without what would be tiny and without houses more than 100 m away on land. It sleeps when nobody can see water. The pools on the drained lakebed use the same picture.
 - **Light nets only where a lamp or the sun reaches a shallow bottom.** 64 pictures that repeat without a seam, made by `ArtSource/Materials/make_light_nets.py`.
 - **Cloth lets light through.** Curtains and awnings glow when a lamp or the sun is behind them, and a curtain in a lit window glows by itself: amber here, green in Low Town. `kit.py` writes into the vertex alpha which curtains hang before a lamp.
-- **What hunts has a thin edge of light** when a lamp stands behind it, and none in the dark. People and animals have none.
+- **What hunts has a thin edge of light** when a lamp stands behind it, and none in the dark. People have none. A deer or a fox has a faint one, or against dark trees it would be nothing but another shadow.
 - **Maples are the only strong colour in the woods.** They stand in gardens and where the firs let light in, one of them half bare. `maple.py` grows them in Blender out of scanned leaves.
 - **Leaves fall where maples are,** more of them in a gust, and lie on whatever is under them. Running feet and wheels stir them up. `Breeze.cs` is the one wind for leaves, smoke and mist.
 - **Smoke means somebody is home.** Empty houses have cold chimneys.
@@ -342,6 +363,7 @@ Deer, foxes and crows were here before the town and do not care about its story.
 - **They run from everything that hunts,** not only from her. A herd that breaks out of the trees is a warning nobody had to write down.
 - **When one runs, all run,** each a moment after the other.
 - **Calm colours.** The fox is a dull red brown and not orange: the evening light does the rest.
+- **They know what they stand on and what they hear.** No recording can. On a slope they stand as the slope does, they lean into a bend, their head turns to a sound before their feet do, a hit throws them aside, a wounded one limps, and one that is hit at a run falls on the way. `AnimalBody.cs` and `Slope.cs`. The pack and the stag use the same footing.
 - **They can be hunted.** A deer takes one rifle shot or two from the pistol, a fox one. They fall and lie there. There is no blood and no trophy, and no points for it.
 - **A shot at a deer is still a dinner bell.** The meat is free, the noise is not.
 - They stay out of the yards and out of the lake, and there are none in Low Town.
@@ -366,6 +388,37 @@ One night, from ten until six, as often as one likes. Everything it needs has a 
 - The night is dark blue and not black: the moon hangs over the lake, the wet street shows it, and lamps and windows do the rest. Towards six it gets light behind the ridge.
 - The screen has one new thing, a small clock drawn in pencil with the time in words, and six numbers that go out.
 - **What is left is a photograph:** the clock on a workbench, the night's stamps on its dial, a note in her hand, and the office's stamp. It goes to the player's own pictures, and nowhere else.
+
+## Ten levels
+
+Ten things to hunt beside the story, one after the other. The story does not need them and does not wait for them.
+
+- **The map says where, and three short rows say which.** Nothing points at it in the world.
+- **Every level leaves a gun nobody sells.** They are old and worn, never shining. The last one has barrels cast from what was left of the chapel's bell, and nothing else hurts the Lamplighter.
+- **Who can be shot and who cannot is easy to see.** The only people one fights are grown, masked and in the dark uniform of the Water Authority, and they stand by a burning drum. The town's own people never look like that.
+
+## Coins
+
+- **Coins are for whatever comes down,** and more for what is harder. They ring once and jump into a small sign in the corner.
+- The machines that sell are the town's own vending machines, with their light and their hum. What they sell stands behind the glass.
+- The pistol never runs dry, so nobody is ever left with nothing.
+
+## What a car does
+
+- **How fast decides everything.** A scratch costs nothing, a wall at full speed nearly everything.
+- Whoever is hit flies over the hood and aside, clear of the car. Grown people get up again, a bicycle does not. Children and the dog are never hit.
+- Steel keeps the shape of what it ran into: the bumper bends, and the hood buckles. White steam comes first and dark smoke later, so one can tell from outside how long a car will last.
+- Thin things give way: meters, mailboxes, road signs, lamp posts and young trees. Thick ones do not.
+
+## Rooms
+
+- **Somebody lives or works in every room,** and one can tell who before they are met. A cup stands where it was last used.
+- Four wallpapers, three rugs and a sheet of posters are drawn for this town, with its own names on them and nobody else's. The furniture is free and scanned, and painted darker where it was too new.
+- Nothing stands in the way from one door to the next.
+
+## Wren and Jay
+
+Two of the same age, and the same evening. They differ in looks, name and voice, and in nothing that decides anything. Jay wears a faded football shirt with a number on it, knee-long shorts and sandals, and carries the same recorder and the same bag.
 
 ## Main Street and the ring road
 
@@ -401,4 +454,6 @@ Models are generated by the scripts in `ArtSource/Blender`, saved as editable `.
 - `animals.py` builds the deer and the fox on their downloaded bones and paints their coats, and `animal_sounds.py` cuts the fox, the crows, the tins and the steel.
 - `ArtSource/Materials/make_maple_leaves.py` adds the maple leaves to the forest's pictures, and `maple.py` grows the trees. Both run after `forest.py`. `AutumnSetup.cs` hangs up the smoke, the leaves, the fireflies and the mist.
 - `watch.py` builds the key post, the key and its lamp, and `watch_photo.py` photographs the clock on the workbench. `make_watch_dial.py` prints its dial, and `night_sounds.py` mixes the lock, the ticking, the owls and the air. `NightSetup.cs` looks for a place at every address and hangs a post there.
+- `furniture.py` thins a hundred free models for the rooms, and `ArtSource/Materials/make_insides.py` draws the wallpapers, the rugs and the posters. `Furnish` in `PlacesSetup.cs` sets them down, and they sleep when nobody is near.
+- `vending.py` builds the machine that sells, and `special_sounds.py`, `money_sounds.py` and `flames.py` make the shots, the coins and the fire.
 - `gun_club.py` builds the shelter, the sign, the rails, the tins, the plates and the targets. `RangeSetup.cs` puts them on the ground.

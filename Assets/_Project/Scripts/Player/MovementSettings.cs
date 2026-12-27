@@ -10,6 +10,12 @@ namespace Drawdown
         public float walkSpeed = 1.7f;
         public float runSpeed = 5f;
         public float crouchSpeed = 1f;
+        [Tooltip("With a stick pushed almost to its ring. A little push is still a walk.")]
+        public float jogSpeed = 3.2f;
+        [Tooltip("While she looks along a weapon, and when she hurries as well.")]
+        public float aimSpeed = 2.3f, aimHurrySpeed = 3.5f;
+        [Tooltip("Shares of that to the side, and backwards.")]
+        public float sideways = 0.93f, backwards = 0.76f;
         public float acceleration = 14f;
         public float dodgeSpeed = 6.4f;
 

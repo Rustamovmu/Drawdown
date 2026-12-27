@@ -47,9 +47,10 @@ namespace Drawdown.Tests
             yield return Load();
         }
 
-        protected IEnumerator Load()
+        /// <param name="again">Not when the game itself has just done it.</param>
+        protected IEnumerator Load(bool again = true)
         {
-            SceneManager.LoadScene("PellLake_Street");
+            if (again) SceneManager.LoadScene("PellLake_Street");
             yield return null;
             yield return null;
             Find();

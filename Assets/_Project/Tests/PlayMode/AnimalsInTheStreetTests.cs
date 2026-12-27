@@ -116,11 +116,134 @@ namespace Drawdown.Tests
                 Assert.IsTrue(skin.enabled);
                 Assert.AreEqual(one.transform.position.y, skin.bounds.min.y, 0.35f, one.name + " floats");
                 float tall = skin.bounds.size.y;
-                if (one.Which == Animal.Kind.Deer) Assert.That(tall, Is.InRange(0.8f, 2.1f), one.name);
+                if (one.Which == Animal.Kind.Deer) Assert.That(tall, Is.InRange(0.8f, 2.4f), one.name); // on a slope the box round it is a little higher than it is
                 else Assert.That(tall, Is.InRange(0.3f, 0.75f), one.name);
                 Assert.Greater(one.GetComponentsInChildren<Collider>().Length, 1, one.name + " cannot be hit");
                 Assert.IsTrue(one.GetComponentsInChildren<Collider>().All(c => c.isTrigger), "nobody stumbles over it");
             }
+        }
+
+        // ---- like something that lives ----
+
+        /// <summary>High above her, where nothing else is. What is far away does not take the trouble.</summary>
+        Transform Hill(float steep)
+        {
+            var hill = GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
+            hill.name = "Hill";
+            hill.localScale = new Vector3(120f, 1f, 120f);
+            hill.SetPositionAndRotation(wren.transform.position + Vector3.up * 58f, Quaternion.Euler(-steep, 0f, 0f));
+            Physics.SyncTransforms();
+            return hill;
+        }
+
+        IEnumerator On(Transform hill, Animal one, float yaw)
+        {
+            woods.SendAway();
+            one.gameObject.SetActive(true);
+            one.MayGo = null;
+            foreach (Animator moves in one.GetComponentsInChildren<Animator>()) moves.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            one.Lives(hill.position + hill.up * 0.5f, yaw);
+            yield return null;
+        }
+
+        static Vector3 Nose(Animal one) => one.GetComponentInChildren<AnimalBody>().Nose;
+
+        [UnityTest]
+        public IEnumerator OnAHillTheyStandAsTheHillIs([Values(0f, 90f, 215f)] float yaw)
+        {
+            Transform hill = Hill(18f);
+            foreach (Animal one in new[] { woods.Deer[0], woods.Foxes[0] })
+            {
+                yield return On(hill, one, yaw);
+                yield return Wait(1.2f);
+                Assert.Less(Vector3.Angle(one.GetComponentInChildren<Animator>().transform.up, hill.up), 6f, one.name + " stands in the hill with one end and in the air with the other");
+            }
+            Object.Destroy(hill.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator ItLooksRoundAtWhatItHasHeardBeforeItTurns()
+        {
+            Transform plain = Hill(0f);
+            Animal deer = woods.Deer[0];
+            yield return On(plain, deer, 0f);
+            yield return Wait(0.2f);
+            var cue = ScriptableObject.CreateInstance<SoundCue>();
+            Vector3 from = deer.transform.position + new Vector3(18f, 1f, 6f);
+            WorldSound.Make(new WorldSound(cue, 0, from, 22f));
+            Assert.AreEqual(Animal.Mood.Listening, deer.State);
+            yield return Wait(0.7f);
+            Assert.Less(Vector3.Angle(Flatly(Nose(deer)), Flatly(from - deer.transform.position)), 40f, "it looks somewhere else");
+            Object.Destroy(cue);
+            Object.Destroy(plain.gameObject);
+        }
+
+        static Vector3 Flatly(Vector3 way) => Vector3.ProjectOnPlane(way, Vector3.up);
+
+        [UnityTest]
+        public IEnumerator ABulletThatDoesNotEndItThrowsItsNeckAside()
+        {
+            Transform plain = Hill(0f);
+            Animal deer = woods.Deer[0];
+            yield return On(plain, deer, 0f);
+            yield return Wait(0.2f);
+            deer.Struck(new Blow(deer.transform.position, Vector3.forward, 0.1f, Means.Shot));
+            yield return Wait(2f);
+            float usual = 0f, thrown = 0f;
+            float Aside() => Vector3.Dot(Nose(deer), deer.transform.right);
+            for (float t = 0f; t < 1f; t += Step)
+            {
+                usual = Mathf.Max(usual, Aside());
+                yield return null;
+            }
+            deer.Struck(new Blow(deer.transform.position, deer.transform.right, 0.6f, Means.Shot));
+            Assert.IsFalse(deer.Dead);
+            for (float t = 0f; t < 0.35f; t += Step)
+            {
+                thrown = Mathf.Max(thrown, Aside());
+                yield return null;
+            }
+            Assert.Greater(thrown - usual, 0.15f, "it does not even feel it");
+            Object.Destroy(plain.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator WhoeverIsHitAtARunFallsOnTheWay()
+        {
+            Transform plain = Hill(0f);
+            foreach (Animal one in new[] { woods.Deer[0], woods.Foxes[0] })
+            {
+                yield return On(plain, one, 0f);
+                one.Struck(new Blow(one.transform.position, Vector3.forward, 0.01f, Means.Shot));
+                yield return Wait(1.6f);
+                Assert.Greater(one.Speed, 5f, "it does not run");
+                one.Struck(new Blow(one.transform.position, one.transform.right, 9f, Means.Shot));
+                Assert.IsTrue(one.Dead);
+                Vector3 fell = one.transform.position;
+                yield return Wait(1.5f);
+                float went = Flat(one.transform.position - fell);
+                Assert.That(went, Is.InRange(1.2f, 7f), one.name + " stops as if it had run into a wall, or it never stops");
+                Vector3 lies = one.transform.position;
+                yield return Wait(0.5f);
+                Assert.Less(Flat(one.transform.position - lies), 0.05f, "it still slides");
+            }
+            Object.Destroy(plain.gameObject);
+        }
+
+        /// <summary>Nobody can aim at what they cannot see.</summary>
+        [UnityTest]
+        public IEnumerator UnderTheTreesHerEyesGetUsedToTheDark()
+        {
+            float Light() => RenderSettings.ambientEquatorColor.linear.grayscale;
+            float street = Light();
+            GoTo(Woods);
+            yield return Wait(0.3f);
+            Assert.Less(Light(), street * 1.4f, "all at once");
+            yield return Wait(4f);
+            Assert.That(Light(), Is.InRange(street * 1.7f, street * 2.4f), "it stays as dark as it was, or it is day in there");
+            GoTo(new Vector2(0f, 8f));
+            yield return Wait(4f);
+            Assert.AreEqual(street, Light(), street * 0.03f, "and on the road it is too bright");
         }
 
         [UnityTest]

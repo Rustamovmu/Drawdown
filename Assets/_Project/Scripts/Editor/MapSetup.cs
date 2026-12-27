@@ -54,14 +54,21 @@ namespace Drawdown.EditorTools
             var words = Line("Goal", 216f, 17f, RecorderSetup.Bone, beside + 60f, 560f);
 
             const float signs = 226f, meaning = beside + 45f;
-            var you = Arrow(dark.transform, new Vector2(signs, 130f), 26f);
+            var you = Arrow(dark.transform, new Vector2(signs, 134f), 26f);
             you.name = "Sign: her";
-            Line("Sign 1", 130f, 15f, RecorderSetup.Bone, meaning).Words = "YOU, AND WHERE YOU LOOK";
-            Ring(dark.transform, "Sign: goal", new Vector2(signs, 88f), 26f, RecorderSetup.Mustard);
-            Line("Sign 2", 88f, 15f, RecorderSetup.Bone, meaning).Words = "WHERE YOU WANT TO GO";
-            Ring(dark.transform, "Sign: weapon", new Vector2(signs, 46f), 20f, new Color32(0xD8, 0x4A, 0x38, 0xFF));
-            var rings = Line("Sign 3", 46f, 15f, RecorderSetup.Bone, meaning);
+            Line("Sign 1", 134f, 15f, RecorderSetup.Bone, meaning).Words = "YOU, AND WHERE YOU LOOK";
+            Ring(dark.transform, "Sign: goal", new Vector2(signs, 104f), 26f, RecorderSetup.Mustard);
+            Line("Sign 2", 104f, 15f, RecorderSetup.Bone, meaning).Words = "WHERE YOU WANT TO GO";
+            Ring(dark.transform, "Sign: weapon", new Vector2(signs, 74f), 20f, new Color32(0xD8, 0x4A, 0x38, 0xFF));
+            var rings = Line("Sign 3", 74f, 15f, RecorderSetup.Bone, meaning);
             rings.Words = MapPage.Weapons;
+            Coin(dark.transform, "Sign: machine", new Vector2(signs, 44f), 22f);
+            Line("Sign 4", 44f, 15f, RecorderSetup.Bone, meaning).Words = "MACHINES THAT TAKE COINS";
+            Ring(dark.transform, "Sign: crate", new Vector2(signs, 14f), 15f, Rounds);
+            Line("Sign 5", 14f, 15f, RecorderSetup.Bone, meaning).Words = "CRATES WITH ROUNDS";
+            var hunted = Prey(dark.transform, "Sign: hunted", new Vector2(signs, -16f), 24f);
+            var huntedMeans = Line("Sign 6", -16f, 15f, RecorderSetup.Bone, meaning);
+            huntedMeans.Words = "WHAT YOU HUNT";
 
             HandLettering Key(string key, float y, float wide = 100f)
             {
@@ -88,7 +95,7 @@ namespace Drawdown.EditorTools
             hands.spatialBlend = 0f;
             hands.ignoreListenerPause = true;
             var map = screen.AddComponent<PaperMap>();
-            RecorderSetup.Wire(map, ("all", dark), ("page", page), ("goalWords", words), ("closerWords", closer), ("cornerWords", corner), ("moveKeys", moveKeys), ("moveWords", move), ("ringWords", rings), ("forKeys", forKeys.ToArray()), ("forFingers", new[] { close.gameObject }), ("close", close.rectTransform), ("cornerRow", cornerRow),
+            RecorderSetup.Wire(map, ("all", dark), ("page", page), ("goalWords", words), ("closerWords", closer), ("cornerWords", corner), ("moveKeys", moveKeys), ("moveWords", move), ("hunted", new[] { hunted.gameObject, huntedMeans.gameObject }), ("ringWords", rings), ("forKeys", forKeys.ToArray()), ("forFingers", new[] { close.gameObject }), ("close", close.rectTransform), ("cornerRow", cornerRow),
                 ("wren", wren.GetComponent<PlayerInputReader>()), ("goal", goal), ("hands", hands), ("unfold", RecorderSetup.Sound("Story/Unfold")));
             return map;
         }
@@ -119,10 +126,19 @@ namespace Drawdown.EditorTools
                 name.rectTransform.localRotation = Quaternion.Euler(0f, 0f, place.Turned);
                 return name;
             }).ToArray();
+            RectTransform[] Hidden(int many, System.Func<int, RectTransform> make) => Enumerable.Range(0, many).Select(i =>
+            {
+                var one = make(i);
+                one.gameObject.SetActive(false);
+                return one;
+            }).ToArray();
+            var crates = Hidden(small ? 8 : 26, i => Ring(window, "Crate " + (i + 1), Vector2.zero, ring * 0.72f, Rounds));
+            var shops = Hidden(small ? 4 : 12, i => Coin(window, "Machine " + (i + 1), Vector2.zero, ring * 1.1f));
             var goal = Ring(window, "Where she wants to go", Vector2.zero, ring * 1.9f, RecorderSetup.Mustard);
+            var prey = Prey(window, "What she hunts", Vector2.zero, ring * 1.9f);
             var arrow = Arrow(window, Vector2.zero, ring * 1.7f);
             var page = window.gameObject.AddComponent<MapPage>();
-            RecorderSetup.Wire(page, ("paper", paper), ("names", names), ("arrow", arrow), ("goal", goal), ("rings", rings), ("ringNames", kinds));
+            RecorderSetup.Wire(page, ("paper", paper), ("names", names), ("arrow", arrow), ("goal", goal), ("prey", prey), ("rings", rings), ("ringNames", kinds), ("shops", shops), ("crates", crates));
             var settings = new UnityEditor.SerializedObject(page);
             settings.FindProperty("small").boolValue = small;
             settings.ApplyModifiedPropertiesWithoutUndo();
@@ -142,7 +158,26 @@ namespace Drawdown.EditorTools
             return words;
         }
 
-        static RectTransform Ring(Transform parent, string name, Vector2 at, float wide, Color colour)
+        static readonly Color Rounds = new Color32(0x3F, 0x5E, 0x3A, 0xFF), Gold = new Color32(0xB0, 0x76, 0x12, 0xFF);
+
+        /// <summary>A ring in a ring: a coin.</summary>
+        static RectTransform Coin(Transform parent, string name, Vector2 at, float wide)
+        {
+            var coin = Ring(parent, name, at, wide, Gold);
+            Ring(coin, "Rim of " + name, Vector2.zero, wide * 0.45f, Gold);
+            return coin;
+        }
+
+        /// <summary>A thick red ring with a dot in it, like something one aims at.</summary>
+        internal static RectTransform Prey(Transform parent, string name, Vector2 at, float wide)
+        {
+            var sign = Ring(parent, name, at, wide, Red);
+            Ring(sign, "Inside " + name, Vector2.zero, wide * 0.6f, Red);
+            Ring(sign, "Middle of " + name, Vector2.zero, wide * 0.2f, Red);
+            return sign;
+        }
+
+        internal static RectTransform Ring(Transform parent, string name, Vector2 at, float wide, Color colour)
         {
             var ring = RecorderSetup.Panel(name, parent, at, new Vector2(wide, wide * 0.94f));
             var drawn = ring.gameObject.AddComponent<RingDrawn>();

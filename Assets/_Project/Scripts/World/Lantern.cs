@@ -10,8 +10,8 @@ namespace Drawdown
 
         public void Struck(Blow blow)
         {
-            if (blow.With == Means.Fist || mind.State == Lamplighter.Mood.Dark) mind.Struck(blow);
-            else mind.LampOut();
+            if (blow.With == Means.Fist || blow.With == Means.Bell || mind.State == Lamplighter.Mood.Dark) mind.Struck(blow);
+            if (blow.With != Means.Fist) mind.LampOut();
         }
     }
 }

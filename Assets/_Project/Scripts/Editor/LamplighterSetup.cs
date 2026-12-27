@@ -38,6 +38,7 @@ namespace Drawdown.EditorTools
             it.transform.SetParent(parent, false);
             it.transform.SetPositionAndRotation(Rounds[2], Quaternion.Euler(0f, 180f, 0f));
             var mind = it.AddComponent<Lamplighter>();
+            it.AddComponent<InTheRoad>().Configure(160f, 0.5f, 50f);
             mind.Configure(wren.transform, step, Rounds);
 
             var model = PellLakeArt.PlaceAnimated(Model, it.transform, "Idle", "Walk", "Hunt", "Listen", "Search");
@@ -221,6 +222,15 @@ namespace Drawdown.EditorTools
                 WrenSetup.Go(walking, state, clip == "Take" ? 0.15f : 0.45f, (AnimatorConditionMode.Equals, "Mood", (float)mood));
                 WrenSetup.Go(state, walking, 0.35f, (AnimatorConditionMode.NotEqual, "Mood", (float)mood));
             }
+            // Whoever is dead does not get up again.
+            var machine = controller.layers[0].stateMachine;
+            var falling = machine.AddState("Fall");
+            falling.motion = PellLakeArt.Clip(Model, "Fall");
+            var dies = machine.AddAnyStateTransition(falling);
+            dies.AddCondition(AnimatorConditionMode.Equals, (float)Lamplighter.Mood.Dead, "Mood");
+            dies.duration = 0.2f;
+            dies.hasExitTime = false;
+            dies.canTransitionToSelf = false;
             EditorUtility.SetDirty(controller);
             return controller;
         }

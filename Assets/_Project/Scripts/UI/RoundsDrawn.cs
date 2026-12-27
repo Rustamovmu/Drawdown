@@ -9,11 +9,19 @@ namespace Drawdown
     {
         [SerializeField] Color brass = new Color32(0xE0, 0xAE, 0x4C, 0xFF), tip = new Color32(0xB4, 0x6A, 0x3C, 0xFF), shell = new Color32(0xB2, 0x3A, 0x2C, 0xFF);
 
+        /// <summary>More than this are not drawn. Of a gun that holds sixty, each stands for some.</summary>
+        public const int Most = 10;
+
         Weapon.Kind kind;
         int full = -1, holds;
 
         public void Show(Weapon.Kind which, int loaded, int room)
         {
+            if (room > Most)
+            {
+                loaded = Mathf.CeilToInt(loaded * (float)Most / room);
+                room = Most;
+            }
             if (which == kind && loaded == full && room == holds) return;
             kind = which;
             full = loaded;

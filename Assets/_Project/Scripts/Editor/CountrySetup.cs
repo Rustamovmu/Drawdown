@@ -81,13 +81,7 @@ namespace Drawdown.EditorTools
             Poles(parent, Land.Roads.First(r => r.Name == "Ridge road"), 18f, 14f, 1f, "RidgeLines");
             Poles(parent, Land.Roads.First(r => r.Name == "North shore road"), 40f, 20f, -1f, "ShoreLines");
 
-            // The dam road runs along the drop for its last stretch.
-            for (float d = damRoad.Length - 78f; d < damRoad.Length - 12f; d += 4f)
-            {
-                var (at, along) = On(damRoad, d);
-                Vector3 left = new Vector3(-along.z, 0f, along.x);
-                PellLakeArt.Place("GuardRail", parent, Stand(at + left * (damRoad.Width * 0.5f + 0.8f)), Mathf.Atan2(-left.x, -left.z) * Mathf.Rad2Deg);
-            }
+            GuardRail(parent, damRoad, damRoad.Length - 80f, damRoad.Length - 12f); // it runs along the drop for its last stretch
 
             float At(Land.Road road, float x, float z) => Nearest(road, new Vector2(x, z));
             Sign(parent, "WelcomeSign", county, At(county, -430f, -70f), 5.2f, 1f);
@@ -105,7 +99,7 @@ namespace Drawdown.EditorTools
             Sign(parent, "SignStop", ridge, ridge.Length - 6f, 1.7f, 1f);
             Sign(parent, "SignDamRoad", county, Nearest(county, new Vector2(131f, -56f)), 1.9f, 1f);
             Sign(parent, "SignStop", damRoad, 7f, 1.7f, -1f);
-            PellLakeArt.Place("SignStop", parent, new Vector3(-6.3f, GreyboxStreetBuilder.GroundY(-27.5f), -27.5f), 0f);
+            PlacesSetup.GivesWay(PellLakeArt.Place("SignStop", parent, new Vector3(-6.3f, GreyboxStreetBuilder.GroundY(-27.5f), -27.5f), 0f));
 
             foreach (var (name, side) in new[] { ("Holt cabin", 5f), ("Marsh house", -5f), ("Kline house", 5f), ("Trailer park", 8f), ("Trailer park", 8.6f), ("Trailer park", 9.2f) })
             {
@@ -115,8 +109,60 @@ namespace Drawdown.EditorTools
                 Vector3 towards = new Vector3(plot.Centre.x - at.x, 0f, plot.Centre.y - at.z);
                 Vector3 across = new Vector3(along.z, 0f, -along.x);
                 if (Vector3.Dot(across, towards) < 0f) across = -across;
-                PellLakeArt.Place("Mailbox", parent, Stand(at + across * (road.Width * 0.5f + 1f)), Mathf.Atan2(-across.x, -across.z) * Mathf.Rad2Deg);
+                PlacesSetup.GivesWay(PellLakeArt.Place("Mailbox", parent, Stand(at + across * (road.Width * 0.5f + 1f)), Mathf.Atan2(-across.x, -across.z) * Mathf.Rad2Deg));
             }
+        }
+
+        /// <summary>
+        /// Four metres at a time, end to end on the left of a road. It begins out in the grass, so that nobody gets behind it by mistake.
+        /// What stops a car is one smooth wall without a corner: with a wall for each piece it would catch on an edge at every joint.
+        /// </summary>
+        static void GuardRail(Transform parent, Land.Road road, float from, float to)
+        {
+            const float Piece = 4f, Bends = 9f; // metres, and degrees for each of the pieces in the grass
+            var ends = new List<Vector3>();
+            for (float d = from; d < to + 0.1f; d += Piece)
+            {
+                var (at, along) = On(road, d);
+                ends.Add(Stand(at + new Vector3(-along.z, 0f, along.x) * (road.Width * 0.5f + 0.8f)));
+            }
+            Vector3 away = ends[0] - ends[1];
+            away.y = 0f;
+            for (int i = 0; i < 4; i++) ends.Insert(0, Stand(ends[0] + (away = Quaternion.Euler(0f, Bends, 0f) * away.normalized) * Piece));
+
+            for (int i = 1; i < ends.Count; i++)
+            {
+                Vector3 along = ends[i] - ends[i - 1], front = Front(along);
+                var piece = PellLakeArt.Place("GuardRail", parent, (ends[i - 1] + ends[i]) * 0.5f, 0f);
+                piece.transform.rotation = Quaternion.LookRotation(front, Vector3.Cross(along, front)) * piece.transform.rotation;
+                piece.transform.localScale = new Vector3(along.magnitude / Piece, 1f, 1f);
+                Object.DestroyImmediate(piece.GetComponent<Collider>());
+            }
+            GreyboxStreetBuilder.Group("Guard rail", parent).gameObject.AddComponent<MeshCollider>().sharedMesh = PellLakeArt.Keep(Wall(Bodywork.Eased(ends, 4f)), "GuardRailWall");
+        }
+
+        /// <summary>To the right of whoever goes this way.</summary>
+        static Vector3 Front(Vector3 along) => Vector3.Cross(Vector3.up, along).normalized;
+
+        /// <summary>As thick and as high as the rail with its posts, from end to end, closed all round.</summary>
+        static Mesh Wall(List<Vector3> feet)
+        {
+            var around = new[] { new Vector2(0.08f, -0.4f), new Vector2(0.08f, 0.75f), new Vector2(-0.16f, 0.75f), new Vector2(-0.16f, -0.4f) }; // in front and up, clockwise
+            var corners = new List<Vector3>();
+            var faces = new List<int>();
+            for (int i = 0; i < feet.Count; i++)
+            {
+                Vector3 front = Front(feet[Mathf.Min(i + 1, feet.Count - 1)] - feet[Mathf.Max(i - 1, 0)]);
+                corners.AddRange(around.Select(p => feet[i] + front * p.x + Vector3.up * p.y));
+                for (int side = 0; i > 0 && side < 4; side++)
+                {
+                    int a = i * 4 - 4 + side, b = i * 4 - 4 + (side + 1) % 4;
+                    faces.AddRange(new[] { a, b, a + 4, b, b + 4, a + 4 });
+                }
+            }
+            int last = corners.Count - 4;
+            faces.AddRange(new[] { 0, 2, 1, 0, 3, 2, last, last + 1, last + 2, last, last + 2, last + 3 });
+            return new Mesh { vertices = corners.ToArray(), triangles = faces.ToArray() };
         }
 
         /// <summary>Along one side of a road (1 is on the right), with the wires between them. Birds like them.</summary>
@@ -152,7 +198,8 @@ namespace Drawdown.EditorTools
             var (at, along) = On(road, distance);
             along *= way;
             Vector3 right = new Vector3(along.z, 0f, -along.x);
-            PellLakeArt.Place(model, parent, Stand(at + right * (road.Width * 0.5f + beside)), Mathf.Atan2(-along.x, -along.z) * Mathf.Rad2Deg);
+            var sign = PellLakeArt.Place(model, parent, Stand(at + right * (road.Width * 0.5f + beside)), Mathf.Atan2(-along.x, -along.z) * Mathf.Rad2Deg);
+            if (model != "WelcomeSign") PlacesSetup.GivesWay(sign); // that one stands on stones
         }
 
         static Vector3 Stand(Vector3 at) => new Vector3(at.x, Land.Drawn(at.x, at.z), at.z);

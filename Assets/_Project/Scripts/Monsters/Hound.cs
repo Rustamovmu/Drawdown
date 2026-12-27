@@ -7,7 +7,7 @@ namespace Drawdown
     /// One of the drowned dogs. It runs with the others and does what they do, until it is its turn to leap.
     /// If it misses, it lies on its side for a moment, and then nearly anything is enough.
     /// </summary>
-    public class Hound : MonoBehaviour, ITakesAHit, IHoldsOn, IMortal
+    public class Hound : MonoBehaviour, ITakesAHit, IHoldsOn, IMortal, IRammed
     {
         public enum Mood { Away, Running, Circling, Crouching, Leaping, Holding, Sprawled, Dead }
 
@@ -24,7 +24,8 @@ namespace Drawdown
         Pack pack;
         Struggle struggle;
         Vector3 leaps;
-        float dt, inMood, lasts, life, far, slides;
+        const float Falters = 0.35f;
+        float dt, inMood, lasts, life, far, slides, felt;
         int round = 1;
         bool bit;
 
@@ -47,6 +48,10 @@ namespace Drawdown
         public event Action<Hound> Died;
 
         internal void Joins(Pack others) => pack = others;
+
+        /// <summary>So many times what others of its kind can bear.</summary>
+        internal float Skin { get; set; } = 1f;
+        internal float Life => Dead ? 0f : Mathf.Clamp01(life / Bears);
 
         /// <summary>It is there, a long way off.</summary>
         internal void Comes(Vector3 at, int side)
@@ -243,13 +248,24 @@ namespace Drawdown
 
         // ---- it is hit ----
 
+        public bool There => !Dead && Now != Mood.Away;
+
+        public bool Rammed(Blow blow)
+        {
+            Struck(blow);
+            return true;
+        }
+
         public void Struck(Blow blow)
         {
             if (Dead || Now == Mood.Away) return;
             bool lies = Now == Mood.Sprawled;
             Vector3 push = Footpath.Flat(blow.Way).normalized;
-            if (lies && blow.Power >= Enough) life = 0f;
-            else if (blow.With != Means.Fist) life -= blow.Power;
+            float hurts = blow.With == Means.Fist ? 0f : blow.Power / Skin;
+            if (lies && blow.Power >= Enough) life = Skin > 1f ? life - hurts * 1.5f : 0f;
+            else life -= hurts;
+            if (life > 0f && Skin > 1f && (felt += hurts) < Falters && Now != Mood.Leaping && Now != Mood.Holding) return;
+            felt = 0f;
             if (life > 0f)
             {
                 if (Now == Mood.Holding) struggle?.Over();
@@ -267,6 +283,7 @@ namespace Drawdown
             Died?.Invoke(this);
             pack.Lost();
             Mortals.End(this);
+            Bounty.Tell(Quarry.Hound, transform.position);
         }
     }
 }

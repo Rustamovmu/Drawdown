@@ -27,6 +27,7 @@ import places  # noqa: E402
 import den  # noqa: E402
 import places_kit  # noqa: E402
 import recorder  # noqa: E402
+import vending  # noqa: E402
 import watch  # noqa: E402
 
 
@@ -289,7 +290,7 @@ def streetlamp():
 
 
 MODELS = {"wren_house": wren_house, "bait_shop": bait_shop, "streetlamp": streetlamp, **houses.MODELS, **landmarks.MODELS, **old_pell.MODELS, **low_town.MODELS,
-          **dog.MODELS, **recorder.MODELS, **country.MODELS, **main_street.MODELS, **places.MODELS, **den.MODELS, **refill.MODELS, **gun_club.MODELS, **watch.MODELS}
+          **dog.MODELS, **recorder.MODELS, **country.MODELS, **main_street.MODELS, **places.MODELS, **den.MODELS, **refill.MODELS, **gun_club.MODELS, **watch.MODELS, **vending.MODELS}
 
 
 def preview(path, distance, height):
@@ -358,7 +359,8 @@ def main():
     forget_where(fbx)
     if ob.name in places_kit.NOTES:  # where its doors, panes and lamps are
         with open(fbx[:-4] + ".json", "w") as f:
-            json.dump(places_kit.NOTES[ob.name], f, indent=0, sort_keys=True)
+            covers = [mat.name for mat in ob.data.materials][6:]  # the first six are in every model
+            json.dump({**places_kit.NOTES[ob.name], **({"covers": covers} if covers else {})}, f, indent=0, sort_keys=True)
     print("[Drawdown] %s: %d triangles, size %s m, fbx %d KB" % (ob.name, tris, size, os.path.getsize(fbx) // 1024))
 
 

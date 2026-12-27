@@ -112,8 +112,18 @@ namespace Drawdown.EditorTools
                 spot.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
                 return spot;
             }
-            GameObject Of<T>() where T : Component => Object.FindFirstObjectByType<T>().gameObject;
+            var samples = Samples();
+            var birds = NeighbourSetup.AtTheClub(root, wren, Line, Object.FindFirstObjectByType<Crossing>());
+            RecorderSetup.Wire(club, ("wren", wren.GetComponent<PlayerMotor>()), ("wake", Object.FindFirstObjectByType<WakeOnTheShore>()), ("woods", Object.FindFirstObjectByType<Wildlife>()),
+                ("samples", samples), ("birds", birds), ("wire", Spot("The middle of the wire", At(PolesX, (PolesAt[0] + PolesAt[1]) * 0.5f, 6.8f), 0f)), ("house", house),
+                ("stand", Spot("Where she stands", At(292f, 2f, 0.2f), 0f)), ("far", Spot("The far end", At(282f, 55f), 180f)),
+                ("rounds", new[] { (266f, 50f), (302f, 54f), (303f, 9f), (264f, 10f) }.Select((p, i) => Spot("Corner " + (i + 1), At(p.Item1, p.Item2), 0f)).ToArray()), ("tins", tins.ToArray()));
+        }
 
+        /// <summary>One of each, in the order of the guests at the club. They are copied, and never used themselves.</summary>
+        internal static GameObject[] Samples()
+        {
+            GameObject Of<T>() where T : Component => Object.FindFirstObjectByType<T>().gameObject;
             var samples = new GameObject[(int)GunClub.Guest.Birds];
             samples[(int)GunClub.Guest.Drowned] = Object.FindObjectsByType<Drowned>(FindObjectsSortMode.None).OrderBy(d => d.name).First().gameObject;
             samples[(int)GunClub.Guest.Dogs] = Object.FindFirstObjectByType<Pack>().transform.parent.gameObject;
@@ -122,12 +132,7 @@ namespace Drawdown.EditorTools
             samples[(int)GunClub.Guest.Tenant] = Of<Tenant>();
             samples[(int)GunClub.Guest.Echo] = Of<Echo>();
             samples[(int)GunClub.Guest.Lamplighter] = Of<Lamplighter>();
-
-            var birds = NeighbourSetup.AtTheClub(root, wren, Line, Object.FindFirstObjectByType<Crossing>());
-            RecorderSetup.Wire(club, ("wren", wren.GetComponent<PlayerMotor>()), ("wake", Object.FindFirstObjectByType<WakeOnTheShore>()), ("woods", Object.FindFirstObjectByType<Wildlife>()),
-                ("samples", samples), ("birds", birds), ("wire", Spot("The middle of the wire", At(PolesX, (PolesAt[0] + PolesAt[1]) * 0.5f, 6.8f), 0f)), ("house", house),
-                ("stand", Spot("Where she stands", At(292f, 2f, 0.2f), 0f)), ("far", Spot("The far end", At(282f, 55f), 180f)),
-                ("rounds", new[] { (266f, 50f), (302f, 54f), (303f, 9f), (264f, 10f) }.Select((p, i) => Spot("Corner " + (i + 1), At(p.Item1, p.Item2), 0f)).ToArray()), ("tins", tins.ToArray()));
+            return samples;
         }
 
         /// <summary>The list, and beside it how each one dies.</summary>

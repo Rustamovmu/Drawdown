@@ -17,6 +17,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Lino
+    second: {fileID: 2100000, guid: f34723ca2f71e4d2aa31dbdf358f02e6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: NeonBlue
     second: {fileID: 2100000, guid: 5151b6aa058df4d109b7e9d8e208f570, type: 2}
   - first:
@@ -34,6 +39,36 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Painted
     second: {fileID: 2100000, guid: d29ab841d6fb44210bb7b794aae7feda, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Paper1
+    second: {fileID: 2100000, guid: 6200330ccde224e2494693bc51ce7992, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Paper2
+    second: {fileID: 2100000, guid: 859177b75c5c94a31947b3f680c54020, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Paper4
+    second: {fileID: 2100000, guid: d72b3d5b005b840d6b26c8acc1c8c3dc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RugBlue
+    second: {fileID: 2100000, guid: 14a8083cacef44fc4bd3b2277195c073, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RugBrown
+    second: {fileID: 2100000, guid: 2afe543fa2ab74d799e29c0cbc76a407, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RugRed
+    second: {fileID: 2100000, guid: 5ad9cd80603374787beaf21d914597f0, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

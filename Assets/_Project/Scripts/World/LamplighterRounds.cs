@@ -23,7 +23,19 @@ namespace Drawdown
 
         void Awake() => Unroll();
 
-        bool upTheStreet;
+        bool upTheStreet, gone;
+
+        /// <summary>It has been killed, or it walks somewhere else tonight.</summary>
+        public bool Gone
+        {
+            get => gone;
+            set
+            {
+                if (gone == value) return;
+                gone = value;
+                if (enabled && !upTheStreet) lamplighter.gameObject.SetActive(!gone);
+            }
+        }
 
         public Transform Lamplighter => lamplighter.transform;
 
@@ -31,6 +43,7 @@ namespace Drawdown
         public void WalkUpTheStreet()
         {
             upTheStreet = true;
+            lamplighter.gameObject.SetActive(true);
             oldPellMap.enabled = false;
             lowTownMap.enabled = true;
             // He is already under the third lamp when it catches, and that is the first they see of him.
@@ -42,6 +55,7 @@ namespace Drawdown
             upTheStreet = false;
             Unroll();
             lamplighter.BeginRounds(oldPell, oldPell.Length / 2);
+            lamplighter.gameObject.SetActive(!gone);
         }
 
         void Update()

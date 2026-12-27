@@ -89,6 +89,7 @@ namespace Drawdown
                 burning = Guttering;
                 if (creaks.Length > 0) voice.PlayOneShot(creaks[Random.Range(0, creaks.Length)]);
             }
+            if (mind.Fallen) return;
             recoil.Tick(deltaTime, mind.State == Lamplighter.Mood.Reeling ? HangsBack : 0f);
             recoil.Bend(back, mind.Pushed == Vector3.zero ? -mind.transform.forward : mind.Pushed, BendsBy);
         }
@@ -123,7 +124,7 @@ namespace Drawdown
 
         void Burn()
         {
-            bool dark = mind.State == Lamplighter.Mood.Dark;
+            bool dark = mind.State == Lamplighter.Mood.Dark || mind.Fallen;
             if (!dark && lit == 0f) burning = FlaresUp;
             lit = Mathf.MoveTowards(lit, dark ? 0f : 1f, (dark ? GoesOut : CatchesFire) * Time.deltaTime);
             float near = mind.Nearness;

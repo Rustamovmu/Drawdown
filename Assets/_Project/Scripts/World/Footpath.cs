@@ -114,6 +114,9 @@ namespace Drawdown
 
         public void Forget() => corners = new Vector3[0];
 
+        /// <summary>No map has told it the way, so whoever walks has to look for himself what stands in it.</summary>
+        public bool Straight => corners.Length < 2;
+
         /// <summary>Open country: the maps of today's streets have ended. Nobody walks round anything there, and nothing holds them.</summary>
         public static bool Beyond(Vector3 at) => !On(at, out _, out bool any) && any;
 

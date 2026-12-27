@@ -236,12 +236,25 @@ namespace Drawdown.Tests
             foreach (Vector2 screen in Screens)
             {
                 Vector2 On(FingerKey key) => FingerPlan.For(Driving()).Single(b => b.Key == key).On(screen);
-                Assert.Less(On(FingerKey.Gas).x, screen.x * 0.3f, "the left thumb goes and stops");
+                Assert.Greater(On(FingerKey.Gas).x, screen.x * 0.8f, "the right thumb goes and stops");
                 Assert.AreEqual(On(FingerKey.Gas).x, On(FingerKey.Brake).x, 1f);
                 Assert.Greater(On(FingerKey.Gas).y, On(FingerKey.Brake).y);
-                Assert.Greater(On(FingerKey.Left).x, screen.x * 0.6f, "the right one steers");
+                Assert.Less(On(FingerKey.Right).x, screen.x * 0.33f, "the left one steers");
                 Assert.AreEqual(On(FingerKey.Left).y, On(FingerKey.Right).y, 1f);
                 Assert.Greater(On(FingerKey.Right).x, On(FingerKey.Left).x);
+            }
+        }
+
+        /// <summary>The running figure stands over the arrow for forwards then, and a thumb that slides up to it must not get out or ring the bell.</summary>
+        [Test]
+        public void OverTheArrowForwardsThereIsRoomForAllHerStrength()
+        {
+            foreach (Vector2 screen in Screens)
+            {
+                var shown = FingerPlan.For(Driving(true)).ToArray();
+                Vector2 figure = FingerPlan.Strength(shown.Single(b => b.Key == FingerKey.Gas), screen);
+                Assert.Greater(figure.y, shown.Single(b => b.Key == FingerKey.Gas).On(screen).y + 75f + 42f, "it lies on the arrow");
+                foreach (var one in shown) Assert.Greater(Vector2.Distance(figure, one.On(screen)), 42f + one.Wide * 0.5f + 8f, $"{one.Key} on {screen}");
             }
         }
 
@@ -293,7 +306,7 @@ namespace Drawdown.Tests
             {
                 RectInt[] edges = Phone.Edges(Mathf.RoundToInt(screen.x * dots), Mathf.RoundToInt(screen.y * dots));
                 bool Hers(float x, float y) => edges.Any(e => e.Contains(new Vector2Int(Mathf.RoundToInt(x * dots), Mathf.RoundToInt((screen.y - y) * dots)))); // a phone counts downwards
-                var stick = new ThumbStick { Middle = FingerPlan.For(Driving()).Single(b => b.Key == FingerKey.Gas).On(screen) - Vector2.up * 100f };
+                var stick = new ThumbStick { Middle = new Vector2(225f, 205f) };
                 for (float up = justInside; up < stick.Sign.y + 60f; up += 20f) Assert.IsTrue(Hers(justInside, up), $"beside the stick, {up} up, on {screen}");
                 foreach (FingerPlan.Situation now in Everything())
                     foreach (FingerPlan.Button one in FingerPlan.For(now).Where(b => b.Corner.y == 0f)) // those at the top are only touched

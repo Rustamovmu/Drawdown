@@ -18,6 +18,7 @@ namespace Drawdown
         const float Tap = 0.25f, HasStopped = 0.15f; // seconds
         const float Steadies = 0.6f; // a thumb is not as exact as a mouse, so it slows down over what she could hit
         const float Passes = 1.4f; // metres
+        const float Walks = 0.7f;  // up to here a stick means walking, and all the way to its ring she jogs
 
         /// <summary>What the player prefers: 1 is what it was made for.</summary>
         public static float LookSpeed { get; set; } = 1f;
@@ -28,6 +29,8 @@ namespace Drawdown
         Rider rider;
         Armed armed;
         readonly AimHelp help = new AimHelp();
+        readonly OwnTrigger own = new OwnTrigger();
+        readonly ViewFollows follows = new ViewFollows();
         Transform view;
         InputActionMap map;
         InputAction move, look, run, crouch, interact, jump;
@@ -37,7 +40,7 @@ namespace Drawdown
         Struggle struggle;
         Torch torch;
         bool crouching, runsOn, ranOn;
-        float pressedFor, stoodFor;
+        float pressedFor, stoodFor, looked;
 
         /// <summary>
         /// Whoever plays with fingers has a button less to look for: rounds and bandages within her reach she takes in passing.
@@ -57,6 +60,7 @@ namespace Drawdown
             InputAxis axis = orbit.HorizontalAxis;
             axis.Value = Mathf.DeltaAngle(0f, yaw);
             orbit.HorizontalAxis = axis;
+            follows.Forget();
         }
 
         public void Configure(InputActionAsset inputActions, CinemachineOrbitalFollow orbitCamera)
@@ -150,11 +154,24 @@ namespace Drawdown
                 if (carrier != null) UseRecorder(carrier.Recorder);
                 return;
             }
-            bool runs = Runs(move.ReadValue<Vector2>());
+            Vector2 way = move.ReadValue<Vector2>();
+            bool runs = Runs(way);
+            Follow(way);
             Move(runs);
-            motor.Tick(move.ReadValue<Vector2>(), runs, crouching, orbit.HorizontalAxis.Value, Time.deltaTime);
+            motor.Tick(follows.Stick, runs, crouching, follows.From, Time.deltaTime);
             if (armed != null) UseWeapon(runs);
             if (carrier != null) UseRecorder(carrier.Recorder);
+        }
+
+        /// <summary>A hand on the mouse turns the picture itself. A thumb that walks has enough to do.</summary>
+        void Follow(Vector2 way)
+        {
+            InputDevice from = move.activeControl?.device;
+            InputAxis yaw = orbit.HorizontalAxis;
+            float turns = follows.Follow(way, looked, motor.Facing.HasValue || !(from is FingerPad || from is Gamepad), yaw.Value, Time.deltaTime);
+            yaw.Value = yaw.ClampValue(yaw.Value + turns);
+            orbit.HorizontalAxis = yaw;
+            motor.Brisk = from is FingerPad || from is Gamepad ? Mathf.InverseLerp(Walks, 1f, way.magnitude) : 0f;
         }
 
         /// <summary>Something holds her. Every key she would fight with helps.</summary>
@@ -188,12 +205,10 @@ namespace Drawdown
 
         void Move(bool runs)
         {
-            Vector2 way = move.ReadValue<Vector2>();
-            float yaw = orbit.HorizontalAxis.Value;
             bool low = crouch.WasPressedThisFrame();
             if (dodge.WasPressedThisFrame() || low && runs)
             {
-                if (motor.Dodge(way, yaw)) crouching = false; // and if she cannot just now, she runs on
+                if (motor.Dodge(follows.Stick, follows.From)) crouching = false; // and if she cannot just now, she runs on
             }
             else if (low) crouching = !crouching;
             if (jump.WasPressedThisFrame())
@@ -203,6 +218,7 @@ namespace Drawdown
             }
             if (bind.WasPressedThisFrame()) Bind();
             if (fists == null) return;
+            float yaw = orbit.HorizontalAxis.Value;
             if (kick.WasPressedThisFrame() && !crouching) fists.Kick(yaw);
             // On a gamepad the same trigger throws the recorder, if she has it in her hand.
             else if (attack.WasPressedThisFrame() && !throwIt.WasPressedThisFrame() && (armed == null || armed.InHand == null))
@@ -231,7 +247,9 @@ namespace Drawdown
             if (View != null) armed.Point(aim.IsPressed(), View.position, help.Way ?? View.forward, runs);
             if (draw.WasPressedThisFrame() || aim.WasPressedThisFrame() && armed.InHand == null) armed.PutAwayOrDraw();
             if (armed.InHand == null) return;
-            if (attack.WasPressedThisFrame()) armed.Trigger();
+            bool alone = Fingers.On && own.Pulled(armed, Time.deltaTime);
+            armed.Holding = attack.IsPressed() || alone;
+            if (attack.WasPressedThisFrame() || alone && (armed.Ready || !armed.Levelled)) armed.Trigger();
             if (record.WasPressedThisFrame()) armed.Reload();
             if (nextTape.WasPressedThisFrame()) armed.Change(1);
             if (previousTape.WasPressedThisFrame()) armed.Change(-1);
@@ -267,6 +285,7 @@ namespace Drawdown
             else if (armed != null && armed.OnTarget) delta *= Steadies;
             delta *= LookSpeed;
             if (armed != null && armed.Levelled) delta *= whileAiming;
+            looked = delta.x;
             if (armed != null && Fingers.On && View != null) delta += help.Pull(armed, View.position, View.forward, delta, attack.WasPressedThisFrame(), Time.deltaTime);
 
             InputAxis yaw = orbit.HorizontalAxis;

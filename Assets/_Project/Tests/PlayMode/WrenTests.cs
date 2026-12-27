@@ -258,6 +258,154 @@ namespace Drawdown.Tests
             Object.Destroy(cue);
         }
 
+        /// <summary>How far her head is turned and bent, as she sees it: x is down, y to her right. And how fast that changes.</summary>
+        IEnumerator WatchHerHead(float seconds, Vector2 way, bool run, Action<Vector2, float> each)
+        {
+            Transform head = Bone(HumanBodyBones.Head);
+            Vector3 nose = Quaternion.Inverse(head.rotation) * motor.transform.forward;
+            if (stillNose != Vector3.zero) nose = stillNose;
+            Vector3 before = motor.transform.InverseTransformDirection(head.rotation * nose);
+            for (float t = 0f; t < seconds; t += Step)
+            {
+                yield return Move(Step, way, run);
+                Vector3 now = motor.transform.InverseTransformDirection(head.rotation * nose);
+                each(new Vector2(-Mathf.Asin(Mathf.Clamp(now.y, -1f, 1f)) * Mathf.Rad2Deg, Mathf.Atan2(now.x, now.z) * Mathf.Rad2Deg), Vector3.Angle(before, now) / Step);
+                before = now;
+            }
+        }
+
+        Vector3 stillNose;
+
+        IEnumerator StandStill()
+        {
+            yield return Move(0.6f, Vector2.zero);
+            stillNose = Quaternion.Inverse(Bone(HumanBodyBones.Head).rotation) * motor.transform.forward;
+        }
+
+        [UnityTest]
+        public IEnumerator SheDoesNotThrowHerHeadBackWhenSheHearsHerOwnBreath()
+        {
+            yield return StandStill();
+            motor.GetComponent<Breath>().Costs(0.95f);
+            float back = 0f;
+            yield return WatchHerHead(4f, Vector2.zero, false, (head, _) => back = Mathf.Min(back, head.x));
+            Assert.Greater(back, -20f, "she looks up at the sky");
+        }
+
+        [UnityTest]
+        public IEnumerator WhateverSheHearsHerNeckStaysANeck()
+        {
+            yield return StandStill();
+            var cue = ScriptableObject.CreateInstance<SoundCue>();
+            Vector3 most = Vector3.zero;
+            float quickest = 0f;
+            void Each(Vector2 head, float speed)
+            {
+                most = new Vector3(Mathf.Min(most.x, head.x), Mathf.Max(most.y, head.x), Mathf.Max(most.z, Mathf.Abs(head.y)));
+                quickest = Mathf.Max(quickest, speed);
+            }
+            // At her feet, on a roof, behind her on one side and then on the other, one after the other as in a real street.
+            foreach (Vector3 from in new[] { new Vector3(0.5f, 0f, 1.6f), new Vector3(1f, 9f, 3f), new Vector3(1f, 0f, -5f), new Vector3(-1f, 0f, -5f), new Vector3(3f, 0.2f, 1f), new Vector3(-0.2f, 0f, -3f), new Vector3(-6f, 0f, 0f) })
+            {
+                WorldSound.Make(new WorldSound(cue, 0, motor.transform.TransformPoint(from), 60f));
+                yield return WatchHerHead(0.7f, Vector2.zero, false, Each);
+            }
+            Object.Destroy(cue);
+            Assert.Greater(most.z, 40f, "she hears nothing any more");
+            Assert.Greater(most.x, -30f, "her head falls back");
+            Assert.Less(most.y, 35f, "her head hangs");
+            Assert.Less(most.z, 85f, "nobody can turn their head that far");
+            Assert.Less(quickest, 420f, "her head is thrown about");
+        }
+
+        [UnityTest]
+        public IEnumerator SheWatchesWhereSheRunsWhateverSheHears()
+        {
+            yield return StandStill();
+            yield return Move(1f, Vector2.up, true);
+            var cue = ScriptableObject.CreateInstance<SoundCue>();
+            float most = 0f, quickest = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                WorldSound.Make(new WorldSound(cue, 0, motor.transform.TransformPoint(new Vector3(i % 2 == 0 ? 1f : -1f, 0f, -4f)), 60f));
+                yield return WatchHerHead(0.6f, Vector2.up, true, (head, speed) => { most = Mathf.Max(most, Mathf.Abs(head.y)); quickest = Mathf.Max(quickest, speed); });
+            }
+            Object.Destroy(cue);
+            Assert.Less(most, 30f, "she runs one way and looks another");
+            Assert.Less(quickest, 420f, "her head is thrown about");
+        }
+
+        [UnityTest]
+        public IEnumerator WithSomethingInHerHandsSheLooksAhead()
+        {
+            var armed = motor.GetComponent<Armed>();
+            yield return StandStill();
+            armed.Own(Weapon.Kind.Pistol, 6);
+            armed.PutAwayOrDraw();
+            Assert.IsNotNull(armed.InHand, "she has nothing to hold");
+            yield return Move(0.6f, Vector2.zero);
+            var cue = ScriptableObject.CreateInstance<SoundCue>();
+            WorldSound.Make(new WorldSound(cue, 0, motor.transform.TransformPoint(new Vector3(4f, 0f, -3f)), 60f));
+            float most = 0f;
+            yield return WatchHerHead(1.5f, Vector2.zero, false, (head, _) => most = Mathf.Max(most, Mathf.Abs(head.y)));
+            Object.Destroy(cue);
+            Assert.Less(most, 45f, "her gun points one way and her face another");
+        }
+
+        // ---- one way with her feet, another with her eyes ----
+
+        static readonly float[] Ways = { 0f, 45f, 90f, 135f, 180f, -135f, -90f, -45f };
+
+        /// <summary>With a gun up she looks north and goes wherever she has to, on feet that hold on to the ground, and in one piece.</summary>
+        [UnityTest]
+        public IEnumerator WhicheverWaySheStepsSheStaysInOnePiece([ValueSource(nameof(Ways))] float way, [Values(false, true)] bool hurries)
+        {
+            yield return StandStill();
+            var armed = motor.GetComponent<Armed>();
+            armed.Own(Weapon.Kind.Pistol, 8);
+            armed.PutAwayOrDraw();
+            Quaternion off = Quaternion.Euler(0f, way, 0f);
+            float looksAway = 0f;
+            Vector3 from = motor.transform.position;
+            var stick = new Vector2(Mathf.Sin(way * Mathf.Deg2Rad), Mathf.Cos(way * Mathf.Deg2Rad));
+            float mostTwist = 0f, slid = 0f, gone = 0f, turned = 0f;
+            int seen = 0;
+            Transform hips = body.GetBoneTransform(HumanBodyBones.Hips), left = body.GetBoneTransform(HumanBodyBones.LeftUpperLeg), right = body.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            Transform one = body.GetBoneTransform(HumanBodyBones.LeftUpperArm), other = body.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Vector3 lastLeft = Toe(true), lastRight = Toe(false);
+            for (int i = 0; i < 150; i++)
+            {
+                armed.Point(true, motor.transform.position + Vector3.up * 1.5f, Vector3.forward);
+                motor.Tick(stick, hurries, false, 0f, Step);
+                yield return null;
+                Vector3 a = Toe(true), b = Toe(false);
+                if (i > 50)
+                {
+                    seen++;
+                    float Yaw(Transform l, Transform r) => Vector3.SignedAngle(Vector3.right, Vector3.ProjectOnPlane(r.position - l.position, Vector3.up), Vector3.up);
+                    float hip = Yaw(left, right), chest = Yaw(one, other);
+                    mostTwist = Mathf.Max(mostTwist, Mathf.Abs(Mathf.DeltaAngle(hip, chest)));
+                    turned = Mathf.Max(turned, Mathf.Abs(hip));
+                    slid += Mathf.Min(Flatly(a - lastLeft), Flatly(b - lastRight)); // whichever carries her
+                    gone += motor.Speed * Step;
+                    looksAway = Mathf.Max(looksAway, Vector3.Angle(Bone(HumanBodyBones.Head).rotation * stillNose, Vector3.forward));
+                }
+                lastLeft = a;
+                lastRight = b;
+            }
+            Vector3 went = Quaternion.Inverse(off) * (motor.transform.position - from);
+            Assert.Greater(went.z, 3f);
+            Assert.Less(Vector3.Angle(motor.transform.forward, Vector3.forward), 5f);
+            Debug.Log($"[wren] way {way} {(hurries ? "hurries" : "walks")}: {motor.Speed:0.0} m/s, twist {mostTwist:0}, hips {turned:0}, slides {100f * slid / gone:0} %, head {looksAway:0} deg off");
+            Assert.Less(looksAway, 20f, "her head goes its own way");
+            Assert.Less(mostTwist, 85f, "her waist is wrung out like a cloth");
+            Assert.Less(turned, 75f, "her hips look somewhere else altogether");
+            // In a hurry both feet are in the air for a moment with every step: straight ahead that makes 0.37.
+            Assert.Less(slid / gone, hurries ? 0.46f : 0.3f, "she glides");
+        }
+
+        static float Flatly(Vector3 way) => new Vector2(way.x, way.z).magnitude;
+
         [UnityTest]
         public IEnumerator SheBlinks()
         {

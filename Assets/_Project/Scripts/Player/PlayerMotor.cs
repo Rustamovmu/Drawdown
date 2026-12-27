@@ -39,6 +39,8 @@ namespace Drawdown
         public Surface Underfoot { get; private set; } = Surface.Road;
         /// <summary>While she aims she looks this way (degrees), wherever she walks.</summary>
         public float? Facing { get; set; }
+        /// <summary>0 for a walk, 1 for a jog: how far a stick is pushed. Keys know nothing in between.</summary>
+        public float Brisk { get; set; }
         /// <summary>Which way she goes, as she sees it: 0 is ahead, 90 to her right.</summary>
         public float Heading { get; private set; }
 
@@ -86,7 +88,7 @@ namespace Drawdown
             Vector3 direction = Quaternion.Euler(0f, cameraYaw, 0f) * new Vector3(input.x, 0f, input.y);
             if (Doing == Act.Dodging) horizontalVelocity = thrown * Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(0.45f, 1f, Share));
             else if (Doing == Act.Down) horizontalVelocity = thrown * Mathf.Clamp01(1f - inAct / SlidesFor);
-            else horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, direction * TargetSpeed(run), settings.acceleration * (Airborne ? SteersInTheAir : 1f) * deltaTime);
+            else horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, direction * TargetSpeed(run, direction), settings.acceleration * (Airborne ? SteersInTheAir : 1f) * deltaTime);
 
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = GroundStickVelocity;
             verticalVelocity += settings.gravity * deltaTime;
@@ -225,11 +227,18 @@ namespace Drawdown
             inAct = 0f;
         }
 
-        float TargetSpeed(bool run)
+        float TargetSpeed(bool run, Vector3 direction)
         {
             if (Stance == Stance.Crouching) return settings.crouchSpeed;
-            bool runs = run && !Facing.HasValue;
-            return Mathf.Min(runs ? settings.runSpeed : settings.walkSpeed, runs ? Mathf.Min(Fastest, LimpRuns[Limp]) : LimpWalks[Limp]);
+            if (Facing.HasValue)
+            {
+                // Whoever shoots has to get out of the way as well. Nobody is as quick backwards as ahead.
+                float off = direction == Vector3.zero ? 0f : Vector3.Angle(Quaternion.Euler(0f, Facing.Value, 0f) * Vector3.forward, direction) / 90f;
+                float share = off < 1f ? Mathf.Lerp(1f, settings.sideways, off) : Mathf.Lerp(settings.sideways, settings.backwards, off - 1f);
+                return share * Mathf.Min(run ? settings.aimHurrySpeed : settings.aimSpeed, run ? Mathf.Min(Fastest, LimpRuns[Limp]) : LimpWalks[Limp]);
+            }
+            float walks = Mathf.Lerp(settings.walkSpeed, Mathf.Min(settings.jogSpeed, Fastest), Brisk);
+            return Mathf.Min(run ? settings.runSpeed : walks, run ? Mathf.Min(Fastest, LimpRuns[Limp]) : Mathf.Lerp(LimpWalks[Limp], LimpRuns[Limp], Brisk));
         }
 
         void UpdateStance(bool wantsCrouch)

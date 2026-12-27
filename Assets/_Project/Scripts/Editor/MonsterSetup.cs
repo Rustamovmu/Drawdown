@@ -63,6 +63,7 @@ namespace Drawdown.EditorTools
             it.transform.SetParent(parent, false);
             it.transform.SetPositionAndRotation(ground.position, Quaternion.Euler(0f, 180f + (i * 67f) % 140f - 70f, 0f)); // more or less towards the shore
             var mind = it.AddComponent<Drowned>();
+            it.AddComponent<InTheRoad>().Configure(85f, 0.4f, 72f);
             mind.Configure(wren.transform, new[] { step, tall }, Mathf.Repeat(0.07f + i * 0.381f, 1f));
 
             var silt = new Color(1.35f, 1.3f, 1.2f);
@@ -138,6 +139,7 @@ namespace Drawdown.EditorTools
             var it = new GameObject("The stag");
             it.transform.SetParent(parent, false);
             var mind = it.AddComponent<Stag>();
+            it.AddComponent<InTheRoad>().Configure(420f, 0.8f);
             mind.Configure(wren.transform, Haunts.Bends.Select((b, i) => new Pose(new Vector3(b.x, Land.Drawn(b.x, b.y), b.y), Quaternion.Euler(0f, Haunts.BendYaws[i], 0f))).ToArray());
 
             var eyes = Eyes("Stag_Eyes", 1f);
@@ -195,6 +197,7 @@ namespace Drawdown.EditorTools
             Vector3[] way = Haunts.Way.Select(p => new Vector3(p.x, Land.Drawn(p.x, p.y), p.y)).ToArray();
             it.transform.SetPositionAndRotation(way[0], Quaternion.Euler(0f, Haunts.BedYaw, 0f));
             var mind = it.AddComponent<MossGiant>();
+            it.AddComponent<InTheRoad>().Configure(9000f, 1.6f);
 
             string path = Folder + "/Giant.fbx";
             var model = Animal(path, it.transform, new Dictionary<string, Material> { ["Giant"] = Stone(), ["Weed"] = Weed() }, "Sleep", "Idle", "Walk");
@@ -274,6 +277,7 @@ namespace Drawdown.EditorTools
             light.color = new Color(0.45f, 1f, 0.62f);
             light.range = 7f;
             light.intensity = 0f;
+            light.enabled = false;
             light.shadows = LightShadows.None;
             return light;
         }

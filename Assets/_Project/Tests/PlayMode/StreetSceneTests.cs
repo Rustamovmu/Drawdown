@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -44,6 +45,19 @@ namespace Drawdown.Tests
             Assert.AreEqual(LakebedHeight, end.y, 0.2f, "not standing on the lakebed");
             yield return null;
         }
+
+#if UNITY_EDITOR
+        /// <summary>A model brings a plain white paint of its own along. Whatever still wears that has been forgotten.</summary>
+        [UnityTest]
+        public IEnumerator NothingWearsThePlainPaintItsModelCameWith()
+        {
+            yield return null;
+            var forgotten = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(r => r.sharedMaterials.Any(m => m != null && UnityEditor.AssetDatabase.GetAssetPath(m).EndsWith(".fbx")))
+                .Select(r => r.name + " under " + r.transform.root.name).Distinct().Take(20);
+            CollectionAssert.IsEmpty(forgotten);
+        }
+#endif
 
         [UnityTest]
         public IEnumerator PlayerCanWalkUpOntoWrensPorch()

@@ -24,7 +24,7 @@ They drained the lake to fix the dam. The town that lay under it for 33 years st
 
 The dam has a crack, so the Water Authority lets the lake run out. Under it lies Old Pell, flooded in 1954. Its streets are mud and its roofs are weed. Its lamps are burning.
 
-You are Wren. You have a tape recorder, a pistol somebody lent you, and three evenings.
+You are Wren, or Jay if you like. You have a tape recorder, a pistol somebody lent you, and three evenings.
 
 ### Whatever hears you, you can lie to
 
@@ -53,6 +53,10 @@ Every night has a number, and the same number is the same night on every compute
 - Three evenings of story, and a town you can walk, drive, cycle and row through
 - Night Shift, a new night whenever you want one
 - A gun club with every weapon and every monster, where being caught costs nothing
+- Coins for whatever you bring down, and machines around town that sell guns, rounds and bandages for them. Your pistol never runs dry
+- Ten levels of things to hunt. Each one leaves you a gun nobody sells, and the last gun is the only one the Lamplighter feels
+- Cars that dent, smoke and throw aside whatever they hit, and Pete, who mends them for nothing
+- Buttons on a phone that you can move and resize one by one
 - Your own voice, if you allow the microphone: what you say out loud, Wren says in the game. It is off until you turn it on, it never leaves your computer, and it is gone when the game closes. The game is complete without it.
 
 ### Keys
@@ -62,11 +66,11 @@ R to record (hold it), F to play the tape, G to put the recorder down, Q to thro
 X to draw, right button to aim, left button to shoot or hit, V to kick, H to bind a wound.
 E to talk, take, open and get in, T for the flashlight, M for the map.
 
-On a computer with a touch screen the buttons come with the first touch: a stick at the lower left to walk, and past its ring to run, the right thumb to look, and four arrows in a car. The game helps a thumb to aim. SETTINGS has larger writing.
+On a computer with a touch screen the buttons come with the first touch: a stick at the lower left to walk, and past its ring to run, the right thumb to look, and four arrows in a car. The view turns with her, and the game helps a thumb to aim. SETTINGS has AUTO SHOOT for those who like it, larger writing, and MOVE THE BUTTONS puts every button where you want it, as large as you want it.
 
 ### Please know before you play
 
-There are frightening scenes, darkness, loud sudden sounds, wounds, guns, and creatures that look like dead people. Some lights flicker. The story is about people who drowned. Deer, foxes, crows and the dogs that hunt you can be shot. Nobody in town can be hurt, and neither can the town dog.
+There are frightening scenes, darkness, loud sudden sounds, wounds, guns, and creatures that look like dead people. Some lights flicker. The story is about people who drowned. Deer, foxes, crows, the dogs that hunt you and the masked guards of the Water Authority can be shot. A car knocks grown people down, and they get up again. Children and the town dog can never be hurt.
 
 ### Who made what
 

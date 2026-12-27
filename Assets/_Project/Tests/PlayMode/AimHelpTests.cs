@@ -86,6 +86,14 @@ namespace Drawdown.Tests
         }
 
         [Test]
+        public void AlsoWhatIsFurtherBesideIt()
+        {
+            var beast = Stands<Beast>(7.5f, 11f);
+            Play(0.6f, shoots: true);
+            Assert.AreEqual(1, beast.Hits);
+        }
+
+        [Test]
         public void AlsoTheNextOneWhenItIsUpAlready()
         {
             var first = Stands<Beast>(-3f, 9f);
@@ -95,6 +103,20 @@ namespace Drawdown.Tests
             var second = Stands<Beast>(yaw + 6f, 9f);
             Play(Step, shoots: true);
             Assert.AreEqual(1, second.Hits, "this one has to turn first");
+        }
+
+        /// <summary>No gun shoots quite straight. What the sight has found must not depend on luck.</summary>
+        [Test]
+        public void ItDoesNotStopAtTheVeryEdge([Values(5.5f, 1.55f)] float right, [NUnit.Framework.Range(1, 8)] int luck)
+        {
+            var beast = Stands<Beast>(right, 12f);
+            Random.InitState(luck);
+            Play(0.5f, shoots: true);
+            Assert.AreEqual(1, beast.Hits, "past it by a hair");
+            Play(1f);
+            Random.InitState(luck + 100);
+            Play(0.5f, shoots: true);
+            Assert.AreEqual(2, beast.Hits, "and the next one too");
         }
 
         [Test]

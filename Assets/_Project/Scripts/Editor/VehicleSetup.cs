@@ -21,7 +21,7 @@ namespace Drawdown.EditorTools
             Car("Pickup", "Pickup", parent, Yard("Filling station", 4.6f, 10.5f), Land.Plot.Named("Filling station").Yaw + 90f);
             Car("Saloon", "Rosa's car", parent, Yard("Diner", -7.5f, 11f), Land.Plot.Named("Diner").Yaw + 176f);
             Car("Pickup", "Holt's pickup", parent, Yard("Holt cabin", -7f, 8f), Land.Plot.Named("Holt cabin").Yaw - 12f);
-Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
+            Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
             Car("Estate", "Bank car", parent, new Vector2(3.8f, -112f), 180f);
             Car("Pickup", "Hollis's pickup", parent, new Vector2(3.8f, -87.4f), 181f);
             Car("Estate", "Hospital car", parent, Yard("Hospital", -12.5f, 19f), Land.Plot.Named("Hospital").Yaw + 184f);
@@ -91,7 +91,7 @@ Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
 
             var body = it.AddComponent<Rigidbody>();
             body.mass = pickup ? 1750f : 1680f;
-            Shell(it, new Vector3(0f, (sill + 0.12f + 0.92f + up) * 0.5f, 0f), new Vector3(wide - 0.08f, 0.80f + up - sill, length - 0.12f));
+            Bounds shell = Shell(it, model, sill + 0.12f, 0.90f + up);
             Shell(it, pickup ? new Vector3(0f, 1.42f, 0.28f) : new Vector3(0f, 1.14f, model == "Estate" ? -0.75f : -0.42f), pickup ? new Vector3(1.6f, 0.72f, 1.3f) : new Vector3(1.45f, 0.5f, model == "Estate" ? 3.1f : 2.1f));
 
             var car = it.AddComponent<Car>();
@@ -105,7 +105,7 @@ Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
             var feet = new[] { Point(it.transform, "Left foot", new Vector3(driver - 0.13f, floor + 0.115f, 0.70f), Quaternion.Euler(-14f, -6f, 0f)), Point(it.transform, "Right foot", new Vector3(driver + 0.13f, floor + 0.13f, 0.73f), Quaternion.Euler(-24f, 5f, 0f)) };
             var seat = Point(it.transform, "Seat", new Vector3(driver, 0.545f + up * 0.9f, 0.17f), Quaternion.identity);
             float beside = wide * 0.5f + 0.62f;
-            var doors = new[] { Point(it.transform, "Driver's door", new Vector3(-beside, 0f, 0.15f), Quaternion.identity), Point(it.transform, "Other door", new Vector3(beside, 0f, 0.15f), Quaternion.identity), Point(it.transform, "Behind it", new Vector3(0f, 0f, -length * 0.5f - 0.7f), Quaternion.identity) };
+            var doors = new[] { Point(it.transform, "Driver's door", new Vector3(-beside, 0f, 0.15f), Quaternion.identity), Point(it.transform, "Other door", new Vector3(beside, 0f, 0.15f), Quaternion.identity), Point(it.transform, "Behind it", new Vector3(0f, 0f, shell.min.z - 0.5f), Quaternion.identity) };
             var shelf = Point(it.transform, "Beside her", new Vector3(0.12f, 0.57f + up * 0.9f, 0.08f), Quaternion.Euler(-6f, 24f, 0f));
 
             GroundShade.Under(it.transform, new Vector2(wide + 0.5f, length + 0.4f), 0.86f, Town.PellLake);
@@ -128,11 +128,15 @@ Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
 
             RecorderSetup.Wire(car, ("seat", seat), ("shelf", shelf), ("steeringWheel", wheel), ("hands", hands), ("beams", beams), ("headlights", Part(it, "Headlights").GetComponent<Renderer>()), ("taillights", Part(it, "Taillights").GetComponent<Renderer>()),
                 ("doors", doors), ("holds", new[] { left, right, feet[0], feet[1] }),
-                ("sound", RecorderSetup.Cue("Engine", "ENGINE", 40f, "Vehicles/EngineTake1", "Vehicles/EngineTake2", "Vehicles/EngineTake3")), ("warning", RecorderSetup.Cue("Horn", "CAR HORN", 55f, "Vehicles/Horn")));
+                ("sound", RecorderSetup.Cue("Engine", "ENGINE", 40f, "Vehicles/EngineTake1", "Vehicles/EngineTake2", "Vehicles/EngineTake3")), ("warning", RecorderSetup.Cue("Horn", "CAR HORN", 55f, "Vehicles/Horn")),
+                ("crash", RecorderSetup.Cue("Crash", "CRASH", 55f, "Vehicles/CrashTake1", "Vehicles/CrashTake2", "Vehicles/CrashTake3")), ("knock", RecorderSetup.Cue("Knock", "CLANG", 30f, "Vehicles/KnockTake1", "Vehicles/KnockTake2")));
+            RecorderSetup.Wire(car, ("splinter", RecorderSetup.Cue("Splinter", "WOOD, BREAKING", 45f, "Vehicles/Splinter1", "Vehicles/Splinter2")));
+            it.AddComponent<Dents>().Configure(it.GetComponentsInChildren<MeshFilter>().Where(m => m.name == "Body" || m.name.StartsWith("Glass") || m.name == "Headlights" || m.name == "Taillights").ToArray());
+            Steam(it, car, new Vector3(0f, 0.88f + up * 1.2f, length * 0.5f - 0.75f));
             Number(car, "cameraDistance", 8.8f); // so far back that its tail lights are in the picture too
 
             var sounds = it.AddComponent<VehicleSounds>();
-            RecorderSetup.Wire(sounds, ("engine", Loop("Engine", it.transform, 5f, 70f)), ("road", Loop("Road", it.transform, 4f, 40f)), ("skid", Loop("Skid", it.transform, 5f, 50f)), ("once", RecorderSetup.Source("Doors and horn", it.transform, 5f, 80f, 1f)),
+            RecorderSetup.Wire(sounds, ("engine", Loop("Engine", it.transform, 5f, 70f)), ("road", Loop("Road", it.transform, 4f, 40f)), ("skid", Loop("Skid", it.transform, 5f, 50f)), ("scrape", Loop("Scrape", it.transform, 5f, 45f)), ("once", RecorderSetup.Source("Doors and horn", it.transform, 5f, 80f, 1f)),
                 ("start", RecorderSetup.Sound("Vehicles/Start")), ("open", RecorderSetup.Sound("Vehicles/DoorOpen")), ("close", RecorderSetup.Sound("Vehicles/DoorClose")), ("warning", RecorderSetup.Sound("Vehicles/Horn")));
         }
 
@@ -196,11 +200,64 @@ Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
             return source;
         }
 
+        /// <summary>As large and as round as one sees it; every car of the same kind shares it.</summary>
+        static Bounds Shell(GameObject it, string model, float low, float high)
+        {
+            string path = Folder + "/" + model + "Shell.asset";
+            var body = Part(it, "Body").GetComponent<MeshFilter>();
+            Matrix4x4 intoCar = it.transform.worldToLocalMatrix * body.transform.localToWorldMatrix;
+            Mesh drawn = Bodywork.Around(body.sharedMesh.vertices.Select(intoCar.MultiplyPoint3x4), low, high), kept = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (kept == null) AssetDatabase.CreateAsset(kept = drawn, path);
+            else EditorUtility.CopySerialized(drawn, kept);
+            kept.name = model + "Shell";
+            var part = it.AddComponent<MeshCollider>();
+            part.convex = true;
+            part.sharedMesh = kept;
+            return kept.bounds;
+        }
+
         static void Shell(GameObject it, Vector3 centre, Vector3 size)
         {
             var box = it.AddComponent<BoxCollider>();
             box.center = centre;
             box.size = size;
+        }
+
+        /// <summary>The filling station, where Pete has a word to say about it, and the ramp of the garage in Water Street.</summary>
+        public static void Workshops(Transform parent)
+        {
+            var pete = Object.FindObjectsByType<Townsperson>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(p => p.CalledBy == "PETE");
+            Shop("Filling station", new Vector2(pete.Round[0].at.x, pete.Round[0].at.z), pete);
+            Shop("Garage", EveningSetup.InTheGarage(0f, 6f, 0f).Item1 is var at ? new Vector2(at.x, at.z) : default, null);
+
+            void Shop(string name, Vector2 where, Townsperson owner)
+            {
+                var it = new GameObject("Workshop, " + name).AddComponent<Workshop>();
+                it.transform.SetParent(parent, false);
+                it.transform.position = new Vector3(where.x, Ground(where), where.y);
+                RecorderSetup.Wire(it, ("tools", RecorderSetup.Source("Tools", it.transform, 3f, 40f, 0.8f)));
+                if (owner != null) RecorderSetup.Wire(it, ("owner", owner));
+                it.GetComponentInChildren<AudioSource>().clip = RecorderSetup.Sound("Vehicles/KnockTake2");
+            }
+        }
+
+        static void Steam(GameObject it, Car car, Vector3 hood)
+        {
+            var paint = WeaponSetup.Puff("CarSmoke", 0, new Color(1f, 1f, 1f, 1f), false);
+            paint.SetFloat("_World", (float)Town.PellLake);
+            var smoke = AutumnSetup.Drifting(it.transform, "Steam", paint, 110, 3.6f, 0f);
+            smoke.transform.localPosition = hood;
+            var main = smoke.main;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 0.75f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var shape = smoke.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.28f;
+            AutumnSetup.Go(smoke, new Vector3(Breeze.Way.x * 0.5f, 0f, Breeze.Way.z * 0.5f), new Vector3(0f, 1.3f, 0f), 0.4f);
+            AutumnSetup.Grows(smoke, 5f);
+            AutumnSetup.Shows(smoke, 1f, 0.06f, 0.35f);
+            RecorderSetup.Wire(smoke.gameObject.AddComponent<CarSmoke>(), ("car", car), ("smoke", smoke));
         }
 
         static Transform Part(GameObject it, string name) => it.GetComponentsInChildren<Transform>().First(t => t.name == name);
@@ -226,10 +283,11 @@ Car("Saloon", "Vera's car", parent, new Vector2(-3.75f, -91f), 0f);
             var importer = (ModelImporter)AssetImporter.GetAtPath(path) ?? throw new System.IO.FileNotFoundException("Run ArtSource/Blender/vehicles.py first", path);
             var known = importer.GetExternalObjectMap();
             var wanted = Parts.ToDictionary(p => p, Paint);
-            if (importer.addCollider || importer.importAnimation || wanted.Any(w => !known.TryGetValue(new AssetImporter.SourceAssetIdentifier(typeof(Material), w.Key), out var m) || m != w.Value))
+            if (importer.addCollider || importer.importAnimation || !importer.isReadable || wanted.Any(w => !known.TryGetValue(new AssetImporter.SourceAssetIdentifier(typeof(Material), w.Key), out var m) || m != w.Value))
             {
                 foreach (var pair in wanted) importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), pair.Key), pair.Value);
                 importer.addCollider = false;
+                importer.isReadable = true; // it can be dented
                 importer.importAnimation = false;
                 importer.animationType = ModelImporterAnimationType.None;
                 importer.SaveAndReimport();

@@ -45,15 +45,42 @@ namespace Drawdown
             return $"{found.Label} {Mathf.RoundToInt(at.x * 10f)} {Mathf.RoundToInt(at.z * 10f)}";
         }
 
-        /// <summary>From now on it does not lie there any more, not even when the house wakes up.</summary>
+        /// <summary>Seconds until somebody has put a new box where one was, and how far she has to be away for it.</summary>
+        public const float FillsAfter = 150f, NotBeforeHerEyes = 14f;
+
+        static readonly List<Found> Emptied = new List<Found>();
+        float gone;
+
+        /// <summary>From now on it does not lie there any more, not even when the house wakes up. Rounds come back after a while, a weapon does not.</summary>
         public void Take()
         {
             Everywhere.Remove(this);
             gameObject.SetActive(false);
+            if (!onlyRounds) return;
+            gone = 0f;
+            Emptied.Add(this);
+        }
+
+        /// <summary>So many seconds have passed, and she is there.</summary>
+        public static void LieAgain(Vector3 her, float seconds)
+        {
+            for (int i = Emptied.Count - 1; i >= 0; i--)
+            {
+                Found one = Emptied[i];
+                if ((one.gone += seconds) < FillsAfter || (one.transform.position - her).sqrMagnitude < NotBeforeHerEyes * NotBeforeHerEyes) continue;
+                Emptied.RemoveAt(i);
+                Everywhere.Add(one);
+                one.gameObject.SetActive(true);
+            }
         }
 
         void Awake() => Everywhere.Add(this);
-        void OnDestroy() => Everywhere.Remove(this);
+        void OnDestroy()
+        {
+            Everywhere.Remove(this);
+            Emptied.Remove(this);
+        }
+
         void OnEnable() => All.Add(this);
         void OnDisable() => All.Remove(this);
 
@@ -62,6 +89,7 @@ namespace Drawdown
         {
             All.Clear();
             Everywhere.Clear();
+            Emptied.Clear();
         }
     }
 }

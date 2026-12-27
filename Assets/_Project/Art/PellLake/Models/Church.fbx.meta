@@ -34,6 +34,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Painted
     second: {fileID: 2100000, guid: d29ab841d6fb44210bb7b794aae7feda, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RugRed
+    second: {fileID: 2100000, guid: 5ad9cd80603374787beaf21d914597f0, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -62,7 +62,7 @@ namespace Drawdown.Tests
         public IEnumerator EveryWeaponIsHersAndTheRoundsNeverRunOut()
         {
             yield return Practise();
-            foreach (Weapon.Kind kind in Enum.GetValues(typeof(Weapon.Kind))) Assert.IsTrue(armed.Rack.Single(w => w.Is == kind).Hers, kind.ToString());
+            foreach (Weapon.Kind kind in Enum.GetValues(typeof(Weapon.Kind))) Assert.IsTrue(armed.Rack.Where(w => w.Is == kind).All(w => w.Hers), kind.ToString());
             foreach (Weapon gun in armed.Rack.Where(w => !w.Can.Swings))
             {
                 for (int i = 0; i < 90; i++)

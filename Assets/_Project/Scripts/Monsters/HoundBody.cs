@@ -29,6 +29,7 @@ namespace Drawdown
         float stride, lean, yaw, shine, shines;
         int blows, eyes;
         MaterialPropertyBlock paint;
+        readonly Slope slope = new Slope(0.34f, 0.15f);
 
         public SkinnedMeshRenderer Skin => skin;
         public Move Does { get; private set; }
@@ -48,6 +49,7 @@ namespace Drawdown
             yaw = mind.transform.eulerAngles.y;
             stride = Mathf.Repeat(transform.GetInstanceID() * 0.137f, 1f);
             lean = 0f;
+            slope.Forget();
             blows = mind.Blows;
             throat.volume = paws.volume = 0f;
         }
@@ -85,7 +87,7 @@ namespace Drawdown
             yaw = mind.transform.eulerAngles.y;
             lean = Mathf.Lerp(lean, goes ? Mathf.Clamp(-turned * pace * LeansBy * 0.2f, -LeansAtMost, LeansAtMost) : 0f, 1f - Mathf.Exp(-Comes * dt));
             transform.localPosition = Vector3.up * mind.Height;
-            transform.localRotation = Quaternion.Euler(0f, 0f, lean);
+            transform.localRotation = slope.Under(mind.transform, Physics.DefaultRaycastLayers & ~(1 << Townsperson.Layer), dt) * Quaternion.Euler(0f, 0f, lean);
 
             bool near = pack != null && pack.Now == Pack.Mood.Hunting && !mind.Dead && mind.Now != Hound.Mood.Sprawled;
             Loop(throat, near ? GrowlsAtMost * (mind.Now == Hound.Mood.Crouching ? 1.5f : 1f) : 0f, dt);

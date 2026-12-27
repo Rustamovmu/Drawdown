@@ -261,6 +261,7 @@ namespace Drawdown
             one.Spin = UnityEngine.Random.Range(-300f, 300f);
             one.From = blow.Way.normalized * 1.5f;
             Alive--;
+            Bounty.Tell(Quarry.Crow, one.At);
             Rise(blow.At - blow.Way * 3f);
         }
 

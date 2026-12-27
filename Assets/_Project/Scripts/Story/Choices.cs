@@ -32,7 +32,7 @@ namespace Drawdown
 
         public static void Empty(string name)
         {
-            foreach (string what in new[] { "look", "sound", "brightness", "picture", "large", "fingers", "aim", "pace" }) PlayerPrefs.DeleteKey(name + what);
+            foreach (string what in new[] { "look", "sound", "brightness", "picture", "large", "fingers", "aim", "alone", "view", "pace", "buttons", "who" }) PlayerPrefs.DeleteKey(name + what);
         }
 
         /// <summary>Everything as it was the last time.</summary>
@@ -45,8 +45,23 @@ namespace Drawdown
             Show((Quality)Mathf.Clamp(PlayerPrefs.GetInt(drawer + "picture", (int)(Phone.Here ? Quality.Medium : Quality.High)), 0, 2));
             large = PlayerPrefs.HasKey(drawer + "large") ? PlayerPrefs.GetInt(drawer + "large") == 1 : (bool?)null;
             AimHelp.Wanted = PlayerPrefs.GetInt(drawer + "aim", 1) == 1;
+            OwnTrigger.Wanted = PlayerPrefs.GetInt(drawer + "alone", 0) == 1;
+            ViewFollows.Wanted = PlayerPrefs.GetInt(drawer + "view", 1) == 1;
+            OwnButtons.Written = PlayerPrefs.GetString(drawer + "buttons", "");
+            Hero.Now = PlayerPrefs.GetInt(drawer + "who", 0) == (int)Kid.Jay ? Kid.Jay : Kid.Wren;
             if (!Phone.Here) Fingers.Always = PlayerPrefs.GetInt(drawer + "fingers", 0) == 1;
             Fingers.Tell();
+        }
+
+        /// <summary>Whom the player wants to be. It changes nothing that has happened, so it can be changed on any evening.</summary>
+        public static Kid Who
+        {
+            get => Hero.Now;
+            set
+            {
+                PlayerPrefs.SetInt(drawer + "who", (int)value);
+                Hero.Now = value;
+            }
         }
 
         /// <summary>Larger writing. Until somebody has chosen, it comes together with the buttons for fingers: a phone is small.</summary>
@@ -81,6 +96,35 @@ namespace Drawdown
                 PlayerPrefs.SetInt(drawer + "aim", value ? 1 : 0);
                 AimHelp.Wanted = value;
             }
+        }
+
+        /// <summary>With something in the sight the gun goes off without a button.</summary>
+        public static bool ShootsAlone
+        {
+            get => OwnTrigger.Wanted;
+            set
+            {
+                PlayerPrefs.SetInt(drawer + "alone", value ? 1 : 0);
+                OwnTrigger.Wanted = value;
+            }
+        }
+
+        /// <summary>When she turns, the picture turns with her.</summary>
+        public static bool ViewFollowsHer
+        {
+            get => ViewFollows.Wanted;
+            set
+            {
+                PlayerPrefs.SetInt(drawer + "view", value ? 1 : 0);
+                ViewFollows.Wanted = value;
+            }
+        }
+
+        /// <summary>The buttons for fingers stay where the player has put them.</summary>
+        public static void KeepButtons()
+        {
+            PlayerPrefs.SetString(drawer + "buttons", OwnButtons.Written);
+            PlayerPrefs.Save();
         }
 
         public static int Look
@@ -146,6 +190,7 @@ namespace Drawdown
                 pace = value > Sparing ? Smooth : Sparing;
                 PlayerPrefs.SetInt(drawer + "pace", pace);
                 Application.targetFrameRate = Wanted;
+                Fit();
             }
         }
 
@@ -166,11 +211,17 @@ namespace Drawdown
         /// <summary>In the distance a phone shows simpler models. How many lines of the screen they may be wrong by: two of the dots that are really drawn, on High one and a half. A computer draws everything.</summary>
         public static float Rough(Quality picture, int lines) => Phone.Here ? (picture == Quality.High ? 1.5f : 2f) / Share(picture, lines) : 1f;
 
+        /// <summary>Whether a phone has the time to make its small picture larger with care, so that edges stay edges. Without it the picture is simply pulled larger, and soft.</summary>
+        static bool Careful => pace == Sparing && picture != Quality.Low;
+
         /// <summary>For the screen as it is now.</summary>
         public static void Fit()
         {
-            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipe) pipe.renderScale = Share(picture, Screen.height);
-            if (Phone.Here) QualitySettings.meshLodThreshold = Rough(picture, Screen.height);
+            var pipe = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (pipe != null) pipe.renderScale = Share(picture, Screen.height);
+            if (!Phone.Here) return;
+            if (pipe != null) pipe.upscalingFilter = Careful ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Linear;
+            QualitySettings.meshLodThreshold = Rough(picture, Screen.height);
         }
 
         /// <summary>Longer than so many seconds for one picture, and it is not keeping up.</summary>

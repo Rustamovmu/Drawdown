@@ -12,7 +12,7 @@ namespace Drawdown
         public static readonly string[] Lines =
         {
             "WITH A MICROPHONE, PELL LAKE CAN HEAR YOU.",
-            "WHAT YOU SAY OUT LOUD, WREN SAYS. THEY HEAR IT, AND YOUR TAPES KEEP IT.",
+            "WHAT YOU SAY OUT LOUD IS SAID THERE TOO. THEY HEAR IT, AND YOUR TAPES KEEP IT.",
             "SOMETHING OUT THERE MAY CALL YOU WITH IT.",
             "",
             "IT IS ONLY LISTENED TO WHILE THIS GAME IS IN FRONT OF YOU.",

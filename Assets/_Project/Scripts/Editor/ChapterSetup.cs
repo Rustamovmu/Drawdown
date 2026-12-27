@@ -84,7 +84,21 @@ namespace Drawdown.EditorTools
                 importer.SaveAndReimport();
             }
             var paint = PellLakeArt.MaterialAt(folder + "/" + name + ".mat", Shader.Find("Drawdown/Lifelike"));
-            paint.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/" + name + ".jpg"));
+            bool holes = File.Exists(folder + "/" + name + ".png"); // leaves, and crates one can look through
+            paint.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/" + name + (holes ? ".png" : ".jpg")));
+            if (holes)
+            {
+                var leaves = (TextureImporter)AssetImporter.GetAtPath(folder + "/" + name + ".png");
+                if (!leaves.mipMapsPreserveCoverage)
+                {
+                    leaves.mipMapsPreserveCoverage = true;
+                    leaves.alphaTestReferenceValue = 0.45f;
+                    leaves.SaveAndReimport();
+                }
+                paint.SetFloat("_Cutoff", 0.45f);
+                paint.SetFloat("_Sides", (float)UnityEngine.Rendering.CullMode.Off);
+                paint.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            }
             paint.SetTexture("_BumpMap", Bumps(name, folder));
             var made = (TextureImporter)AssetImporter.GetAtPath(folder + "/" + name + "_Made.jpg");
             if (made.sRGBTexture)
@@ -224,6 +238,8 @@ namespace Drawdown.EditorTools
             var settings = menu.gameObject.AddComponent<SettingsPage>();
             RecorderSetup.Wire(settings, ("menu", menu), ("microphone", microphone), ("brightness", LowTownSetup.Volume("As bright as the player likes it", root.transform, 10f, "Brightness", profile => profile.Add<LiftGammaGain>(true), 1f)));
 
+            RecorderSetup.Wire(chapter, ("kids", WhoIsIt(menu, root.transform, wren)));
+
             var hands = RecorderSetup.Source("Her hands", root.transform, 1f, 10f, 0.7f);
             hands.spatialBlend = 0f;
             var ending = End(root.transform, bell);
@@ -237,9 +253,30 @@ namespace Drawdown.EditorTools
                 ("game", GameScreen()), ("map", map), ("title", title), ("page", page), ("photograph", photograph), ("black", black), ("card", card), ("cardLines", cardLines), ("evening", date), ("eveningLines", dateLines), ("thursday", thursday), ("friday", friday), ("veil", veil), ("goal", goal), ("heard", Object.FindFirstObjectByType<SpeechHud>()), ("menu", menu), ("titleView", titleView), ("ending", ending),
                 ("hands", hands), ("roll", Object.FindFirstObjectByType<Roll>()), ("director", Object.FindFirstObjectByType<Director>()), ("radio", Object.FindFirstObjectByType<Static>()), ("echo", Object.FindFirstObjectByType<Echo>()), ("tenant", Object.FindFirstObjectByType<Tenant>()), ("pack", Object.FindFirstObjectByType<Pack>()), ("microphone", microphone), ("settings", settings), ("unfold", RecorderSetup.Sound("Story/Unfold")), ("tear", RecorderSetup.Sound("Story/Tear")));
 
-            RecorderSetup.Wire(chapter, ("club", RangeSetup.Screen(screen, root.transform, goal)), ("night", NightSetup.Connect(screen, root.transform, wren)));
+            RecorderSetup.Wire(chapter, ("club", RangeSetup.Screen(screen, root.transform, goal)), ("night", NightSetup.Connect(screen, root.transform, wren)), ("shop", MoneySetup.Screen(screen, root.transform)),
+                ("hunt", Object.FindFirstObjectByType<Hunt>()), ("rounds", Object.FindFirstObjectByType<LamplighterRounds>()));
+            MoneySetup.Count(wren.GetComponent<Purse>());
+            HuntSetup.Screen(Object.FindFirstObjectByType<Hunt>(), root.transform);
             Paper(chapter, "noticeSheet", Picture(), new Vector2(608f, 860f), "TAKE IT");
             Object.FindFirstObjectByType<CinemachineBrain>().DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 1.1f);
+        }
+
+        /// <summary>Where the player says who they want to be.</summary>
+        static KidPage WhoIsIt(Menu menu, Transform root, GameObject wren)
+        {
+            var view = View(root, "Before whoever was chosen", 120, 34f);
+            var lamp = new GameObject("A light to see them by").AddComponent<Light>();
+            lamp.transform.SetParent(root, false);
+            lamp.type = LightType.Spot;
+            lamp.color = new Color(1f, 0.93f, 0.84f);
+            lamp.intensity = 9f;
+            lamp.range = 7f;
+            lamp.spotAngle = 62f;
+            lamp.innerSpotAngle = 20f;
+            lamp.shadows = LightShadows.None;
+            var page = menu.gameObject.AddComponent<KidPage>();
+            RecorderSetup.Wire(page, ("menu", menu), ("body", wren.GetComponentInChildren<WrenBody>()), ("view", view), ("lamp", lamp));
+            return page;
         }
 
         static Transform Place(Transform parent, string name, Vector3 at, float yaw)
@@ -523,7 +560,7 @@ namespace Drawdown.EditorTools
             return (Faded(panel), written.Take(3).ToArray());
         }
 
-        internal static Menu List(Transform screen, Transform sounds, string name = "List", int many = 9, float top = -190f, float apart = 45f)
+        internal static Menu List(Transform screen, Transform sounds, string name = "List", int many = 12, float top = -190f, float apart = 45f)
         {
             var panel = Whole(screen, name);
             panel.gameObject.AddComponent<FromTheEdge>();

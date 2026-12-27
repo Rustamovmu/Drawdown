@@ -38,6 +38,8 @@ namespace Drawdown
         public float CameraDistance => cameraDistance;
         /// <summary>One sits on it rather than in it, with a foot on each side.</summary>
         public bool Astride => astride;
+        /// <summary>It stands so that one can get into it, or can be stood up.</summary>
+        public virtual bool CanBeTaken => transform.up.y >= 0.6f;
         /// <summary>It goes by her own strength, so there is a hard way of doing it.</summary>
         public virtual bool ByStrength => astride;
         /// <summary>The lake carries it.</summary>

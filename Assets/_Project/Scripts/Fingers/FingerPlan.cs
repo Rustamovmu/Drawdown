@@ -5,7 +5,7 @@ namespace Drawdown
 {
     /// <summary>
     /// Which buttons are on the glass, and where: as few as there can be. Round the right thumb lies what she does with her body, the largest for striking,
-    /// and in a bow outside it the recorder. Whatever she drives has two large arrows for each thumb and hardly anything else.
+    /// and in a bow outside it the recorder. Whatever she drives has two large arrows for each thumb and hardly anything else: the left one steers, the right one goes and stops.
     /// </summary>
     public static class FingerPlan
     {
@@ -57,10 +57,13 @@ namespace Drawdown
             public Vector2 On(Vector2 screen) => Vector2.Scale(Corner, screen) + At;
         }
 
+        /// <summary>Where the running figure stands while she drives something by her own strength: just over the arrow for forwards.</summary>
+        public static Vector2 Strength(in Button forwards, Vector2 screen) => forwards.On(screen) + Vector2.up * (forwards.Wide * 0.5f + 52.5f);
+
         static readonly Button Thumb = new Button(-190f, 205f, 170f), Edge = new Button(-66f, 350f, 112f), Low = new Button(-70f, 72f, 112f), Over = new Button(-200f, 372f, 104f), Hip = new Button(-66f, 478f, 112f);
         static readonly Button Bow1 = new Button(-372f, 110f, 108f), Bow2 = new Button(-385f, 232f, 108f), Bow3 = new Button(-330f, 345f, 108f), Near = new Button(-520f, 150f, 116f), High = new Button(-66f, 600f, 104f);
         static readonly Button Corner = new Button(-58f, -58f, 92f, 1f), BesideIt = new Button(-166f, -58f, 92f, 1f), WhereTheMapWas = new Button(70f, -70f, 104f, 1f, 0f);
-        static readonly Button Forwards = new Button(225f, 305f, 150f, 0f, 0f), Backwards = new Button(225f, 120f, 150f, 0f, 0f), ToTheLeft = new Button(-400f, 205f, 150f), ToTheRight = new Button(-190f, 205f, 150f), Door = new Button(-180f, 470f, 112f);
+        static readonly Button ToTheLeft = new Button(160f, 205f, 150f, 0f, 0f), ToTheRight = new Button(370f, 205f, 150f, 0f, 0f), Forwards = new Button(-225f, 305f, 150f), Backwards = new Button(-225f, 120f, 150f);
 
         public static IEnumerable<Button> For(Situation now)
         {
@@ -84,15 +87,25 @@ namespace Drawdown
             else Walk(now, list);
         }
 
+        /// <summary>Every button there can be on foot, or while she drives, for whoever wants to put them somewhere else.</summary>
+        public static List<Button> Everything(bool rides, bool noSmallMap = false)
+        {
+            var list = new List<Button>();
+            var now = new Situation { HasRecorder = true, RecorderNear = true, SomethingOnTape = true, Plays = rides, HasWeapon = true, HasTorch = true, CanUse = true, Riding = rides, Stowed = rides, NoSmallMap = noSmallMap };
+            For(now, list);
+            if (!rides) list.Add(new Button(FingerKey.Aim, FingerSign.Aim, Over));
+            return list;
+        }
+
         static void Ride(in Situation now, List<Button> list)
         {
             list.Add(new Button(FingerKey.Gas, FingerSign.Gas, Forwards));
             list.Add(new Button(FingerKey.Brake, FingerSign.Brake, Backwards));
             list.Add(new Button(FingerKey.Left, FingerSign.ToTheLeft, ToTheLeft));
             list.Add(new Button(FingerKey.Right, FingerSign.ToTheRight, ToTheRight));
-            list.Add(new Button(FingerKey.Use, FingerSign.GetOut, Door));
+            list.Add(new Button(FingerKey.Use, FingerSign.GetOut, Hip));
             if (!now.Silent) list.Add(new Button(FingerKey.Throw, now.ByStrength ? FingerSign.Bell : FingerSign.Horn, Edge));
-            if (now.Plays && now.RecorderNear) list.Add(new Button(FingerKey.Play, FingerSign.StopTape, Bow3));
+            if (now.Plays && now.RecorderNear) list.Add(new Button(FingerKey.Play, FingerSign.StopTape, Bow2));
         }
 
         static void Walk(in Situation now, List<Button> list)

@@ -49,6 +49,8 @@ namespace Drawdown
         /// <summary>With the mouse, or a finger that has just come down.</summary>
         public bool Click => click.WasPressedThisFrame() || Fingers.Tapped;
         public bool Back => back.WasPressedThisFrame();
+        /// <summary>The way back that a phone has itself: a swipe from its edge, or its own button. It comes as the escape key.</summary>
+        public bool PhonesBack => Phone.Here && back.WasPressedThisFrame() && back.activeControl?.device is Keyboard;
         public bool Goal => goal.IsPressed();
         public bool Map => chart.WasPressedThisFrame();
         /// <summary>For as long as it is held: x to the right, y up.</summary>

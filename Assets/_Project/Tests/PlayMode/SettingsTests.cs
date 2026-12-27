@@ -44,11 +44,44 @@ namespace Drawdown.Tests
         }
 
         [UnityTest]
+        public IEnumerator WhoeverPlaysWithFingersCanHaveTheViewForThemselves()
+        {
+            yield return Choose("SETTINGS");
+            Assert.IsFalse(Rows().Any(r => r.StartsWith("VIEW")), "with a mouse it is always like that");
+            yield return Choose("GO BACK");
+            Choices.WithFingers = true;
+            yield return Choose("SETTINGS");
+            Assert.IsTrue(ViewFollows.Wanted);
+            yield return Choose("VIEW FOLLOWS  ON");
+            yield return Press(Key.A);
+            Assert.IsFalse(ViewFollows.Wanted);
+            Choices.Read();
+            Assert.IsFalse(ViewFollows.Wanted, "the next time it follows again");
+            Choices.ViewFollowsHer = true;
+            Assert.IsTrue(ViewFollows.Wanted);
+        }
+
+        [UnityTest]
+        public IEnumerator TheGunGoesOffByItselfOnlyForWhoeverAsksForIt()
+        {
+            Choices.WithFingers = true;
+            yield return Choose("SETTINGS");
+            Assert.IsFalse(Choices.ShootsAlone);
+            yield return Choose("AUTO SHOOT  OFF");
+            yield return Press(Key.D);
+            Assert.IsTrue(Choices.ShootsAlone);
+            Choices.Read();
+            Assert.IsTrue(Choices.ShootsAlone, "the next time one has to ask again");
+            CollectionAssert.Contains(Rows(), "GO BACK", "the list is longer than the page");
+            Choices.ShootsAlone = false;
+        }
+
+        [UnityTest]
         public IEnumerator SoDoesThePauseAndTimeStandsStillAllTheWhile()
         {
             yield return Begin();
             yield return Press(Key.Escape);
-            CollectionAssert.AreEqual(new[] { "GO ON", "SETTINGS", "BACK TO THE TITLE", "QUIT" }, Rows());
+            CollectionAssert.AreEqual(new[] { "GO ON", "RESTART", "HOME", "SETTINGS", "LEAVE THE GAME" }, Rows());
             yield return Choose("SETTINGS");
             Assert.AreEqual(0f, Time.timeScale);
             yield return Choose("YOUR VOICE  OFF");
@@ -57,7 +90,7 @@ namespace Drawdown.Tests
             Assert.IsFalse(chapter.Microphone.IsOpen);
             Assert.AreEqual("BRIGHTNESS  5", chapter.Menu.WordsOf(1), "the page about her voice does not lead back to the settings");
             yield return Press(Key.Escape);
-            Assert.AreEqual("SETTINGS", chapter.Menu.WordsOf(1), "Escape does not lead back to the first list");
+            CollectionAssert.Contains(Rows(), "HOME", "Escape does not lead back to the first list");
             Assert.IsTrue(chapter.Paused);
             yield return Press(Key.Escape);
             Assert.IsFalse(chapter.Paused);

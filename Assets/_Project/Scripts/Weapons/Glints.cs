@@ -17,6 +17,7 @@ namespace Drawdown
             next = Time.time + EverySeconds;
             foreach (Found one in Found.All) Glint(one.transform.position);
             foreach (Bandage one in Bandage.All) Glint(one.transform.position);
+            foreach (Coins one in Coins.All) Glint(one.transform.position);
         }
 
         void Glint(Vector3 at)

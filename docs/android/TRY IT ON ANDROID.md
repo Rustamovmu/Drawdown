@@ -52,7 +52,9 @@ The phone may warn that it does not know who made this. That is right: this file
 | Touch the picture of the weapon at the upper right | She takes the next one |
 | Get into a car | Two arrows for each thumb. A thumb may slide from one to the other. The camera comes round behind the car at once. GET OUT works while it rolls: it brakes first |
 | Ride the bicycle and push the thumb up past the arrow | She pedals with all her strength |
-| Put the left thumb down at the very edge of the glass and pull it inwards | She walks. On most phones such a swipe goes back, but not while she is walking. Higher up it still does, and that stops the game |
+| Put the left thumb down at the very edge of the glass and pull it inwards | She walks. On most phones such a swipe goes back, but not while she is walking. Higher up it still does, and then the game asks whether to stay or to leave |
+| Turn back or sideways while she walks | The view comes with her. A thumb that looks round is always stronger, and VIEW FOLLOWS in the settings turns it off |
+| Walk through the woods with the pistol drawn and shoot at a deer | The sight is always there, and turns red when a shot would hit. AUTO SHOOT in the settings shoots by itself then; it is off at first |
 | Walk with the left thumb and touch several buttons with the right one, also at once | Each does its thing once, and then it is quiet |
 | Draw the pistol and touch the big button once | One touch raises it and shoots, nobody has to aim first |
 | Leave the game in the middle of an evening and come back | It has stopped, and nothing is lost. Closed altogether, the title says GO ON |

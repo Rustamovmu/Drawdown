@@ -71,7 +71,7 @@ namespace Drawdown.EditorTools
             {
                 bool there = thing.town == town;
                 foreach (var part in thing.GetComponentsInChildren<Renderer>(true)) part.enabled = there;
-                foreach (var part in thing.GetComponentsInChildren<Light>(true)) part.enabled = there;
+                foreach (var part in thing.GetComponentsInChildren<Light>(true)) part.enabled = there && part.intensity > 0f; // the others are no lamps: something else makes them shine
                 foreach (var part in thing.GetComponentsInChildren<Collider>(true)) part.enabled = there;
             }
             Object.FindFirstObjectByType<TwoSkies>().Show(town == Town.LowTown ? 1f : 0f);

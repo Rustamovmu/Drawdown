@@ -9,7 +9,7 @@ namespace Drawdown
     /// Every noise moves it towards that noise, for as long as the noise lasts. Then it stops, in the middle of a step.
     /// It can be ended: with a blade from behind while it stands still, or by hitting it often enough.
     /// </summary>
-    public class Drowned : MonoBehaviour, ITakesAHit, IHunter, IHoldsOn, IMortal
+    public class Drowned : MonoBehaviour, ITakesAHit, IHunter, IHoldsOn, IMortal, IRammed, IHunted
     {
         const float Keen = 2f;                                  // it hears twice as far as a person
         const float Least = 0.02f, KeepsGoing = 0.6f;           // loudness, seconds
@@ -19,6 +19,7 @@ namespace Drawdown
         const float StaysDown = 0.9f, Longest = 4f, FallsBack = 1.5f;
         const float Takes = 2.7f, FromBehind = 0.35f;           // what it can bear: two pistol shots, or two blows with a bat
         const float HoldsHer = 2.5f, LiesFor = 2.4f, KickedBack = 1.3f, LeavesHer = 3f, ClosesOnNothing = 0.5f;
+        const float Falters = 0.6f;                             // so much of its life at once, and even one of the ten goes down
         const float Elbows = 0.8f;                              // how close to each other they stand
         const float WalkStride = 1.53f, HurryStride = 2.08f;    // metres for two steps, measured on all four bodies in the mud
         const float WalksAt = 0.9f, HurriesAt = 3.2f;
@@ -36,7 +37,7 @@ namespace Drawdown
         Vector3 home, pushed;
         Quaternion facedHome;
         Struggle struggle;
-        float wakes, wants, attention, down, sated, taking, dt, life = Takes;
+        float wakes, wants, attention, down, sated, taking, dt, life = Takes, skin = 1f, felt;
 
         public event Action Caught;
         public string[] Lesson => Learned;
@@ -54,6 +55,11 @@ namespace Drawdown
                 return Taking ? 1f : Moving ? Mathf.InverseLerp(26f, 9f, away) : 0.45f * Mathf.InverseLerp(11f, 5f, away);
             }
         }
+
+        public bool Hunted => skin > 1f;
+        public bool Fallen => Dead;
+        public float Life => Dead ? 0f : Mathf.Clamp01(life / Takes);
+        public void Harden(float times) => skin = times;
 
         public bool Dead { get; private set; }
         /// <summary>It has gone down for good.</summary>
@@ -211,7 +217,7 @@ namespace Drawdown
             }
             transform.position = way.Keeps(Door.Holds(transform.position, to, dt), ground);
             Haste = Mathf.InverseLerp(WalksAt, HurriesAt, Speed);
-            Stride = Mathf.Repeat(Stride + goes / Mathf.Lerp(WalkStride, HurryStride, Haste), 1f);
+            Stride = Mathf.Repeat(Stride + goes / (Mathf.Lerp(WalkStride, HurryStride, Haste) * transform.lossyScale.y), 1f); // long legs take long steps
         }
 
         void Face(Vector3 point, float degreesPerSecond)
@@ -240,15 +246,35 @@ namespace Drawdown
             wants = Mathf.Lerp(Slowest, Fastest, loud) * legs;
         }
 
+        public bool There => !Dead;
+
+        public bool Rammed(Blow blow)
+        {
+            Struck(blow);
+            return true;
+        }
+
         /// <summary>It is mud and water, and something that holds them together. Fists only push it.</summary>
         public void Struck(Blow blow)
         {
             if (Taking || Dead) return;
             Vector3 way = Footpath.Flat(blow.Way).normalized;
             bool unaware = !Moving && !Down && Vector3.Dot(way, transform.forward) > FromBehind;
-            if (blow.With == Means.Edge && unaware) life = 0f;
-            else if (blow.With != Means.Fist) life -= blow.Power;
-            if (!Down || down < StaysDown * blow.Power - 0.15f) Throw(way, FallsBack * 0.25f + blow.Push, StaysDown * blow.Power);
+            float hurts = blow.With == Means.Fist ? 0f : blow.Power / skin;
+            if (blow.With == Means.Edge && unaware) life = Hunted ? life - hurts * 3f : 0f;
+            else life -= hurts;
+            if (Hunted && life > 0f)
+            {
+                // One like that is not knocked down by every shot, or it would never get up again.
+                Goal = prey.position;
+                attention = 1f;
+                wakes = KeepsGoing;
+                wants = Fastest * legs;
+                if ((felt += hurts) < Falters) return;
+                felt = 0f;
+            }
+            float stays = StaysDown * Mathf.Min(blow.Power, Hunted ? 1.2f : float.MaxValue);
+            if (!Down || down < stays - 0.15f) Throw(way, FallsBack * 0.25f + blow.Push, stays);
             if (life <= 0f) End();
         }
 
@@ -261,6 +287,7 @@ namespace Drawdown
             foreach (Collider part in GetComponentsInChildren<Collider>()) part.enabled = false;
             Died?.Invoke(this);
             Mortals.End(this);
+            Bounty.Tell(Quarry.Drowned, transform.position);
         }
 
         public void Gone()

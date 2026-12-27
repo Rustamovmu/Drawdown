@@ -17,6 +17,7 @@ namespace Drawdown.EditorTools
             it.transform.SetParent(parent, false);
             it.transform.position = wren.transform.position + Vector3.forward * 20f; // it is never there before it has called
             var mind = it.AddComponent<Echo>();
+            it.AddComponent<InTheRoad>().Configure(70f, 0.4f, 60f);
 
             AudioSource At(string name, float up, float nearest, float furthest, float volume, string loops = null)
             {

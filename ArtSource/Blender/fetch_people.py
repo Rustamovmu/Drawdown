@@ -38,7 +38,8 @@ FOLK = {"Professions/Security_Male_01": ("m171", "equipment"), "Professions/Cons
         "Professions/Business_Female_02": ("f015", "opacity glasses"), "Professions/Wood_Male_01": ("m110", ""), "Adults/Female_Adult_01": ("f001", "opacity"),
         "Adults/Male_Adult_05": ("m009", "opacity"), "Adults/Male_Adult_03": ("m004", "opacity"), "Adults/Female_Adult_09": ("f009", "opacity"),
         "Adults/Male_Adult_12": ("m007", ""), "Adults/Male_Adult_13": ("m010", ""), "Adults/Male_Adult_10": ("m024", "opacity"),
-        "Children/Female_Child_02": ("cf011", ""), "Children/Male_Child_01": ("cm001", ""), "Professions/Business_Male_03": ("m020", "opacity")}
+        "Children/Female_Child_02": ("cf011", ""), "Children/Male_Child_01": ("cm001", ""), "Professions/Business_Male_03": ("m020", "opacity"),
+        "Professions/Police_Male_02": ("m158", "equipment helmet opacity"), "Children/Male_Child_02": ("cm012", "")}
 MOVES = ("idle_neutral_01 idle_breathe_01 idle_look_around_01 idle_waiting_01 idle_touch_face_01 gestic_talk_neutral_01 gestic_talk_relaxed_01 wave_01 sit_chair_idle_neutral_01 "
          "sit_chair_idle_look_around sit_table_idle_relaxed_01 drink_drinking newspaper_hand_idle").split()
 # A name, and the pictures of it that are used.

@@ -72,7 +72,7 @@ namespace Drawdown.EditorTools
                     pipe.FindProperty("m_RendererDataList").arraySize = 1;
                     pipe.FindProperty("m_RendererDataList").GetArrayElementAtIndex(0).objectReferenceValue = renderer;
                     pipe.FindProperty("m_RenderScale").floatValue = lines / 1080f; // Choices fits it to the screen
-                    pipe.FindProperty("m_UpscalingFilter").intValue = (int)UpscalingFilterSelection.Linear;
+                    pipe.FindProperty("m_UpscalingFilter").intValue = (int)UpscalingFilterSelection.FSR; // Choices takes the simple way when there is no time for it
                     pipe.FindProperty("m_MSAA").intValue = smooth;
                     pipe.FindProperty("m_MainLightShadowmapResolution").intValue = shadows;
                     pipe.FindProperty("m_ShadowDistance").floatValue = far;

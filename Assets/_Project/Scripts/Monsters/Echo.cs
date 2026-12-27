@@ -10,7 +10,7 @@ namespace Drawdown
     /// Any noise is an answer: it comes to where that was, backwards, so that from behind it could still be them.
     /// Its own voice, from a tape, makes it stand still and listen. Then it is only a hollow cast, and breaks.
     /// </summary>
-    public class Echo : MonoBehaviour, IHunter, IHoldsOn, ITakesAHit, IUnmarked
+    public class Echo : MonoBehaviour, IHunter, IHoldsOn, ITakesAHit, IUnmarked, IRammed, IHunted
     {
         public enum Mood { Away, Calling, Coming, Still, Taking, Down, Leaving }
 
@@ -58,6 +58,8 @@ namespace Drawdown
         Spots spots;
         Struggle struggle;
         float left, untilNext, untilTry, listensFrom, wants, unseen, coming, life, sated, dt;
+        const float Falters = 0.5f;
+        float felt;
         int calls, most, had;
         bool leaves;
 
@@ -84,6 +86,15 @@ namespace Drawdown
         public bool Before { get; set; }
         /// <summary>Somebody has asked for it: it does not wait until nothing else is about.</summary>
         public bool Called { get; set; }
+        float skin = 1f;
+        bool gone;
+
+        public bool Hunted => skin > 1f;
+        public bool Fallen => gone;
+        public float Life => gone ? 0f : Now == Mood.Away ? 1f - lost : Mathf.Clamp01(life / Takes);
+        float lost;
+        public void Harden(float times) => skin = times;
+
         /// <summary>What she has said out loud lately, if anybody listens to that.</summary>
         public Func<IReadOnlyList<SoundCue>> Hers { get; set; }
 
@@ -218,7 +229,8 @@ namespace Drawdown
             way.Forget();
             calls = 0;
             most = Before ? Asked : 1;
-            life = Takes;
+            life = Takes * (1f - lost); // one of the ten comes back as she has left it
+            if (!Hunted) life = Takes;
             Speed = unseen = sated = 0f;
             leaves = false;
             Hunters.Wakes(this);
@@ -428,6 +440,14 @@ namespace Drawdown
 
         // ---- it is hit ----
 
+        public bool There => Now != Mood.Away && Now != Mood.Taking;
+
+        public bool Rammed(Blow blow)
+        {
+            Struck(blow);
+            return true;
+        }
+
         public void Struck(Blow blow)
         {
             if (Now == Mood.Away || Now == Mood.Taking) return;
@@ -435,15 +455,20 @@ namespace Drawdown
             bool hollow = Now == Mood.Still || Now == Mood.Leaving && !leaves;
             if (blow.With != Means.Fist)
             {
-                life = hollow ? 0f : life - blow.Power;
+                life = !Hunted ? hollow ? 0f : life - blow.Power : life - blow.Power * (hollow ? 3f : 1f) / skin;
+                lost = 1f - Mathf.Clamp01(life / Takes);
                 if (life <= 0f)
                 {
                     WorldSound.Make(new WorldSound(breaks, dice.Next(Mathf.Max(1, breaks.clips.Length)), transform.position + Vector3.up, breaks.carry));
+                    gone = true;
                     Broke?.Invoke(push);
+                    Bounty.Tell(Quarry.Echo, transform.position);
                     Go(spots.Between(WholeLeast, WholeMost));
                     return;
                 }
             }
+            if (Hunted && blow.With != Means.Fist && (felt += blow.Power / skin) < Falters) return;
+            felt = 0f;
             if (!hollow) Throw(push, FallsBack * 0.25f + blow.Push, Mathf.Clamp(0.9f * blow.Power, 0.5f, Longest));
         }
 

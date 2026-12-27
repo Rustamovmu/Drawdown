@@ -27,6 +27,7 @@ namespace Drawdown
             Broadcast.Understand += Hear;
             Roll.Speaks += Write;
             Echo.Speaks += Write;
+            Guard.Speaks += Write;
         }
 
         void OnDisable()
@@ -35,6 +36,7 @@ namespace Drawdown
             Broadcast.Understand -= Hear;
             Roll.Speaks -= Write;
             Echo.Speaks -= Write;
+            Guard.Speaks -= Write;
         }
 
         void Hear(string words, float seconds) => Write("THE VOICE", words, seconds);
@@ -43,8 +45,8 @@ namespace Drawdown
 
         void Write(string speaker, string words, float seconds)
         {
-            Words = words;
-            caption.Write(speaker, words);
+            Words = Hero.Calls(words);
+            caption.Write(speaker, Words);
             left = seconds;
         }
 

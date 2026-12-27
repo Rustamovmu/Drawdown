@@ -13,7 +13,7 @@ namespace Drawdown.Tests
     {
         Armed armed;
 
-        Weapon Hers(Weapon.Kind kind) => armed.Rack.Single(w => w.Is == kind);
+        Weapon Hers(Weapon.Kind kind) => armed.Rack.Single(w => w.Is == kind && w.Made == Weapon.Make.Plain);
 
         IEnumerator Evening()
         {

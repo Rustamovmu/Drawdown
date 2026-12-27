@@ -5,8 +5,8 @@ namespace Drawdown
     /// <summary>What she means to do next, written down when it changes and shown again when she asks. A ring is drawn round where that is.</summary>
     public class GoalHud : MonoBehaviour
     {
-        const float Shows = 9f, FadePerSecond = 3f, LettersPerSecond = 24f, Edge = 120f, AboveTheTape = 270f, AboveTheMap = 372f, MapWide = 330f, Head = 1.7f;
-        const float Buttons = 620f, Stick = 440f, AboveTheStick = 510f, UnderTheMap = 220f, Larger = 1.33f;
+        const float Shows = 9f, FadePerSecond = 3f, LettersPerSecond = 24f, Edge = 120f, AboveTheTape = 270f, AboveTheHunt = 437f, AboveTheLargeHunt = 496f, MapWide = 385f, Head = 1.7f; // on the map stands what she hunts
+        const float Buttons = 620f, Stick = 440f, AboveTheStick = 470f, UnderTheHunt = 310f, Larger = 1.33f;
         const int LargeRow = 30;
 
         [SerializeField] CanvasGroup all, mark;
@@ -48,12 +48,12 @@ namespace Drawdown
 
         /// <summary>Where the ring is drawn, from the middle of a screen of this size: never on what stands in the corners, nor under a thumb.</summary>
         /// <param name="seen">Where the place is, from the middle, in shares of the screen.</param>
-        public static Vector2 Within(Vector2 seen, Vector2 size, bool fingers)
+        public static Vector2 Within(Vector2 seen, Vector2 size, bool fingers, bool large = false)
         {
             Vector2 half = size * 0.5f - Vector2.one * Edge, at = Vector2.Scale(seen, size);
             at.x = Mathf.Clamp(at.x, -half.x, fingers ? size.x * 0.5f - Buttons : half.x);
             bool left = at.x < (fingers ? Stick : MapWide + 40f) - size.x * 0.5f;
-            float least = fingers ? left ? AboveTheStick : Edge : left ? AboveTheMap : AboveTheTape, most = fingers && left ? half.y - UnderTheMap : half.y;
+            float least = fingers ? left ? AboveTheStick : Edge : left ? large ? AboveTheLargeHunt : AboveTheHunt : AboveTheTape, most = fingers && left ? half.y - UnderTheHunt : half.y;
             return new Vector2(at.x, Mathf.Clamp(at.y, least - size.y * 0.5f, most));
         }
 
@@ -106,7 +106,7 @@ namespace Drawdown
             Vector3 seen = eye.WorldToViewportPoint(place.position + Vector3.up * Head);
             Vector2 size = ((RectTransform)ring.parent).rect.size, at = new Vector2(seen.x - 0.5f, seen.y - 0.5f);
             if (seen.z < 0f) at = new Vector2(at.x > 0f ? -1f : 1f, -0.3f); // behind her: she has to turn round
-            ring.anchoredPosition = Within(at, size, Fingers.On);
+            ring.anchoredPosition = Within(at, size, Fingers.On, Choices.Large);
             float metres = Vector3.Distance(wren.position, place.position);
             string so = metres > 6f ? Mathf.RoundToInt(metres) + " M" : "";
             far.Words = Fingers.On ? "" : so;

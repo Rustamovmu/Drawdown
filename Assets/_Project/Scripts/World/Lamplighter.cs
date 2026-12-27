@@ -8,9 +8,9 @@ namespace Drawdown
     /// The Lamplighter's mind. It is blind: it goes to where a sound was made, never to where Wren is,
     /// and it cannot tell a sound from a recording of one. Only touching her tells it that she is there.
     /// </summary>
-    public class Lamplighter : MonoBehaviour, ITakesAHit, IHunter, IUnmarked
+    public class Lamplighter : MonoBehaviour, ITakesAHit, IHunter, IUnmarked, IRammed, IHunted
     {
-        public enum Mood { Patrolling, Listening, Investigating, Hunting, Searching, Taking, Reeling, Dark }
+        public enum Mood { Patrolling, Listening, Investigating, Hunting, Searching, Taking, Reeling, Dark, Dead }
 
         const float PatrolSpeed = 1f, LookSpeed = 1.5f, HuntSpeed = 3.7f;   // she walks at 1.7 and runs at 5
         const float Quietest = 0.04f, Alarming = 0.4f;                      // loudness, 0 to 1
@@ -20,6 +20,7 @@ namespace Drawdown
         const float ArmsLength = 1.35f, Touch = 0.8f, SameFloor = 2f;
         const float Stuck = 1.5f;
         const float DarkFor = 20f;                                          // seconds until it has lit its lamp again
+        const float Shatters = 5f;                                          // so hard a blow puts its lamp out as well
         const float LongestReel = 6f, OneBlow = 0.15f;                      // seconds; pellets closer together than this are one blow
         const float LearnsBy = 0.68f, LeastEffect = 0.22f, ForgetsBlows = 0.012f;
 
@@ -39,14 +40,24 @@ namespace Drawdown
         Footpath way = new Footpath();
         int nextLamp;
         float dt, inMood, atLamp, attention, stillFor, sated, pace;
-        float reels, sinceBlow = 99f, effect = 1f, share;
+        const float LongestToll = 1.3f, Quickens = 0.45f, DarkWhenHunted = 11f;
+        float reels, sinceBlow = 99f, effect = 1f, share, skin = 1f, life = 1f;
         Vector3 pushed;
 
         /// <summary>Raised the moment it lays its hands on her.</summary>
         public event Action Caught;
+        /// <summary>The bell has reached what walks in his coat, and it has gone down.</summary>
+        public event Action<Lamplighter> Died;
+
+        /// <summary>Nothing in this world can kill it. What is cast from the bell of the old chapel can.</summary>
+        public bool Hunted => skin > 1f;
+        public bool Fallen => State == Mood.Dead;
+        public float Life => Fallen ? 0f : Mathf.Clamp01(life);
+        public void Harden(float bells) => skin = bells;
+
         public string[] Lesson => Learned;
         public float HoldsFor => 1.5f;
-        public float Threat => State == Mood.Hunting || State == Mood.Taking ? 1f : State != Mood.Patrolling || Nearness > 0.12f ? 0.5f : 0f;
+        public float Threat => Fallen ? 0f : State == Mood.Hunting || State == Mood.Taking ? 1f : State != Mood.Patrolling || Nearness > 0.12f ? 0.5f : 0f;
 
         public Mood State => mind == null ? Mood.Patrolling : mind.ActiveStateName;
 
@@ -99,7 +110,7 @@ namespace Drawdown
             mind.AddState(Mood.Patrolling, onEnter: _ => { Begin(); attention = 0f; }, onLogic: _ => Patrol());
             mind.AddState(Mood.Listening, onEnter: _ => Begin(), onLogic: _ => { Slow(); Face(Goal, 70f); });
             mind.AddState(Mood.Investigating, onEnter: _ => Begin(), onLogic: _ => Go(Goal, LookSpeed, 120f));
-            mind.AddState(Mood.Hunting, onEnter: _ => Begin(), onLogic: _ => Go(Goal, HuntSpeed, 230f));
+            mind.AddState(Mood.Hunting, onEnter: _ => Begin(), onLogic: _ => Go(Goal, HuntSpeed * (1f + Quickens * (1f - life)), 230f));
             mind.AddState(Mood.Searching, onEnter: _ => Begin(), onLogic: _ => Slow());
             mind.AddState(Mood.Taking, onEnter: _ => { Begin(); Caught?.Invoke(); }, onLogic: _ => Reach(),
                 onExit: _ => sated = Sated);
@@ -107,7 +118,8 @@ namespace Drawdown
             mind.AddState(Mood.Dark, onEnter: _ => { Begin(); attention = 0f; }, onLogic: _ => Grope());
 
             mind.AddTransition(Mood.Reeling, Mood.Hunting, _ => inMood > reels);
-            mind.AddTransition(Mood.Dark, Mood.Patrolling, _ => inMood > DarkFor);
+            mind.AddTransition(Mood.Dark, Mood.Patrolling, _ => inMood > (Hunted ? DarkWhenHunted : DarkFor));
+            mind.AddState(Mood.Dead, onEnter: _ => Begin());
             mind.AddTransition(Mood.Listening, Mood.Investigating, _ => inMood > ListensFor);
             mind.AddTransition(Mood.Investigating, Mood.Searching, _ => AtGoal || stillFor > Stuck);
             mind.AddTransition(Mood.Hunting, Mood.Searching, _ => AtGoal || stillFor > Stuck);
@@ -154,7 +166,7 @@ namespace Drawdown
 
         bool CanTouchHer()
         {
-            if (prey == null || State == Mood.Taking || State == Mood.Reeling || State == Mood.Dark || sated > 0f) return false;
+            if (prey == null || Fallen || State == Mood.Taking || State == Mood.Reeling || State == Mood.Dark || sated > 0f) return false;
             Vector3 way = prey.position - transform.position;
             return Mathf.Abs(way.y) < SameFloor && Flat(way).magnitude < (State == Mood.Hunting ? ArmsLength : Touch) && !Door.Between(transform.position, prey.position);
         }
@@ -179,11 +191,26 @@ namespace Drawdown
 
         /// <summary>It cannot be killed. It can be stopped for a moment, and each time for a shorter one.</summary>
         /// <summary>Without its lamp a bullet does nothing to it.</summary>
-        public bool Unmarked => State == Mood.Dark;
+        public bool Unmarked => State == Mood.Dark || Fallen;
+
+        public bool There => State != Mood.Taking && !Fallen;
+
+        public bool Rammed(Blow blow)
+        {
+            Struck(blow);
+            if (blow.Power > Shatters) LampOut();
+            return true;
+        }
 
         public void Struck(Blow blow)
         {
-            if (State == Mood.Taking || State == Mood.Dark) return;
+            if (State == Mood.Taking || Fallen) return;
+            if (blow.With == Means.Bell && Hunted && (life -= 1f / skin) < 0.001f)
+            {
+                End();
+                return;
+            }
+            if (State == Mood.Dark) return;
             if (sinceBlow > OneBlow)
             {
                 Blows++;
@@ -193,7 +220,7 @@ namespace Drawdown
                 if (State != Mood.Hunting && State != Mood.Reeling) Goal = transform.position - Flat(blow.Way).normalized * 6f; // it can tell where that came from
             }
             sinceBlow = 0f;
-            reels = Mathf.Min(reels + blow.Power * share, (State == Mood.Reeling ? inMood : 0f) + LongestReel);
+            reels = Mathf.Min(reels + blow.Power * share, (State == Mood.Reeling ? inMood : 0f) + (blow.With == Means.Bell && Hunted ? LongestToll : LongestReel));
             pushed = Flat(blow.Way).normalized;
             Turn(Mood.Reeling);
         }
@@ -201,10 +228,21 @@ namespace Drawdown
         /// <summary>Somebody has shot its lamp out. It is blind, and without its light it does not trust its ears either.</summary>
         public void LampOut()
         {
-            if (State == Mood.Taking || State == Mood.Dark) return;
+            if (State == Mood.Taking || State == Mood.Dark || Fallen) return;
             Blows++;
             pushed = -transform.forward;
             Turn(Mood.Dark);
+        }
+
+        void End()
+        {
+            life = 0f;
+            Blows++;
+            Turn(Mood.Dead);
+            Hunters.Rests(this);
+            foreach (Collider part in GetComponentsInChildren<Collider>()) part.enabled = false;
+            Died?.Invoke(this);
+            Bounty.Tell(Quarry.Lamplighter, transform.position);
         }
 
         /// <summary>It stands there and feels about for whatever it can find.</summary>
@@ -225,7 +263,7 @@ namespace Drawdown
 
         void Hear(WorldSound sound)
         {
-            if (State == Mood.Taking || State == Mood.Dark || sated > 0f || sound.Echo) return;
+            if (State == Mood.Taking || State == Mood.Dark || Fallen || sated > 0f || sound.Echo) return;
             if (!sound.FromTape && (sound.Cue == ownStep || Array.IndexOf(deafTo, sound.Cue) >= 0)) return;
             float loudness = sound.LoudnessAt(transform.position);
             if (loudness < Quietest) return;

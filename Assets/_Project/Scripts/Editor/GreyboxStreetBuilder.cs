@@ -81,6 +81,8 @@ namespace Drawdown.EditorTools
             WeaponSetup.Leave(left);
             WeaponSetup.LeaveBandages(left, wren.GetComponent<Wounds>());
             PlacesSetup.Leave(wren.GetComponent<Wounds>());
+            MoneySetup.Add(Today("Coins and rounds"), wren);
+            VehicleSetup.Workshops(Today("Workshops"));
             LamplighterSetup.Add(Group("The Lamplighter"), wren, LakebedY);
             MonsterSetup.Add(Today("What lives here"), wren);
             FearSetup.Streets(Today("The streets"), wren);
@@ -98,6 +100,8 @@ namespace Drawdown.EditorTools
             NeighbourSetup.Connect();
             AnimalSetup.Connect();
             RangeSetup.Connect(wren);
+            HuntSetup.Add(Today("The hunt"), wren);
+            WatchSetup.Add(Today("The Authority's men"), wren);
             NightSetup.Add(Today("Night shift"), wren);
             ChapterSetup.Add(wren);
             FingerSetup.Add(wren);

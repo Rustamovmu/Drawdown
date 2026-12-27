@@ -2,13 +2,13 @@ using UnityEngine;
 
 namespace Drawdown
 {
-    /// <summary>What a car or a bicycle sounds like: the engine, the tyres, the doors, and the horn or the bell.</summary>
+    /// <summary>What a car or a bicycle sounds like: the engine, the tyres, the doors, the horn or the bell, and whatever it runs into.</summary>
     [RequireComponent(typeof(Vehicle))]
     public class VehicleSounds : MonoBehaviour
     {
         const float FullRoadAt = 22f, FullWheelsAt = 7f;
 
-        [SerializeField] AudioSource engine, road, skid, once;
+        [SerializeField] AudioSource engine, road, skid, scrape, once;
         [SerializeField] AudioClip start, open, close, warning;
 
         Vehicle vehicle;
@@ -23,16 +23,22 @@ namespace Drawdown
             car = vehicle as Car;
             bicycle = vehicle as Bicycle;
             vehicle.Warned += Warn;
+            if (car != null) car.Crashed += Crash;
         }
 
-        void OnDestroy() => vehicle.Warned -= Warn;
+        void OnDestroy()
+        {
+            vehicle.Warned -= Warn;
+            if (car != null) car.Crashed -= Crash;
+        }
 
         void OnDisable()
         {
-            foreach (var source in new[] { engine, road, skid }) if (source != null) source.Stop();
+            foreach (var source in new[] { engine, road, skid, scrape }) if (source != null) source.Stop();
         }
 
         void Warn() => Once(warning, 1f);
+        void Crash(AudioClip clip, float hard) => Once(clip, Mathf.Lerp(0.3f, 1f, hard));
 
         void Once(AudioClip clip, float volume)
         {
@@ -56,6 +62,7 @@ namespace Drawdown
                 Loop(road, Mathf.Clamp01(pace / FullRoadAt) * 0.6f, Mathf.Lerp(0.75f, 1.2f, pace / FullRoadAt));
                 bool hard = car.Underneath == Surface.Road || car.Underneath == Surface.Wood;
                 Loop(skid, hard ? car.Sliding * 0.7f : 0f, Mathf.Lerp(0.8f, 1.05f, car.Sliding));
+                Loop(scrape, car.Scraping * 0.6f, Mathf.Lerp(0.75f, 1.15f, car.Scraping));
             }
             else
             {

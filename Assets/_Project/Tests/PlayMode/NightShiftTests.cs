@@ -99,7 +99,7 @@ namespace Drawdown.Tests
             yield return OutAlone();
             Armed armed = wren.GetComponent<Armed>();
             CollectionAssert.AreEquivalent(new[] { Weapon.Kind.Pistol, Weapon.Kind.Knife }, armed.Rack.Where(w => w.Hers).Select(w => w.Is));
-            Assert.That(armed.Rack.Single(w => w.Is == Weapon.Kind.Pistol).Spare, Is.InRange(4, 12));
+            Assert.That(armed.Rack.Single(w => w.Is == Weapon.Kind.Pistol && w.Made == Weapon.Make.Plain).Spare, Is.InRange(4, 12));
             CollectionAssert.IsEmpty(Object.FindObjectsByType<Townsperson>(FindObjectsSortMode.None).Select(p => p.name), "somebody is still about");
             Assert.IsTrue(wren.GetComponent<CharacterController>().isGrounded);
         }
@@ -114,7 +114,7 @@ namespace Drawdown.Tests
             yield return Press(Key.E);
             chapter.Pause(true);
             yield return Wait(0.2f);
-            yield return Choose("BACK TO THE TITLE");
+            yield return Choose("HOME");
             yield return Wait(0.5f);
             Assert.AreEqual(before, File.ReadAllText(Path.Combine(folder, "first chapter.json")));
             Assert.AreEqual(0f, Shader.GetGlobalFloat("_NightShare"), "it is still night on the title");
@@ -275,7 +275,7 @@ namespace Drawdown.Tests
             Assert.Greater(moved, 3 * 18, "nearly everything lies where it lay");
         }
 
-        static string Where<T>() where T : Component => Vector3Int.RoundToInt(Object.FindFirstObjectByType<T>(FindObjectsInactive.Include).transform.position).ToString();
+        static string Where<T>() where T : Component => Vector3Int.RoundToInt(Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(it => it.GetComponentInParent<Hunt>(true) == null).transform.position).ToString();
 
         static List<(string what, Vector3 at)> Lies() => Found.Everywhere.Select(f => (f.Label, f.transform.position)).Concat(Bandage.Everywhere.Select(b => ("BANDAGE", b.transform.position))).ToList();
 
@@ -454,7 +454,7 @@ namespace Drawdown.Tests
             Assert.That(night.Result.minute, Is.InRange(100f, 125f));
             Assert.AreEqual(Chapter.Part.Card, chapter.Now);
             Assert.Greater(Seen("What is left of the night"), 0.9f);
-            CollectionAssert.IsSubsetOf(new[] { "KEEP THE PICTURE", "ANOTHER NIGHT", "THE SAME NIGHT AGAIN", "BACK TO THE TITLE" }, Rows);
+            CollectionAssert.IsSubsetOf(new[] { "KEEP THE PICTURE", "ANOTHER NIGHT", "THE SAME NIGHT AGAIN", "HOME" }, Rows);
             float minute = night.Minute;
             yield return Wait(1f);
             Assert.AreEqual(minute, night.Minute, "the clock runs on");
@@ -475,7 +475,7 @@ namespace Drawdown.Tests
             NightResult best = NightBook.Load().Best;
             Assert.AreEqual(88, best.number);
             Assert.IsTrue(best.lived);
-            yield return Choose("BACK TO THE TITLE");
+            yield return Choose("HOME");
             yield return Wait(0.3f);
             chapter = Object.FindFirstObjectByType<Chapter>();
             yield return Choose("NIGHT SHIFT");

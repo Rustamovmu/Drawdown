@@ -8,7 +8,7 @@ namespace Drawdown
     /// headlights that point at it, or the flash of a gun. It warns first. Then it comes, and it cannot turn quickly.
     /// Nothing stops it while it runs, but a tree or a car does, and then it stands there for a moment and can be ended.
     /// </summary>
-    public class Stag : MonoBehaviour, ITakesAHit, IHunter, IMortal, IUnmarked
+    public class Stag : MonoBehaviour, ITakesAHit, IHunter, IMortal, IUnmarked, IRammed, IHunted
     {
         public enum Mood { Standing, Watching, Warning, Charging, Leaving, Away, Dazed, Dead }
 
@@ -36,7 +36,8 @@ namespace Drawdown
         Vehicle dazzledBy;
         Rider rider;
         Vector3 away;
-        float dt, inMood, unlit, untilLook, life = Takes;
+        const float GetsThrough = 0.35f, Runs = 2.4f, Waits = 1.1f, TooFar = 95f; // when it is one of the ten
+        float dt, inMood, unlit, untilLook, life = Takes, skin = 1f;
         int place;
 
         public event Action Caught;
@@ -58,6 +59,11 @@ namespace Drawdown
                 return near * (State == Mood.Watching || State == Mood.Dazed ? 0.4f : 1f);
             }
         }
+
+        public bool Hunted => skin > 1f;
+        public bool Fallen => Dead;
+        public float Life => Dead ? 0f : Mathf.Clamp01(life / Takes);
+        public void Harden(float times) => skin = times;
 
         public bool Dead => State == Mood.Dead;
         public bool Unmarked => Dead;
@@ -152,8 +158,21 @@ namespace Drawdown
                 Turn(Mood.Warning);
                 return;
             }
+            if (Hunted && inMood > Waits)
+            {
+                After();
+                return;
+            }
             bool near = prey != null && Footpath.Flat(prey.position - transform.position).magnitude < Watches;
             if (near != (State == Mood.Watching)) Turn(near ? Mood.Watching : Mood.Standing);
+        }
+
+        /// <summary>One of the ten needs no light to know where she is.</summary>
+        void After()
+        {
+            dazzledBy = null;
+            Goal = prey.position;
+            Turn(Mood.Warning);
         }
 
         Vehicle Dazzles()
@@ -185,6 +204,7 @@ namespace Drawdown
 
         void Warn()
         {
+            if (Hunted) Goal = prey.position;
             Face(Goal, TurnsWarning);
             if (dazzledBy != null)
             {
@@ -203,6 +223,7 @@ namespace Drawdown
         {
             Vector3 there = Footpath.Flat(Goal - transform.position);
             if (dazzledBy != null && there.magnitude > 7f) Goal = dazzledBy.transform.position;
+            else if (Hunted && there.magnitude > 9f) Goal = prey.position;
             bool past = Vector3.Dot(there, transform.forward) < 0f;
             if (!past) Face(Goal, TurnsCharging);
             Run(transform.forward);
@@ -269,6 +290,11 @@ namespace Drawdown
         {
             Face(transform.position + away * 10f, TurnsLeaving);
             Run(transform.forward);
+            if (Hunted)
+            {
+                if (inMood > Runs || Footpath.Flat(prey.position - transform.position).magnitude > TooFar) After(); // round, and once more
+                return;
+            }
             bool far = prey == null || Footpath.Flat(prey.position - transform.position).magnitude > OutOfSight;
             if (inMood > LeavesFor && far || inMood > LeavesAtMost) Turn(Mood.Away);
         }
@@ -291,18 +317,39 @@ namespace Drawdown
             if (State > Mood.Watching && !Dead) Turn(Mood.Away);
         }
 
+        public bool There => !Dead && State != Mood.Away;
+
+        public bool Rammed(Blow blow)
+        {
+            if (!Loses(blow.Power / skin) && State != Mood.Dazed) Turn(Mood.Dazed);
+            return Dead;
+        }
+
         /// <summary>As long as it can see what comes, a bullet hurts it no more than the car did. It only does not like it.</summary>
         public void Struck(Blow blow)
         {
+            if (Hunted)
+            {
+                if (!Dead && State != Mood.Away && blow.With != Means.Fist && !Loses(blow.Power * (State == Mood.Dazed ? 1f : GetsThrough) / skin) && State < Mood.Warning) After();
+                return;
+            }
             if (State < Mood.Charging) Go(blow.Way);
             if (State != Mood.Dazed || blow.With == Means.Fist) return;
-            life -= blow.Power;
+            Loses(blow.Power);
+        }
+
+        /// <summary>True if that was the end of it.</summary>
+        bool Loses(float blood)
+        {
+            life -= blood;
             Wounded?.Invoke();
-            if (life > 0f) return;
+            if (life > 0f) return false;
             Turn(Mood.Dead);
             Hunters.Rests(this);
             Died?.Invoke(this);
             Mortals.End(this);
+            Bounty.Tell(Quarry.Stag, transform.position);
+            return true;
         }
 
         public void Gone()

@@ -164,6 +164,7 @@ namespace Drawdown.Tests
             {
                 var owner = part.GetComponentInParent<BelongsTo>(true);
                 Town town = owner == null ? Town.Both : owner.town;
+                if (owner != null && part.GetComponentInParent<Lamplighter>(true) != null) continue; // he is at home in both. The one she hunts stands at the fair, where the towns never meet
                 foreach (Material material in part.sharedMaterials)
                 {
                     if (material.shader.name == "Drawdown/HangingRain") continue; // hangs in Low Town only, whatever happens

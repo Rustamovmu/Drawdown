@@ -363,7 +363,7 @@ namespace Drawdown.Tests
 
         static AudioSource Bed(string name) => Object.FindFirstObjectByType<Nature>().GetComponentsInChildren<AudioSource>().Single(s => s.name == name);
 
-        static IEnumerable<MonoBehaviour> Mortal() => Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(m => m is IMortal);
+        static IEnumerable<MonoBehaviour> Mortal() => Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(m => m is IMortal && m.GetComponentInParent<Hunt>(true) == null && !(m is Guard)); // whom she hunts beside the story was never anybody
 
         /// <summary>The quiet and the rest pass quickly here, everything else as it is. When somebody stands far off, she looks away again.</summary>
         IEnumerator UntilItComes(string where)

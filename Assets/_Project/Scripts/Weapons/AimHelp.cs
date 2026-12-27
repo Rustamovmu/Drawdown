@@ -8,13 +8,13 @@ namespace Drawdown
     /// </summary>
     public class AimHelp
     {
-        const float Reach = 40f;                                // metres
-        const float Beside = 5f, Arm = 1.3f;                    // so many degrees, and so many metres, it may be out
+        const float Reach = 45f;                                // metres
+        const float Beside = 8f, Arm = 1.9f;                    // so many degrees, and so many metres, it may be out
         const float Dangerous = 2.5f, SameAsBefore = 1f;        // degrees that these are ahead of the others
-        const float Inside = 0.4f;                              // not only to its edge: this share of the way to its middle
+        const float Inside = 0.65f;                             // not only to its edge: this share of the way to its middle
         const float ForAShot = 0.3f;                            // seconds
-        const float AtOnce = 26f, Gently = 10f, Fastest = 32f;  // shares of the way in a second, and degrees in a second
-        const float GoesAlong = 0.7f, NobodyRunsLikeThis = 20f; // of the way that it goes itself; metres a second
+        const float AtOnce = 26f, Gently = 10f, Fastest = 45f;  // shares of the way in a second, and degrees in a second
+        const float GoesAlong = 0.85f, NobodyRunsLikeThis = 20f; // of the way that it goes itself; metres a second
         const float Means = 8f, MeansWhileShooting = 60f;       // degrees a second: a thumb as fast as this knows where it is going
         const float LetsGo = 0.35f;                             // seconds
         const float Shoulder = 1.35f;
@@ -56,7 +56,7 @@ namespace Drawdown
             ITakesAHit before = whose;
             bool inTheSight = Find(armed, eye, look, out Vector3 at);
             if (whose == null) return Vector2.zero;
-            Vector2 left = inTheSight ? Vector2.zero : Between(look, at - eye);
+            Vector2 left = !inTheSight ? Between(look, at - eye) : shot > 0f ? FromItsEdge(armed, eye, look) : Vector2.zero;
             if (Vector2.Dot(thumb, left) < 0f && thumb.magnitude > (shot > 0f ? MeansWhileShooting : Means) * deltaTime)
             {
                 free = LetsGo;
@@ -69,12 +69,23 @@ namespace Drawdown
             she = her;
             if (free > 0f) return Vector2.zero;
 
-            if (shot > 0f && !inTheSight) Way = (at - eye).normalized;
+            if (shot > 0f && left != Vector2.zero) Way = inTheSight ? Turned(look, left) : (at - eye).normalized;
             Vector2 pull = left * (1f - Mathf.Exp(-(shot > 0f ? AtOnce : Gently) * deltaTime));
             if (shot <= 0f) pull = Vector2.ClampMagnitude(pull, Fastest * deltaTime);
             if (gone.magnitude < NobodyRunsLikeThis * deltaTime) pull += Between(at - gone - eye, at - eye) * GoesAlong;
             return pull;
         }
+
+        /// <summary>No gun shoots quite straight. So for a shot it goes on until what she has in the sight is still hit then.</summary>
+        Vector2 FromItsEdge(Armed armed, Vector3 eye, Vector3 look)
+        {
+            float middle = Between(look, ((Component)whose).transform.position - eye).x, strays = armed.InHand.Can.Spread, side = Mathf.Sign(middle);
+            bool Misses(float right, float up) => armed.Meets(eye, Turned(look, new Vector2(right, up)), out _) != whose;
+            return new Vector2(Misses(-side * strays, 0f) ? side * Mathf.Min(strays, Mathf.Abs(middle)) : 0f, Misses(0f, strays) ? -strays : 0f);
+        }
+
+        static Vector3 Turned(Vector3 look, Vector2 by) =>
+            Quaternion.AngleAxis(by.x, Vector3.up) * Quaternion.AngleAxis(-by.y, Vector3.Cross(Vector3.up, look).normalized) * look;
 
         /// <summary>What she has in the sight, or nearly. False if it is only nearly.</summary>
         bool Find(Armed armed, Vector3 eye, Vector3 look, out Vector3 at)

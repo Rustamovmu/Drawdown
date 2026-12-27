@@ -5,6 +5,8 @@ blender --background --factory-startup --python weapons.py -- <raw folder> <proj
 The raw folder holds, unpacked and each in a folder of its own:
   bolt_action_rifle_7_62, service_pistol, hatchet, baseball_bat, ammo_box, fish_knife, medical_tape   from polyhaven.com (CC0)
   shotgun   from opengameart.org/content/double-barrel-shotgun (CC0)
+  antique_katana_01   from polyhaven.com (CC0)
+  pack   Guns.Explosives_glb.zip from github.com/BoQsc/cc0-guns-explosives-pack-glb, made by 3dmodelscc0.itch.io (CC0)
 
 Whatever is held has its origin where the right palm closes round it, and points at -Y (Unity's +Z).
 Three pictures each: colour, bumps, and what it is made of (red: metal, green: roughness, blue: how open to the light).
@@ -109,7 +111,7 @@ def one_mesh(name, objects, turn, fewer=1.0, scale=1.0, origin=(0, 0, 0), shift=
         o.parent = None
         o.matrix_world = where
         for m in list(o.modifiers):
-            if m.type in ("NODES", "TRIANGULATE", "WEIGHTED_NORMAL"):
+            if m.type in ("NODES", "TRIANGULATE", "WEIGHTED_NORMAL", "SUBSURF"):
                 o.modifiers.remove(m)
         o.data = o.data.copy()
         layer = o.data.uv_layers[0] if o.data.uv_layers else None
@@ -210,19 +212,122 @@ def bandage():
     return one_mesh("Bandage", bring("medical_tape", None), Matrix(), 1.0, scale=1.5, origin=(0, 0, -0.0125)), [colour * (0.72 + 0.28 * dirt) * np.array([1.0, 0.97, 0.90]), bumps, made]
 
 
+# ---- nine that have to be earned ----
+
+ALONG_Y = Matrix.Rotation(math.radians(180), 4, "Z")        # what points along +Y points along -Y
+
+
+def unpacked(folder):
+    """One gun of the pack, and its three pictures."""
+    path = os.path.join(RAW, "pack")
+    file = next(os.path.join(d, f) for d, _, fs in os.walk(path) for f in fs if f.endswith(".glb") and os.path.basename(d) == folder)
+    bpy.ops.import_scene.gltf(filepath=file)
+    parts = {o.name: o for o in bpy.context.scene.objects if o.type == "MESH"}
+    for o in bpy.context.scene.objects:
+        if o.type != "MESH":
+            o.name = "What they hang on"
+
+    def sheet(end):
+        image = next(i for i in bpy.data.images if end in i.name)
+        w, h = image.size
+        pixels = np.empty(w * h * 4, np.float32)
+        image.pixels.foreach_get(pixels)
+        step = w // SIZE
+        return pixels.reshape(h, w, 4)[:, :, :3].reshape(h // step, step, w // step, step, 3).mean(axis=(1, 3)), image.name
+    colour, _ = sheet("_Base_Color")
+    metal, _ = sheet("_Metallic")
+    bumps, name = sheet("_Normal")
+    if name.endswith("DirectX"):
+        bumps[:, :, 1] = 1 - bumps[:, :, 1]  # there the light comes from below
+    return parts, [colour, bumps, np.dstack([metal[:, :, 2], metal[:, :, 1], np.ones_like(metal[:, :, 0])])]
+
+
+def moved(part, by):
+    part.matrix_world = by @ part.matrix_world
+    bpy.context.view_layer.update()
+
+
+def war_pistol():
+    parts, sheets = unpacked("Luger")
+    return one_mesh("WarPistol", [o for n, o in parts.items() if n != "Clip"], Matrix(), 0.8, origin=(-0.027, 0.010, -0.012)), sheets
+
+
+def pump_gun():
+    parts, sheets = unpacked("Shotgun")
+    return one_mesh("PumpGun", list(parts.values()), ALONG_Y, 1.0, scale=0.86, origin=(-0.001, -0.485, -0.036)), sheets
+
+
+def grease_gun():
+    parts, sheets = unpacked("GreaseGun")
+    return one_mesh("GreaseGun", list(parts.values()), ALONG_Y, 0.62, origin=(-0.001, -0.170, -0.098)), sheets
+
+
+def flare_gun():
+    """It came with its barrel open."""
+    parts, sheets = unpacked("Flare_Gun")
+    pin = Matrix.Translation((0, 0.0663, -0.0024))
+    moved(parts["Barrel"], pin @ Matrix.Rotation(math.radians(36.6), 4, "X") @ pin.inverted())
+    colour = sheets[0]
+    red = np.clip((colour[:, :, 0] - colour[:, :, 1] * 1.8) / 0.12, 0, 1)[:, :, None]
+    worn = (noise(SIZE, 14, 31) * 0.5 + noise(SIZE, 120, 32) * 0.5)[:, :, None]
+    sheets[0] = colour * (1 - red) + colour * np.array([0.88, 1.35, 0.8]) * (0.80 + 0.22 * worn) * red  # thirty years in a boat: orange gone dull
+    return one_mesh("FlareGun", list(parts.values()), ALONG_Y, 1.0, origin=(0, -0.068, -0.018)), sheets
+
+
+def long_rifle():
+    """It lay there with its muzzle up and its magazine beside it."""
+    parts, sheets = unpacked("Sniper")
+    moved(parts["Magazine"], Matrix.Translation((0, -0.010, 0.050)))
+    level = ALONG_Y @ Matrix.Rotation(math.radians(-10.47), 4, "X")
+    return one_mesh("LongRifle", list(parts.values()), level, 0.85, scale=0.96, origin=(-0.004, -0.3226, -0.099)), sheets
+
+
+def drum_gun():
+    parts, sheets = unpacked("Suomi_KP")
+    return one_mesh("DrumGun", list(parts.values()), ALONG_Y, 0.55, scale=0.96, origin=(-0.004, -0.1746, -0.045)), sheets
+
+
+def assault_rifle():
+    parts, sheets = unpacked("AK-47")
+    return one_mesh("AssaultRifle", list(parts.values()), ALONG_Y, 0.9, scale=0.96, origin=(-0.002, -0.295, -0.085)), sheets
+
+
+def sword():
+    """Somebody brought it home from the Pacific."""
+    parts = [o for o in bring("antique_katana_01", None) if "scabbard" not in o.name and "sheath" not in o.name]
+    return one_mesh("Sword", parts, SWORD_TURN, 1.0, origin=SWORD_AT), scanned("antique_katana_01")
+
+
+def bell_gun():
+    """Its barrels are cast from what was left of the chapel's bell: bronze, green where the water stood in it, bright where hands have been."""
+    it, (colour, bumps, made) = scatter()
+    it.name = it.data.name = "BellGun"
+    metal = np.clip(made[:, :, 0] / 0.95, 0, 1)[:, :, None]
+    worn = (noise(SIZE, 9, 41) * 0.45 + noise(SIZE, 70, 42) * 0.3 + noise(SIZE, 260, 43) * 0.25)[:, :, None]
+    green = np.clip((noise(SIZE, 17, 44)[:, :, None] * 0.6 + noise(SIZE, 150, 45)[:, :, None] * 0.4 - 0.56) / 0.12, 0, 1)
+    bronze = np.array([0.52, 0.375, 0.205]) * (0.58 + 0.62 * worn)
+    bronze = bronze * (1 - green * 0.8) + np.array([0.20, 0.40, 0.33]) * green * 0.8
+    dark = colour * np.array([0.52, 0.42, 0.38])  # bog oak
+    made = np.dstack([metal[:, :, 0] * (0.98 - 0.7 * green[:, :, 0]), np.where(metal[:, :, 0] > 0.5, 0.30 + 0.25 * worn[:, :, 0] + 0.35 * green[:, :, 0], made[:, :, 1]), made[:, :, 2]])
+    return it, [bronze * metal + dark * (1 - metal), bumps, made]
+
+
 KNIFE_TURN = Matrix.Rotation(math.radians(90), 4, "Y")
-MADE = {"Knife": knife, "Bandage": bandage, "Rifle": rifle, "Pistol": pistol, "Hatchet": hatchet, "Bat": bat, "Shotgun": scatter, "AmmoBox": ammo}
+SWORD_TURN, SWORD_AT = KNIFE_TURN @ UP_TO_POINTING, (0, 0, -0.16)
+MADE = {"Knife": knife, "Bandage": bandage, "Rifle": rifle, "Pistol": pistol, "Hatchet": hatchet, "Bat": bat, "Shotgun": scatter, "AmmoBox": ammo,
+        "WarPistol": war_pistol, "PumpGun": pump_gun, "GreaseGun": grease_gun, "Sword": sword, "FlareGun": flare_gun, "LongRifle": long_rifle, "DrumGun": drum_gun, "AssaultRifle": assault_rifle, "BellGun": bell_gun}
 
 
 def save(name, pixels):
-    h, w = pixels.shape[:2]
-    image = bpy.data.images.new(name, w, h, alpha=False)
+    h, w, holes = *pixels.shape[:2], pixels.shape[2] == 4
+    image = bpy.data.images.new(name, w, h, alpha=holes)
     image.colorspace_settings.name = "Non-Color"
     full = np.ones((h, w, 4), np.float32)
-    full[:, :, :3] = np.clip(pixels, 0, 1)
+    full[:, :, :pixels.shape[2]] = np.clip(pixels, 0, 1)
     image.pixels.foreach_set(full.reshape(-1))
-    image.filepath_raw = os.path.join(OUT, name + ".jpg")
-    image.file_format = "JPEG"
+    image.alpha_mode = "STRAIGHT" if holes else "NONE"
+    image.filepath_raw = os.path.join(OUT, name + (".png" if holes else ".jpg"))
+    image.file_format = "PNG" if holes else "JPEG"
     image.save(quality=90)
     return image
 

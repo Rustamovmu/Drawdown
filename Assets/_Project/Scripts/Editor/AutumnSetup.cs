@@ -148,7 +148,7 @@ namespace Drawdown.EditorTools
         // ---- all of them ----
 
         /// <summary>Something that goes on by itself for ever, costs nothing while nobody looks, and has always been going on when somebody comes.</summary>
-        static ParticleSystem Drifting(Transform parent, string name, Material paint, int most, float lives, float often)
+        internal static ParticleSystem Drifting(Transform parent, string name, Material paint, int most, float lives, float often)
         {
             var it = WeaponSetup.Particles(parent.gameObject, name, paint, 0f, 1f, 0f, 0f);
             var main = it.main;
@@ -165,7 +165,7 @@ namespace Drawdown.EditorTools
         }
 
         /// <summary>At first one way, then more and more the other. "after" is when, as a part of its life.</summary>
-        static void Go(ParticleSystem it, Vector3 later, Vector3 first, float after)
+        internal static void Go(ParticleSystem it, Vector3 later, Vector3 first, float after)
         {
             var way = it.velocityOverLifetime;
             way.enabled = true;
@@ -177,7 +177,7 @@ namespace Drawdown.EditorTools
             way.z = Line(still ? later.z : 0f, later.z);
         }
 
-        static void Grows(ParticleSystem it, float times)
+        internal static void Grows(ParticleSystem it, float times)
         {
             var size = it.sizeOverLifetime;
             size.enabled = true;
@@ -185,7 +185,7 @@ namespace Drawdown.EditorTools
         }
 
         /// <summary>How thick it is at most, when it has come, and when it begins to go.</summary>
-        static void Shows(ParticleSystem it, float most, float comes, float goes)
+        internal static void Shows(ParticleSystem it, float most, float comes, float goes)
         {
             var fade = it.colorOverLifetime;
             fade.enabled = true;

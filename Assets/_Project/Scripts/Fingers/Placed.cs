@@ -28,6 +28,7 @@ namespace Drawdown
 
         public Spot ForFingers => fingers;
         public Spot ForLarge => large;
+        public Spot ForKeys => usual;
 
         public void Configure(Spot whenLarge, Spot whenFingers)
         {

@@ -59,6 +59,21 @@ namespace Drawdown.Tests
             Assert.AreEqual(30, Application.targetFrameRate);
         }
 
+        /// <summary>The small picture is made larger for the glass. Simply pulled larger it is soft. Doing it with care costs a phone a millisecond or two, and with thirty a second there is time for that.</summary>
+        [UnityTest]
+        public IEnumerator WithThirtyASecondThePictureIsMadeLargerWithCare()
+        {
+            Assert.AreEqual(UpscalingFilterSelection.FSR, Pipe.upscalingFilter);
+            yield return Choose("SETTINGS");
+            yield return Choose("FRAME RATE  30");
+            yield return Press(Key.D);
+            Assert.AreEqual(UpscalingFilterSelection.Linear, Pipe.upscalingFilter, "with sixty there is no time for it");
+            yield return Press(Key.A);
+            Assert.AreEqual(UpscalingFilterSelection.FSR, Pipe.upscalingFilter);
+            Choices.Picture = Choices.Quality.Low;
+            Assert.AreEqual(UpscalingFilterSelection.Linear, Pipe.upscalingFilter, "whoever needs Low has no time for it either");
+        }
+
         /// <summary>A thumb feels every picture that comes sooner. Whoever wants that, and does not mind a warm phone, may have it.</summary>
         [UnityTest]
         public IEnumerator SixtyASecondAreThereForWhoeverAsksForThem()

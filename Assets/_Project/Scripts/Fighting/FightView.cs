@@ -90,7 +90,8 @@ namespace Drawdown
         {
             if (!weapon.Can.Swings || hit.collider.GetComponentInParent<ITakesAHit>() == null) return;
             blows.transform.position = hit.point;
-            if (weapon.With == Means.Edge) Say(blows, stabs, 1f);
+            if (weapon.Made == Weapon.Make.Sword && weapon.Report != null) Say(blows, weapon.Report.clips, 1f);
+            else if (weapon.With == Means.Edge) Say(blows, stabs, 1f);
             Tremor.Shake(hit.point, Jolt * 1.6f, Close);
             Splash(hit.point, 10);
         }
@@ -108,7 +109,7 @@ namespace Drawdown
 
         void Feel(int now)
         {
-            if (now > level && Time.timeSinceLevelLoad > 0.5f) Say(mouth, gasps, 1f);
+            if (now > level && Time.timeSinceLevelLoad > 0.5f) Say(mouth, gasps, 1f, Hero.Voice);
             level = now;
         }
 
@@ -119,7 +120,7 @@ namespace Drawdown
 
         void Seize()
         {
-            Say(mouth, gasps, 1f);
+            Say(mouth, gasps, 1f, Hero.Voice);
             Tremor.Shake(transform.position, Knock, Close);
         }
 
@@ -140,10 +141,10 @@ namespace Drawdown
             Say(body, cloth, 0.8f);
         }
 
-        static void Say(AudioSource from, AudioClip[] takes, float loud)
+        static void Say(AudioSource from, AudioClip[] takes, float loud, float high = 1f)
         {
             if (takes.Length == 0) return;
-            from.pitch = Random.Range(0.93f, 1.07f);
+            from.pitch = Random.Range(0.93f, 1.07f) * high;
             from.PlayOneShot(takes[Random.Range(0, takes.Length)], loud);
         }
     }

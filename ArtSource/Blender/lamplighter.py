@@ -512,6 +512,55 @@ TAKE = {
 }
 
 
+def ease(t, a, b):
+    """0 before a, 1 after b, and gently in between."""
+    t = min(1.0, max(0.0, (t - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def fall(arm, last=96):
+    """The bell has reached what walks in his coat. It staggers, its legs give way, and it goes down like a post that has burned through."""
+    action = bpy.data.actions.new("Fall")
+    action.use_fake_user = True
+    arm.animation_data.action = action
+    rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}
+    joint = {n: rest[B + "L " + n].translation for n in ("Thigh", "Calf", "Foot")}
+    thigh, shin = (joint["Thigh"] - joint["Calf"]).length, (joint["Calf"] - joint["Foot"]).length
+    hips, ankle = rest[B + "Pelvis"].translation, joint["Foot"].z
+    short = hips.z - joint["Foot"].z - thigh - shin  # the hips are not exactly over the joints of the legs
+    for f in range(0, last + 1, 2):
+        t = f / 30
+        back, down = ease(t, 0.0, 0.30) * (1 - ease(t, 0.45, 0.95)), ease(t, 0.55, 1.45)
+        tip = min(1.0, max(0.0, (t - 1.35) / 0.95)) ** 2.2
+        shake = math.exp(-max(0.0, t - 2.3) * 7) * math.sin(max(0.0, t - 2.3) * 24) if t > 2.3 else 0.0
+        knee, bend = 92 * down * (1 - tip * 0.94), -46 * math.sin(math.pi * down) * (1 - tip)
+        lean = 87 * tip - 7 * back + 1.5 * shake
+        a, c = math.radians(bend + lean), math.radians(bend + knee + lean)
+        # From the knee up while it kneels, and from the foot up before that.
+        high = ankle * (1 - down * 0.35) + shin * max(0.0, math.cos(c)) * (1 - down) + thigh * math.cos(a) + short * math.cos(math.radians(lean)) + 0.10 * tip
+        ahead = thigh * math.sin(a) + 0.10 * down - 0.12 * back
+        twist = math.sin(t * 9) * 5 * back
+        reach = ease(t, 1.40, 1.95)
+        turns = {
+            B + "Pelvis": (lean, 3 * down, twist), B + "Spine": (-9 * back + 15 * down * (1 - tip), 0, twist), B + "Spine1": (-10 * back + 14 * down * (1 - tip) - 3 * shake, 0, -twist),
+            B + "Spine2": (-8 * back + 10 * down * (1 - tip), 0, 0), B + "Neck": (-16 * back + 24 * down - 30 * tip, 0, 9 * tip), B + "Head": (-10 * back + 14 * down - 12 * tip - 3 * shake, 0, 24 * tip),
+            B + "L Thigh": (bend, 0, 0), B + "R Thigh": (bend * 0.82, 0, 0), B + "L Calf": (knee, 0, 0), B + "R Calf": (knee * 0.97, 0, 0), B + "L Foot": (32 * down, 0, 0), B + "R Foot": (32 * down, 0, 0),
+            B + "L UpperArm": (-62 * back - 12 * down - 74 * reach - 82 * tip, 0, 10 * back + 16 * reach + 14 * tip), B + "R UpperArm": (-50 * back - 8 * down - 112 * reach - 44 * tip, 0, -12 * back - 20 * reach - 26 * tip),
+            B + "L Forearm": (-76 * back - 14 * down * (1 - reach) - 8 * reach * tip, 0, 0), B + "R Forearm": (-84 * back - 10 * down * (1 - reach) - 12 * reach * tip, 0, 0),
+            B + "L Hand": (20 * back - 6 * tip, 0, 0), B + "R Hand": (24 * back - 4 * tip, 0, 0)}
+        for bone in arm.pose.bones:
+            x, y, z = turns.get(bone.name, (0, 0, 0))
+            turn = (Matrix.Rotation(math.radians(z), 3, "Z") @ Matrix.Rotation(math.radians(y), 3, "Y") @ Matrix.Rotation(math.radians(x), 3, "X")).to_quaternion()
+            own = rest[bone.name].to_quaternion()
+            bone.rotation_mode = "QUATERNION"
+            bone.rotation_quaternion = own.inverted() @ turn @ own
+            bone.keyframe_insert("rotation_quaternion", frame=f)
+            if bone.name == B + "Pelvis":
+                bone.location = own.inverted() @ Vector((0, -ahead, high - hips.z))
+                bone.keyframe_insert("location", frame=f)
+    print("[lamplighter] Fall    thigh %.2f m, shin %.2f m, hips %.2f m" % (thigh, shin, hips.z))
+
+
 def photographs(arm, flame):
     scene = bpy.context.scene
     scene.render.engine, scene.view_settings.view_transform = "BLENDER_EEVEE", "AgX"
@@ -542,7 +591,7 @@ def photographs(arm, flame):
     for i, (action, frame, at, angle, away, high) in enumerate((
             ("Idle", 0, 1.62, 0.45, 6.6, 0.1), ("Idle", 0, 1.62, 1.57, 6.6, 0.1), ("Idle", 0, 1.62, 2.7, 6.6, 0.5), ("Walk", 0, 1.62, 1.35, 6.6, 0.0), ("Walk", 18, 1.62, 1.35, 6.6, 0.0),
             ("Hunt", 0, 1.62, 1.2, 6.6, 0.0), ("Hunt", 6, 1.62, 0.6, 6.6, 0.0), ("Listen", 120, 1.62, 0.8, 6.6, 0.0), ("Take", 40, 1.62, 0.9, 6.6, 0.0), ("Idle", 0, 2.75, 0.5, 2.0, -0.1),
-            ("Idle", 0, 2.2, 2.6, 2.6, 0.2), ("Idle", 0, 0.45, 0.7, 2.3, 0.4))):
+            ("Idle", 0, 2.2, 2.6, 2.6, 0.2), ("Idle", 0, 0.45, 0.7, 2.3, 0.4), *(("Fall", f, 1.2, 1.3, 7.5, 0.8) for f in (10, 26, 40, 52, 60, 68, 96)))):
         arm.animation_data.action = bpy.data.actions[action]
         scene.frame_set(frame)
         glow_at = arm.pose.bones["Lamp"].matrix @ rest
@@ -584,6 +633,7 @@ def main():
     for name, frames in takes.items():
         perform(arm, name, frames, floor)
     key(arm, "Take", TAKE, 48)
+    fall(arm)
     tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     if os.environ.get("LOOK_ONLY") != "1":
         arm.animation_data.action = None

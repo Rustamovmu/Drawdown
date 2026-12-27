@@ -31,6 +31,12 @@ namespace Drawdown
                 Words = words;
                 Changed = changed;
             }
+
+            Row() { }
+
+            /// <summary>What the others are the answers to. It can be read, and not chosen.</summary>
+            public static Row Question(string words) => new Row { Words = () => words };
+            public bool Asks => Chosen == null && Changed == null;
         }
 
         const float FadePerSecond = 4f;
@@ -100,7 +106,7 @@ namespace Drawdown
             for (int i = 0; i < list.Length && i < rows.Length; i++)
             {
                 Rect place = places[i];
-                bool either = list[i].Chosen == null;
+                bool either = list[i].Chosen == null && !list[i].Asks;
                 float signs = Big ? LargeSigns : Signs, room = Big ? place.width - (either ? signs : 0f) : wide;
                 Put(rows[i], place.xMin + room * 0.5f, place.center.y, room, Big ? LargeLetters : letters);
                 float tall = (Big ? LargeLetters : letters) * 1.25f;
@@ -123,7 +129,20 @@ namespace Drawdown
         {
             list = choices;
             Selected = 0;
+            while (Selected < list.Length - 1 && list[Selected].Asks) Selected++;
             Stand();
+        }
+
+        /// <summary>Something else is asked for a moment. What this gives back brings the list again, with the same row chosen.</summary>
+        public Action Aside()
+        {
+            Row[] before = list;
+            int row = Selected;
+            return () =>
+            {
+                Open(before);
+                Selected = row;
+            };
         }
 
         /// <summary>Back on the row that starts with these words.</summary>
@@ -141,7 +160,12 @@ namespace Drawdown
             // The mouse only takes over when it moves, and a finger when it comes down.
             if (over >= 0 && ((keys.Pointer - lastPointer).sqrMagnitude > 1f || Fingers.Tapped)) Go(over);
             lastPointer = keys.Pointer;
-            if (keys.UpOrDown != 0) Go((Selected + keys.UpOrDown + list.Length) % list.Length);
+            if (keys.UpOrDown != 0)
+            {
+                int next = Selected;
+                do next = (next + keys.UpOrDown + list.Length) % list.Length; while (list[next].Asks && next != Selected);
+                Go(next);
+            }
             Row row = list[Selected];
             if (keys.LeftOrRight != 0) row.Changed?.Invoke(keys.LeftOrRight);
             if (keys.Choose) Choose();
@@ -176,6 +200,7 @@ namespace Drawdown
             at -= new Vector2(panel.rect.xMin, panel.rect.center.y);
             for (int i = 0; i < places.Length && i < rows.Length; i++)
             {
+                if (list[i].Asks) continue;
                 if (!places[i].Contains(at) && !places[i].Contains(at + Vector2.right * Beside)) continue;
                 float signs = Big ? LargeSigns : Signs, beforeTheEnd = places[i].xMax - at.x;
                 if (beforeTheEnd > signs * 0.5f && beforeTheEnd < signs) by = -1;
@@ -193,7 +218,7 @@ namespace Drawdown
                 bool there = i < list.Length;
                 rows[i].Words = there ? list[i].Words() : "";
                 rows[i].color = less[i].color = more[i].color = i == Selected ? chosen : plain;
-                bool either = there && list[i].Chosen == null;
+                bool either = there && list[i].Chosen == null && !list[i].Asks;
                 less[i].Words = either ? "-" : "";
                 more[i].Words = either ? "+" : "";
             }

@@ -1,4 +1,16 @@
 {
+"covers": [
+"Paper1",
+"Paper2",
+"Paper3",
+"Paper4",
+"Carpet",
+"Posters",
+"RugRed",
+"RugBlue",
+"RugBrown",
+"LampShade"
+],
 "doors": [
 {
 "ajar": false,
@@ -99,7 +111,420 @@
 "z": 0.2
 }
 ],
+"fits": [
+{
+"name": "Plant2",
+"size": 1.0,
+"turn": 0.0,
+"x": -21.33,
+"y": 8.83,
+"z": 0.2
+},
+{
+"name": "BlackChair",
+"size": 1.0,
+"turn": -140.0,
+"x": -15.5,
+"y": 3.87,
+"z": 0.2
+},
+{
+"name": "Stool",
+"size": 1.0,
+"turn": 0.0,
+"x": -18.4,
+"y": 7.83,
+"z": 0.2
+},
+{
+"name": "Suitcase1",
+"size": 1.0,
+"turn": 175.0,
+"x": -16.3,
+"y": 3.42,
+"z": 0.2
+},
+{
+"name": "CardDrawers",
+"size": 1.0,
+"turn": 0.0,
+"x": -15.9,
+"y": 8.83,
+"z": 0.2
+},
+{
+"name": "Bed",
+"size": 1.0,
+"turn": 0.0,
+"x": -10.0,
+"y": 8.28,
+"z": 0.2
+},
+{
+"name": "GreenChair",
+"size": 1.0,
+"turn": -145.0,
+"x": -9.35,
+"y": 3.82,
+"z": 0.2
+},
+{
+"name": "TallTable",
+"size": 1.0,
+"turn": 180.0,
+"x": -10.15,
+"y": 3.47,
+"z": 0.2
+},
+{
+"name": "Suitcase1",
+"size": 1.0,
+"turn": 3.0,
+"x": -11.85,
+"y": 9.08,
+"z": 0.2
+},
+{
+"name": "Bed",
+"size": 1.0,
+"turn": 0.0,
+"x": -3.9,
+"y": 8.28,
+"z": 0.2
+},
+{
+"name": "LoungeChair",
+"size": 1.0,
+"turn": -145.0,
+"x": -3.25,
+"y": 3.82,
+"z": 0.2
+},
+{
+"name": "TallTable",
+"size": 1.0,
+"turn": 180.0,
+"x": -4.05,
+"y": 3.47,
+"z": 0.2
+},
+{
+"name": "Suitcase2",
+"size": 1.0,
+"turn": 3.0,
+"x": -5.75,
+"y": 9.08,
+"z": 0.2
+},
+{
+"name": "Bed",
+"size": 1.0,
+"turn": 0.0,
+"x": 2.2,
+"y": 8.28,
+"z": 0.2
+},
+{
+"name": "BlackChair",
+"size": 1.0,
+"turn": -145.0,
+"x": 2.85,
+"y": 3.82,
+"z": 0.2
+},
+{
+"name": "TallTable",
+"size": 1.0,
+"turn": 180.0,
+"x": 2.05,
+"y": 3.47,
+"z": 0.2
+},
+{
+"name": "Suitcase1",
+"size": 1.0,
+"turn": 3.0,
+"x": 0.35,
+"y": 9.08,
+"z": 0.2
+},
+{
+"name": "Bed",
+"size": 1.0,
+"turn": 0.0,
+"x": 8.3,
+"y": 8.28,
+"z": 0.2
+},
+{
+"name": "GreenChair",
+"size": 1.0,
+"turn": -145.0,
+"x": 8.95,
+"y": 3.82,
+"z": 0.2
+},
+{
+"name": "TallTable",
+"size": 1.0,
+"turn": 180.0,
+"x": 8.15,
+"y": 3.47,
+"z": 0.2
+},
+{
+"name": "Suitcase2",
+"size": 1.0,
+"turn": 3.0,
+"x": 6.45,
+"y": 9.08,
+"z": 0.2
+},
+{
+"name": "Bed",
+"size": 1.0,
+"turn": 0.0,
+"x": 14.4,
+"y": 8.28,
+"z": 0.2
+},
+{
+"name": "LoungeChair",
+"size": 1.0,
+"turn": -145.0,
+"x": 15.05,
+"y": 3.82,
+"z": 0.2
+},
+{
+"name": "TallTable",
+"size": 1.0,
+"turn": 180.0,
+"x": 14.25,
+"y": 3.47,
+"z": 0.2
+},
+{
+"name": "Suitcase1",
+"size": 1.0,
+"turn": 3.0,
+"x": 12.55,
+"y": 9.08,
+"z": 0.2
+},
+{
+"name": "Bed",
+"size": 1.0,
+"turn": 0.0,
+"x": 20.5,
+"y": 8.28,
+"z": 0.2
+},
+{
+"name": "BlackChair",
+"size": 1.0,
+"turn": -145.0,
+"x": 21.15,
+"y": 3.82,
+"z": 0.2
+},
+{
+"name": "TallTable",
+"size": 1.0,
+"turn": 180.0,
+"x": 20.35,
+"y": 3.47,
+"z": 0.2
+},
+{
+"name": "Suitcase2",
+"size": 1.0,
+"turn": 3.0,
+"x": 18.65,
+"y": 9.08,
+"z": 0.2
+}
+],
+"hangs": [
+{
+"name": "Postcards",
+"size": 1.3,
+"turn": 0.0,
+"x": -16.0,
+"y": 9.28,
+"z": 1.85
+},
+{
+"name": "WallClock",
+"size": 1.0,
+"turn": 0.0,
+"x": -18.3,
+"y": 9.28,
+"z": 2.55
+},
+{
+"name": "Telephone",
+"size": 1.0,
+"turn": 0.0,
+"x": -20.6,
+"y": 9.28,
+"z": 1.65
+},
+{
+"name": "Landscape",
+"size": 1.2,
+"turn": -90.0,
+"x": -8.7,
+"y": 6.3,
+"z": 1.85
+},
+{
+"name": "Mirror",
+"size": 1.0,
+"turn": 90.0,
+"x": -14.6,
+"y": 5.0,
+"z": 1.8
+},
+{
+"name": "Telephone",
+"size": 1.0,
+"turn": 0.0,
+"x": -12.4,
+"y": 9.28,
+"z": 1.55
+},
+{
+"name": "Landscape",
+"size": 1.2,
+"turn": -90.0,
+"x": -2.6,
+"y": 6.3,
+"z": 1.85
+},
+{
+"name": "Mirror",
+"size": 1.0,
+"turn": 90.0,
+"x": -8.5,
+"y": 5.0,
+"z": 1.8
+},
+{
+"name": "Telephone",
+"size": 1.0,
+"turn": 0.0,
+"x": -6.3,
+"y": 9.28,
+"z": 1.55
+},
+{
+"name": "Landscape",
+"size": 1.2,
+"turn": -90.0,
+"x": 3.5,
+"y": 6.3,
+"z": 1.85
+},
+{
+"name": "Mirror",
+"size": 1.0,
+"turn": 90.0,
+"x": -2.4,
+"y": 5.0,
+"z": 1.8
+},
+{
+"name": "Telephone",
+"size": 1.0,
+"turn": 0.0,
+"x": -0.2,
+"y": 9.28,
+"z": 1.55
+},
+{
+"name": "Landscape",
+"size": 1.2,
+"turn": -90.0,
+"x": 9.6,
+"y": 6.3,
+"z": 1.85
+},
+{
+"name": "Mirror",
+"size": 1.0,
+"turn": 90.0,
+"x": 3.7,
+"y": 5.0,
+"z": 1.8
+},
+{
+"name": "Telephone",
+"size": 1.0,
+"turn": 0.0,
+"x": 5.9,
+"y": 9.28,
+"z": 1.55
+},
+{
+"name": "Landscape",
+"size": 1.2,
+"turn": -90.0,
+"x": 15.7,
+"y": 6.3,
+"z": 1.85
+},
+{
+"name": "Mirror",
+"size": 1.0,
+"turn": 90.0,
+"x": 9.8,
+"y": 5.0,
+"z": 1.8
+},
+{
+"name": "Telephone",
+"size": 1.0,
+"turn": 0.0,
+"x": 12.0,
+"y": 9.28,
+"z": 1.55
+},
+{
+"name": "Landscape",
+"size": 1.2,
+"turn": -90.0,
+"x": 21.8,
+"y": 6.3,
+"z": 1.85
+},
+{
+"name": "Mirror",
+"size": 1.0,
+"turn": 90.0,
+"x": 15.9,
+"y": 5.0,
+"z": 1.8
+},
+{
+"name": "Telephone",
+"size": 1.0,
+"turn": 0.0,
+"x": 18.1,
+"y": 9.28,
+"z": 1.55
+}
+],
 "lamps": [
+{
+"bad": false,
+"kind": "lamp",
+"range": 4.5,
+"strength": 1.6,
+"x": -16.3,
+"y": 8.88,
+"z": 1.64
+},
 {
 "bad": false,
 "kind": "tube",
@@ -121,6 +546,15 @@
 {
 "bad": false,
 "kind": "lamp",
+"range": 4,
+"strength": 1.8,
+"x": -11.38,
+"y": 9.07,
+"z": 1.42
+},
+{
+"bad": false,
+"kind": "lamp",
 "range": 6,
 "strength": 3.2,
 "x": -12.2,
@@ -135,6 +569,15 @@
 "x": -13.5,
 "y": 1.9,
 "z": 2.4
+},
+{
+"bad": false,
+"kind": "lamp",
+"range": 4,
+"strength": 1.8,
+"x": 6.92,
+"y": 9.07,
+"z": 1.42
 },
 {
 "bad": false,
@@ -333,6 +776,136 @@
 "x": 20.7,
 "y": 9.415,
 "z": 2.0
+}
+],
+"smalls": [
+{
+"name": "SmallTelevision",
+"size": 1,
+"turn": 180.0,
+"x": -19.2,
+"y": 6.22,
+"z": 1.3
+},
+{
+"name": "Notepads",
+"size": 0.6,
+"turn": 95.0,
+"x": -18.0,
+"y": 6.2,
+"z": 1.3
+},
+{
+"name": "Binders",
+"size": 1,
+"turn": 180.0,
+"x": -18.4,
+"y": 6.3,
+"z": 1.3
+},
+{
+"name": "LampFoot",
+"size": 1.0,
+"turn": 0.0,
+"x": -16.3,
+"y": 8.88,
+"z": 1.12
+},
+{
+"name": "Cactus",
+"size": 1.0,
+"turn": 170.0,
+"x": -10.15,
+"y": 3.47,
+"z": 0.97
+},
+{
+"name": "LampFoot",
+"size": 1.0,
+"turn": 0.0,
+"x": -11.38,
+"y": 9.07,
+"z": 0.9
+},
+{
+"name": "TapePlayer",
+"size": 1.0,
+"turn": 170.0,
+"x": -4.05,
+"y": 3.47,
+"z": 0.97
+},
+{
+"name": "LampFoot",
+"size": 1.0,
+"turn": 0.0,
+"x": -5.28,
+"y": 9.07,
+"z": 0.9
+},
+{
+"name": "OilLamp",
+"size": 1.0,
+"turn": 170.0,
+"x": 2.05,
+"y": 3.47,
+"z": 0.97
+},
+{
+"name": "LampFoot",
+"size": 1.0,
+"turn": 0.0,
+"x": 0.82,
+"y": 9.07,
+"z": 0.9
+},
+{
+"name": "Cactus",
+"size": 1.0,
+"turn": 170.0,
+"x": 8.15,
+"y": 3.47,
+"z": 0.97
+},
+{
+"name": "LampFoot",
+"size": 1.0,
+"turn": 0.0,
+"x": 6.92,
+"y": 9.07,
+"z": 0.9
+},
+{
+"name": "TapePlayer",
+"size": 1.0,
+"turn": 170.0,
+"x": 14.25,
+"y": 3.47,
+"z": 0.97
+},
+{
+"name": "LampFoot",
+"size": 1.0,
+"turn": 0.0,
+"x": 13.02,
+"y": 9.07,
+"z": 0.9
+},
+{
+"name": "OilLamp",
+"size": 1.0,
+"turn": 170.0,
+"x": 20.35,
+"y": 3.47,
+"z": 0.97
+},
+{
+"name": "LampFoot",
+"size": 1.0,
+"turn": 0.0,
+"x": 19.12,
+"y": 9.07,
+"z": 0.9
 }
 ],
 "things": [
