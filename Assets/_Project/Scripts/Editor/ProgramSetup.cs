@@ -10,7 +10,7 @@ namespace Drawdown.EditorTools
     public static class ProgramSetup
     {
         const string Icon = "Assets/_Project/Art/UI/Icon.png"; // made by ArtSource/Icon/icon.py, like its two layers for phones
-        const string Number = "0.15.2";                        // the second one is the step of the plan
+        const string Number = "0.15.3";                        // the second one is the step of the plan
 
         [MenuItem("Drawdown/Make the program settings")]
         public static void Make()

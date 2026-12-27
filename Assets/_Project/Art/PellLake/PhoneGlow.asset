@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-2495475156092108719
+--- !u!114 &-8444774816691362186
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -63,4 +63,4 @@ MonoBehaviour:
   m_Name: PhoneGlow
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: -2495475156092108719}
+  - {fileID: -8444774816691362186}

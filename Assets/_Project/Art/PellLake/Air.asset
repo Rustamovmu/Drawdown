@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Air
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 5321196653942425417}
---- !u!114 &5321196653942425417
+  - {fileID: 6850283570723879946}
+--- !u!114 &6850283570723879946
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

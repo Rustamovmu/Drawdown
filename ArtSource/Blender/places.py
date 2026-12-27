@@ -1041,21 +1041,27 @@ def dam_tunnels():
     doors = (-31.5, 31.5)
     hall = (-9.0, 9.0, -5.3, 4.3)
     m.whole = None
+    E = 0.06  # every piece runs on a little behind its neighbour, or the sky comes through the corners as small bright dots
 
-    def tunnel_wall(p, q, holes=(), h_=H):
-        F = Frame((*p, 0), (q[0] - p[0], q[1] - p[1], 0))
-        sheet(m, F, (Vector(q) - Vector(p)).length, 0, h_, wall_, holes, CONCRETE, 0.0, 1.6, 0.08)
-        return F
+    def skin(F, length, z0, z1, colour, holes=(), before=E, after=E, amount=0.03, cell=1.3, head=E):
+        """A wall that runs on behind its neighbours at both ends, below and above. An opening is a little smaller than what is behind it."""
+        G = Frame(F.pt(-before, 0, 0), F.u)
+        sheet(m, G, before + length + after, z0 - E, z1 + head, colour, [(a + before, b + before, c if c > z0 else z0 - E, d_) for a, b, c, d_ in holes], CONCRETE, 0.0, cell, amount)
+
+    def tunnel_wall(p, q, holes=(), h_=H, before=E, after=E):
+        skin(Frame((*p, 0), (q[0] - p[0], q[1] - p[1], 0)), (Vector(q) - Vector(p)).length, 0, h_, wall_, holes, before, after, 0.08, 1.6)
     # Lake side of the gallery (faces -Y), then the other side.
-    tunnel_wall((-L, y1), (-9.0, y1), [(-31.5 + L - 0.75, -31.5 + L + 0.75, 0, 2.25)])
-    tunnel_wall((9.0, y1), (L, y1), [(31.5 - 9.0 - 0.75, 31.5 - 9.0 + 0.75, 0, 2.25)])
-    tunnel_wall((L, y0), (9.0, y0), [(L - 24.0, L - 22.0, 0, 2.1)])
-    tunnel_wall((-9.0, y0), (-L, y0), [(-9.0 + 21.0 - 1.0 + 0.0, -9.0 + 21.0 + 1.0, 0, 2.1)])
-    tunnel_wall((-L, y0), (-L, y1)) if False else sheet(m, Frame((-L, y0, 0), (0, 1, 0)), 2.2, 0, H, wall_, (), CONCRETE)
-    sheet(m, Frame((L, y1, 0), (0, -1, 0)), 2.2, 0, H, wall_, (), CONCRETE)
+    tunnel_wall((-L, y1), (-9.0, y1), [(-31.5 + L - 0.72, -31.5 + L + 0.72, 0, 2.22)], after=0)
+    tunnel_wall((9.0, y1), (L, y1), [(31.5 - 9.0 - 0.72, 31.5 - 9.0 + 0.72, 0, 2.22)], before=0)
+    tunnel_wall((L, y0), (9.0, y0), [(L - 23.98, L - 22.02, 0, 2.08)], after=0)
+    tunnel_wall((-9.0, y0), (-L, y0), [(-9.0 + 21.0 - 0.98, -9.0 + 21.0 + 0.98, 0, 2.08)], before=0)
+    skin(Frame((-L, y0, 0), (0, 1, 0)), 2.2, 0, H, wall_)
+    skin(Frame((L, y1, 0), (0, -1, 0)), 2.2, 0, H, wall_)
+    for x in (-9.0, 9.0):  # behind the seam where the gallery ends and the hall begins
+        sheet(m, Frame((x - 0.15, y1 + 0.02, 0), (1, 0, 0)), 0.3, -E, hall[3], wall_, (), CONCRETE)
     for a, b in ((-L, -9.0), (9.0, L)):
-        floor(m, a, b, y0, y1, 0.0, rgb("5A564C"), tile=1.6, kind=CONCRETE)
-        floor(m, a, b, y0, y1, H, rgb("5A564C"), tile=1.6, kind=CONCRETE, down=True)
+        floor(m, a - (E if a < 0 else 0), b + (E if b > 0 else 0), y0 - E, y1 + E, 0.0, rgb("5A564C"), tile=1.6, kind=CONCRETE)
+        floor(m, a - (E if a < 0 else 0), b + (E if b > 0 else 0), y0 - E, y1 + E, H, rgb("5A564C"), tile=1.6, kind=CONCRETE, down=True)
         n = round((b - a) / 3.6)
         for i in range(n + 1):  # ribs
             x = a + (b - a) * i / n
@@ -1065,14 +1071,15 @@ def dam_tunnels():
                 m.box((x, y1 - 0.07, H / 2), (0.3, 0.14, H), m.jit(wall_))
                 m.box((x, y0 + 0.07, H / 2), (0.3, 0.14, H), m.jit(wall_))
                 m.box((x, (y0 + y1) / 2, H - 0.07), (0.3, y1 - y0, 0.14), m.jit(wall_))
-        for z, r, c in ((2.1, 0.09, RUST), (1.86, 0.05, OLIVE)):  # pipes along the wall
-            m.tube([(a, y0 + 0.28, z), ((a + b) / 2, y0 + 0.28, z), (b, y0 + 0.28, z)], r, m.jit(c), 8)
+        for z, r, c, kind in ((2.1, 0.09, RUST, RUSTED), (1.86, 0.05, OLIVE, ENAMELLED)):  # pipes along the wall
+            with m.made_of(kind):
+                m.tube([(a, y0 + 0.28, z), ((a + b) / 2, y0 + 0.28, z), (b, y0 + 0.28, z)], r, m.jit(c), 8)
     for x in doors:  # from the lakebed in
         for s in (-1, 1):
             F = Frame((x - 0.75, y1, 0), (0, 1, 0)) if s < 0 else Frame((x + 0.75, 2.42, 0), (0, -1, 0))
-            sheet(m, F, 2.42 - y1, 0, 2.25, wall_, (), CONCRETE)
-        floor(m, x - 0.75, x + 0.75, y1, 2.44, 0.0, rgb("5A564C"), kind=CONCRETE, tile=1.0)
-        floor(m, x - 0.75, x + 0.75, y1, 2.44, 2.25, rgb("5A564C"), kind=CONCRETE, tile=1.0, down=True)
+            skin(F, 2.42 - y1, 0, 2.25, wall_, before=0 if s < 0 else 0.02, after=0.02 if s < 0 else 0)
+        floor(m, x - 0.75 - E, x + 0.75 + E, y1 + E, 2.44, 0.0, rgb("5A564C"), kind=CONCRETE, tile=1.0)
+        floor(m, x - 0.75 - E, x + 0.75 + E, y1, 2.44, 2.25, rgb("5A564C"), kind=CONCRETE, tile=1.0, down=True)
         G = Frame((x + 1.0, 2.42, 0), (-1, 0, 0))
         with m.made_of(RUSTED):
             for a0, a1, z0, z1 in ((0.05, 0.25, 0, 2.4), (1.75, 1.95, 0, 2.4), (0.05, 1.95, 2.25, 2.45)):
@@ -1086,19 +1093,17 @@ def dam_tunnels():
                 m.box((x, 2.75 + 0.36 * k, -0.7 - 0.24 * k), (2.4 + 0.24 * k, 0.9, 1.4), m.jit(CONC))
     # The hall of valves.
     hx0, hx1, hy0, hh = hall
-    for F, l, holes in ((Frame((hx0, y1 + 0.0, 0), (1, 0, 0)), 18.0, ()), (Frame((hx1, hy0, 0), (-1, 0, 0)), 18.0, ()),
-                        (Frame((hx0, hy0, 0), (0, 1, 0)), y1 - hy0, [(y0 - hy0, y1 - hy0, 0, H)]), (Frame((hx1, y1, 0), (0, -1, 0)), y1 - hy0, [(0, y1 - y0, 0, H)])):
-        sheet(m, F, l, 0, hh, wall_, holes, CONCRETE, 0.0, 1.6, 0.08)
-    for a, b, c, d in ((hx0, hx1, -2.9, y1), (hx0, -4.2, hy0, -2.9), (4.2, hx1, hy0, -2.9)):
+    for F, l, holes, before, after in ((Frame((hx0, y1 + 0.0, 0), (1, 0, 0)), 18.0, (), 0, 0), (Frame((hx1, hy0, 0), (-1, 0, 0)), 18.0, (), E, E),
+                                       (Frame((hx0, hy0, 0), (0, 1, 0)), y1 - hy0, [(y0 - hy0 + 0.03, y1 - hy0 + E, 0, H - 0.03)], E, E),
+                                       (Frame((hx1, y1, 0), (0, -1, 0)), y1 - hy0, [(-E, y1 - y0 - 0.03, 0, H - 0.03)], E, E)):
+        skin(F, l, 0, hh, wall_, holes, before, after, 0.08, 1.6)
+    for a, b, c, d in ((hx0, hx1, -2.92, y1 + E), (hx0 - E, -4.18, hy0 - E, -2.9), (4.18, hx1 + E, hy0 - E, -2.9)):
         floor(m, a, b, c, d, 0.0, rgb("5A564C"), tile=1.6, kind=CONCRETE)
-    floor(m, hx0, hx1, hy0, y1, hh, rgb("5A564C"), tile=1.8, kind=CONCRETE, down=True)
-    for F, l in ((Frame((-4.2, -2.9, 0), (1, 0, 0)), 8.4), ):  # the sump, and what is left of the lake in it
-        sheet(m, Frame((4.2, -2.9, 0), (-1, 0, 0)), 8.4, -1.2, 0, wall_, (), CONCRETE) if False else None
-        sheet(m, F, l, -0.9, 0, mix(wall_, WEED, 0.5), (), CONCRETE)
-    sheet(m, Frame((-4.2, hy0, 0), (0, 1, 0)), 2.4, -0.9, 0, mix(wall_, WEED, 0.5), (), CONCRETE)
-    sheet(m, Frame((4.2, -2.9, 0), (0, -1, 0)), 2.4, -0.9, 0, mix(wall_, WEED, 0.5), (), CONCRETE)
+    floor(m, hx0 - E, hx1 + E, hy0 - E, y1 + E, hh, rgb("5A564C"), tile=1.8, kind=CONCRETE, down=True)
+    for x, y, way_, l, head in ((-4.2, -2.9, (1, 0), 8.4, 0), (4.2, hy0 - 0.01, (-1, 0), 8.4, E), (-4.2, hy0, (0, 1), 2.4, 0), (4.2, -2.9, (0, -1), 2.4, 0)):  # the sump, and what is left of the lake in it
+        skin(Frame((x, y, 0), (*way_, 0)), l, -0.9, 0, mix(wall_, WEED, 0.5), head=head)
     m.poly([(-4.2, hy0, -0.28), (4.2, hy0, -0.28), (4.2, -2.9, -0.28), (-4.2, -2.9, -0.28)], rgb("0C1210"), GLASS)
-    floor(m, -4.2, 4.2, hy0, -2.9, -0.62, MUD, kind=SOIL, tile=1.4)
+    floor(m, -4.2 - E, 4.2 + E, hy0 - E, -2.9 + E, -0.62, MUD, kind=SOIL, tile=1.4)
     for x in [-4.2 + i * 1.4 for i in range(7)]:
         m.tube([(x, -2.85, 0), (x, -2.85, 1.0)], 0.022, m.jit(MUSTARD), 6)
     m.tube([(-4.2, -2.85, 1.0), (4.2, -2.85, 1.0)], 0.024, m.jit(MUSTARD), 6)
@@ -1110,7 +1115,8 @@ def dam_tunnels():
             c, s = math.cos(t * 2.094), math.sin(t * 2.094)
             m.tube([(x, -2.0, 2.1), (x + 0.36 * c, -2.0 + 0.36 * s, 2.1)], 0.016, m.jit(RED), 5)
     with at(m, 7.8, y1 - 0.36, 0, 0):  # the board: which gate is open, and since when
-        m.box((0, 0, 1.0), (2.0, 0.6, 2.0), m.jit(OLIVE))
+        with m.made_of(ENAMELLED):
+            m.box((0, 0, 1.0), (2.0, 0.6, 2.0), m.jit(OLIVE))
         F = Frame((-1.0, -0.302, 0), (1, 0, 0))
         for i in range(10):
             on = i in (2, 7)
@@ -1122,18 +1128,17 @@ def dam_tunnels():
     # A store on one side, and a corner on the other where somebody has been living.
     for x, w in ((-21.0, 5.0), (23.0, 5.0)):
         rx0, rx1, ry0 = x - w / 2, x + w / 2, -5.0
-        sheet(m, Frame((rx0, y0 - 0.3, 0), (1, 0, 0)) if False else Frame((rx1, ry0, 0), (-1, 0, 0)), w, 0, 2.3, wall_, (), CONCRETE)
-        back = Frame((rx0, y0 - 0.3, 0), (1, 0, 0))
-        sheet(m, back, w, 0, 2.3, wall_, [(w / 2 - 1.0, w / 2 + 1.0, 0, 2.1)], CONCRETE)
-        sheet(m, Frame((rx0, ry0, 0), (0, 1, 0)), y0 - 0.3 - ry0, 0, 2.3, wall_, (), CONCRETE)
-        sheet(m, Frame((rx1, y0 - 0.3, 0), (0, -1, 0)), y0 - 0.3 - ry0, 0, 2.3, wall_, (), CONCRETE)
+        skin(Frame((rx1, ry0, 0), (-1, 0, 0)), w, 0, 2.3, wall_)
+        skin(Frame((rx0, y0 - 0.3, 0), (1, 0, 0)), w, 0, 2.3, wall_, [(w / 2 - 0.98, w / 2 + 0.98, 0, 2.08)])
+        skin(Frame((rx0, ry0, 0), (0, 1, 0)), y0 - 0.3 - ry0, 0, 2.3, wall_)
+        skin(Frame((rx1, y0 - 0.3, 0), (0, -1, 0)), y0 - 0.3 - ry0, 0, 2.3, wall_)
         for s in (-1, 1):
             F = Frame((x - 1.0, y0 - 0.3, 0), (0, 1, 0)) if s < 0 else Frame((x + 1.0, y0, 0), (0, -1, 0))
-            sheet(m, F, 0.3, 0, 2.1, wall_, (), CONCRETE)
-        floor(m, x - 1.0, x + 1.0, y0 - 0.32, y0 + 0.01, 0.0, rgb("5A564C"), kind=CONCRETE)
-        floor(m, x - 1.0, x + 1.0, y0 - 0.32, y0 + 0.01, 2.1, rgb("5A564C"), kind=CONCRETE, down=True)
-        floor(m, rx0, rx1, ry0, y0 - 0.3, 0.0, rgb("5A564C"), kind=CONCRETE, tile=1.4)
-        floor(m, rx0, rx1, ry0, y0 - 0.3, 2.3, rgb("5A564C"), kind=CONCRETE, tile=1.4, down=True)
+            skin(F, 0.3, 0, 2.1, wall_, before=0, after=0)
+        floor(m, x - 1.0 - E, x + 1.0 + E, y0 - 0.3 + E, y0 - E, 0.0, rgb("5A564C"), kind=CONCRETE)
+        floor(m, x - 1.0 - E, x + 1.0 + E, y0 - 0.3, y0, 2.1, rgb("5A564C"), kind=CONCRETE, down=True)
+        floor(m, rx0 - E, rx1 + E, ry0 - E, y0 - 0.3 + E, 0.0, rgb("5A564C"), kind=CONCRETE, tile=1.4)
+        floor(m, rx0 - E, rx1 + E, ry0 - E, y0 - 0.3 + E, 2.3, rgb("5A564C"), kind=CONCRETE, tile=1.4, down=True)
     for i in range(2):
         thing(m, "SteelShelves", -22.6 + i * 1.3, -4.7, 0, 0)
     thing(m, "Drum", -19.2, -4.5, 0, 0)

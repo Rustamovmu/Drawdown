@@ -216,6 +216,60 @@ namespace Drawdown.Tests
             Assert.IsEmpty(through, string.Join("\n", through));
         }
 
+        /// <summary>She runs about in the rooms on both sides and in the hall of valves, jumping, and never leaves them.</summary>
+        [UnityTest]
+        public IEnumerator NobodyFallsOutOfTheGalleriesUnderTheDam()
+        {
+            WakeEverything();
+            yield return null;
+            Physics.SyncTransforms();
+            const float floor = Land.DamCrest - 12.2f, middle = (Land.DamSouth + Land.DamNorth) * 0.5f;
+            var random = new System.Random(5);
+            foreach (float along in new[] { -36f, -21f, 0f, 23f, 36f })
+            {
+                Put(new Vector3(Land.DamX + 1.8f, floor + 0.1f, middle + along));
+                for (int k = 0; k < 40; k++)
+                {
+                    // Mostly away from the lake: there is nothing behind those walls.
+                    float yaw = k % 2 == 0 ? 60f + (float)random.NextDouble() * 60f : (float)random.NextDouble() * 360f;
+                    if (random.NextDouble() < 0.4) motor.Jump();
+                    for (int i = 0; i < 50; i++) motor.Tick(Vector2.up, k % 3 > 0, false, yaw, Step);
+                    Assert.That(motor.transform.position.y - floor, Is.InRange(-1f, 2.4f), "out of the dam at " + motor.transform.position);
+                }
+                yield return null;
+            }
+        }
+
+        /// <summary>It is concrete all round down there. Nowhere is a gap through which the wood outside can be seen.</summary>
+        [UnityTest]
+        public IEnumerator NobodyLooksOutOfTheRoomsUnderTheDam()
+        {
+            WakeEverything();
+            Put(new Vector3(0f, 60f, 0f));
+            yield return null;
+            Physics.SyncTransforms();
+            const float eyes = Land.DamCrest - 12.2f + 1.5f, middle = (Land.DamSouth + Land.DamNorth) * 0.5f;
+            const int looks = 6000;
+            Transform dam = pieces.transform.Find("Under the dam");
+            var outside = new List<string>();
+            foreach (var (deep, along) in new[] { (1.8f, -36f), (1.8f, -14f), (1.8f, -6f), (3f, 0f), (1.8f, 6f), (1.8f, 14f), (1.8f, 36f), (4f, -21f), (4f, 23f) })
+            {
+                Vector3 from = new(Land.DamX + deep, eyes, middle + along);
+                int gone = 0;
+                Vector3 last = default;
+                for (int i = 0; i < looks; i++)
+                {
+                    float up = 1f - 2f * (i + 0.5f) / looks;
+                    Vector3 way = Quaternion.Euler(0f, i * 137.50776f, 0f) * new Vector3(0f, up, Mathf.Sqrt(1f - up * up));
+                    if (Physics.Raycast(from, way, out RaycastHit hit, 200f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && hit.transform.IsChildOf(dam)) continue;
+                    gone++;
+                    last = way;
+                }
+                if (gone > 0) outside.Add($"{gone} of {looks} looks from {from} go out, the last one along {last}");
+            }
+            Assert.IsEmpty(outside, string.Join("\n", outside));
+        }
+
         /// <summary>It is too low to stand up there. That is why nobody has found what is hidden behind the hay.</summary>
         [UnityTest]
         public IEnumerator SheCanSneakUpToTheLoftOfTheBarn()

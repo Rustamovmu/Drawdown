@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Brightness
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 451216749403906403}
---- !u!114 &451216749403906403
+  - {fileID: 3200578730790322546}
+--- !u!114 &3200578730790322546
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

@@ -31,6 +31,7 @@ Since 24 December 2026 the town is no longer painted. Every surface is a photo s
 - **Forest.** Real scanned plants from Poly Haven, made light in `ArtSource/Blender/forest.py`: up to 12,700 triangles close by, a fifth of that from 22 m, and one of eight pictures from 60 m. Nothing is stored in the scene; `Forest.cs` works out every place from the land and a few fixed numbers.
 - **Low sun, deep shade.** Trees are dark olive with orange edges. The forest floor is needles and ferns, open ground is tired yellow grass.
 - **Buildings are hollow.** `country.py` has a `House` with a real wall thickness, openings and rooms. A lit window is a room with a lamp in it, not a yellow square. Doors that can be entered stand open.
+- **Nothing shines through a corner.** Where a room is only one skin thick, as under the dam, every wall, floor and ceiling runs on 6 cm behind its neighbour. Two that end on the same line let the sky through as small bright dots.
 - **People leave traces.** Every room gets at least one thing somebody put down a minute ago: a cup, a letter, an open till.
 - **Nothing real.** No existing brand, chain or place on any sign.
 - **Budget.** 16 ms a frame at 1920 x 1080 on an M3 Pro, measured with Drawdown > Measure frame cost. Main Street and deep forest are the hardest places.
